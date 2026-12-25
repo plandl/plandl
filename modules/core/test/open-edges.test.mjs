@@ -11,8 +11,8 @@ const plan = ({ stair, upper = {}, lower = {} }) => {
     version: "1.0",
     "plan:House": {
       grid: { lines_x: [4000, 8000], lines_y: [4000, 8000] },
-      "storey:Ground": { height: 3000, ...rooms("GL", "GT"), ...(stair ? { "stair:S": { x: [1, 2], y: [0, 1], ...stair } } : { "room:Hall": { type: "living", x: [1, 2], y: [0, 1] } }), "door:outside-GL": { between: ["outside", "GL"], width: 900 }, ...lower },
-      "storey:Upper": { height: 3000, ...rooms("L", "T"), ...(stair ? {} : { "void:V": { x: [1, 2], y: [0, 1] } }), ...upper }
+      "storey:Ground": { level: 0, height: 3000, ...rooms("GL", "GT"), ...(stair ? { "stair:S": { x: [1, 2], y: [0, 1], ...stair } } : { "room:Hall": { type: "living", x: [1, 2], y: [0, 1] } }), "door:outside-GL": { between: ["outside", "GL"], width: 900 }, ...lower },
+      "storey:Upper": { level: 1, height: 3000, ...rooms("L", "T"), ...(stair ? {} : { "void:V": { x: [1, 2], y: [0, 1] } }), ...upper }
     }
   }));
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);
@@ -86,8 +86,8 @@ test("nobody gets to a room across a void", () => {
     version: "1.0",
     "plan:House": {
       grid: { lines_x: [4000, 8000, 12000], lines_y: [4000, 8000] },
-      "storey:Ground": { height: 3000, "room:GL": { type: "living", x: [0, 1], y: [0, 2] }, "room:GM": { type: "living", x: [1, 3], y: [1, 2] }, "room:GR": { type: "living", x: [2, 3], y: [0, 1] }, "stair:S": { x: [1, 2], y: [0, 1], up: "left" }, "door:outside-GR": { between: ["outside", "GR"], width: 900 }, "opening:GR-S": { between: ["GR", "S"], width: 1000 }, "door:GR-GM": { between: ["GR", "GM"], width: 800 }, "door:GL-GM": { between: ["GL", "GM"], width: 800 } },
-      "storey:Upper": { height: 3000, "room:L": { type: "living", x: [0, 1], y: [0, 2] }, "void:V": { x: [1, 2], y: [1, 2] }, "room:T": { type: "living", x: [2, 3], y: [0, 2] }, "opening:L-S": { between: ["L", "S"], width: 1000 }, "opening:L-V": { between: ["L", "V"], width: 1000 }, "opening:T-V": { between: ["T", "V"], width: 1000 } }
+      "storey:Ground": { level: 0, height: 3000, "room:GL": { type: "living", x: [0, 1], y: [0, 2] }, "room:GM": { type: "living", x: [1, 3], y: [1, 2] }, "room:GR": { type: "living", x: [2, 3], y: [0, 1] }, "stair:S": { x: [1, 2], y: [0, 1], up: "left" }, "door:outside-GR": { between: ["outside", "GR"], width: 900 }, "opening:GR-S": { between: ["GR", "S"], width: 1000 }, "door:GR-GM": { between: ["GR", "GM"], width: 800 }, "door:GL-GM": { between: ["GL", "GM"], width: 800 } },
+      "storey:Upper": { level: 1, height: 3000, "room:L": { type: "living", x: [0, 1], y: [0, 2] }, "void:V": { x: [1, 2], y: [1, 2] }, "room:T": { type: "living", x: [2, 3], y: [0, 2] }, "opening:L-S": { between: ["L", "S"], width: 1000 }, "opening:L-V": { between: ["L", "V"], width: 1000 }, "opening:T-V": { between: ["T", "V"], width: 1000 } }
     }
   }));
   const cut = reached.diagnostics.filter(({ code }) => code === "UNREACHABLE_ROOM");

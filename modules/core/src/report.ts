@@ -61,10 +61,10 @@ export function roomTable(plan: ResolvedPlan, units: Units, options: RoomTableOp
   const rows = summary.rooms.map((room) => [
     ...(storeys ? [room.storey ?? "-"] : []),
     room.label !== undefined && room.label !== room.name ? `${room.label} (${room.name})` : room.name,
-    room.type ?? "-",
+    room.type?.toLowerCase() ?? "-",
     room.innerDimensions ? `${room.half ? "triangle " : ""}${formatSize(room.innerDimensions[0], room.innerDimensions[1], units)}` : "compound",
     formatArea(room.area, units),
-    [...(room.partOf !== undefined ? [`part of ${room.partOf}`] : []), ...(room.over ? [`over ${room.over.join(" and ")}`] : []), ...room.access].join(", ") || "none",
+    [...(room.partOf !== undefined ? [`part of ${room.partOf}`] : []), ...(room.over ? [`over ${room.over.join(" and ")}`] : []), ...room.access.map((name) => name === "OUTSIDE" ? "outside" : name)].join(", ") || "none",
     String(room.windows)
   ]);
   const header = [...(storeys ? ["STOREY"] : []), "ROOM", "TYPE", "INNER SIZE", "AREA", "ACCESS", "WINDOWS"];
@@ -163,11 +163,11 @@ function socketTable(summary: ReturnType<typeof summarizePlan>, units: Units, op
   const at = (value: number): string => formatLength(value, units).replace(/\s+/g, "");
   const rows = plot.sockets.map((socket) => [
     socket.label !== undefined && socket.label !== socket.name ? `${socket.label} (${socket.name})` : socket.name,
-    socket.type,
+    socket.type.toLowerCase(),
     socket.source === undefined ? (socket.type === "BUILDING" ? "empty" : "-") : options.placed === "hash" ? socket.hash! : socket.source,
     `(${at(socket.x)},${at(socket.y)})`,
     formatSize(socket.size[0], socket.size[1], units),
-    `${socket.entrance}${socket.door ? " (door)" : ""}`,
+    `${socket.entrance.toLowerCase()}${socket.door ? " (door)" : ""}`,
     socket.area !== undefined ? formatArea(socket.area, units) : "-",
     socket.storeys !== undefined ? String(socket.storeys) : "-"
   ]);

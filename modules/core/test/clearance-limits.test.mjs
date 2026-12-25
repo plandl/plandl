@@ -134,14 +134,14 @@ test("a door across the foot of a stair is reported, one further off is not", ()
     version: "1.0",
     "plan:T": {
       grid: { lines_x: [5000, 6200], lines_y: [deep, deep + 4800] },
-      "storey:Ground": {
+      "storey:Ground": { level: 0,
         height: 3000,
         "room:Hall": { type: "circulation", x: [1, 2], y: [0, 1], "opening:Up": { wall: "top", offset: 100, width: 900 }, "door:Front": { wall: "bottom", offset: 100, width: 900 }, ...more },
         "room:Rest": { x: [0, 1], y: [0, 2] },
         "opening:Hall-Rest": { between: ["Hall", "Rest"], width: 900 },
         "stair:Stair": { x: [1, 2], y: [1, 2], up: "top" }
       },
-      "storey:Upper": { height: 3000, "room:Landing": { x: [0, 1], y: [1, 2] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "end" } }
+      "storey:Upper": { level: 1, height: 3000, "room:Landing": { x: [0, 1], y: [1, 2] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "end" } }
     }
   }).filter(({ code }) => code === "DOOR_AT_STAIR").map(({ message }) => message);
   assert.match(plan(1000)[0], /swings across the foot of Stair, where it meets whoever comes down: keep 400 mm before the first step clear of it/);

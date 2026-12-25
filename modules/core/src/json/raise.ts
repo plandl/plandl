@@ -127,6 +127,18 @@ function addCheckboxes(lines: readonly LineRecord[], target: JsonObject, groupOf
   }
 }
 
+/** A group that picks one names the option it starts with: in the lines, the first they name. */
+function addDefaults(lines: readonly LineRecord[], target: JsonObject, groupOf: ReadonlyMap<string, string>): void {
+  for (const record of lines) {
+    for (const option of optionList(record.fields)) {
+      const group = groupOf.get(option);
+      if (group === undefined) continue;
+      const object = (target[`group:${group}`] ??= {}) as JsonObject;
+      if (object.pick !== "any" && object.default === undefined) object.default = option;
+    }
+  }
+}
+
 /** A building's or storey's parts in a fixed order: parameters, then grid, rooms, doors and the rest, storeys last. */
 /**
  * The object with the only one of a kind keyed bare: "bed:1" alone in its room is "bed". A second of the kind, a name of
@@ -230,6 +242,14 @@ export function linesToBuilding(text: string): { version?: string; building: Jso
     container[freeKey(container, kind, undefined, options, groupOf)] = objectOf(record);
   });
   addCheckboxes(lines, building, groupOf);
+  addDefaults(lines, building, groupOf);
+  // The lines write the storeys lowest first, the basements marked; JSON gives each its level, 0 the first that is none.
+  const storeys = Object.keys(building).filter((key) => kindOf(key) === "storey");
+  const ground = Math.max(0, storeys.findIndex((key) => building[key].basement !== true));
+  storeys.forEach((key, index) => {
+    const { note, basement: _, ...rest } = building[key] as JsonObject;
+    building[key] = { ...(note !== undefined ? { note } : {}), level: index - ground, ...rest };
+  });
   return { ...(version !== undefined ? { version } : {}), building: bareSingles(sortParts(building)) };
 }
 
@@ -288,6 +308,7 @@ export function linesToPlot(text: string, find: (hash: string) => { source: stri
     plot[key] = { ...(name !== undefined && key !== keyFor(kind, name, options, groupOf) ? { name } : {}), ...objectOf(record) };
   }
   addCheckboxes(lines, plot, groupOf);
+  addDefaults(lines, plot, groupOf);
   const plotKey = `plot:${String(plotRecord.fields.NAME)}`;
   json[plotKey] = bareSingles(plot);
   return json;

@@ -26,8 +26,8 @@
     "note":"A house over a basement with a garage in it. A car drives down to it on a ramp, which is not written: the garage door makes it.",
     "grid":{"lines_x":[1400,5400,6600,9400],"lines_y":[4000,5600,6800,11200]},
     "storey:Basement":{
+      "level":-1,
       "height":2700,
-      "basement":true,
       "room:Garage":{
         "note":"A garage on the storey just below the ground, at the edge of the house.",
         "type":"garage",
@@ -85,6 +85,7 @@
     },
     "storey:Ground":{
       "label":"Ground floor",
+      "level":0,
       "height":3000,
       "room:Entry":{"x":[0,1],"y":[2,3]},
       "room:Hall":{"type":"circulation","x":[0,4],"y":[1,2],"merge":["Entry"]},

@@ -293,11 +293,11 @@ export type FurnitureFace = "FRONT" | "BACK" | "START" | "END";
 export type SofaWing = "CORNER" | "CHAISE";
 /**
  * A SHOWER enclosure other than the plain tray with its door on the front. QUADRANT (curved front), PENTAGON (a
- * diagonal door) and CORNER (two sliding doors meeting at the outer corner) stand in a room corner and are entered
+ * diagonal door) and CORNER_ENTRY (two sliding doors meeting at the outer corner) stand in a room corner and are entered
  * from it; WALK_IN has a fixed screen along its front and an open entry at one end.
  */
-export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER" | "WALK_IN";
-export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER", "WALK_IN"];
+export type ShowerShape = "QUADRANT" | "PENTAGON" | "CORNER_ENTRY" | "WALK_IN";
+export const SHOWER_SHAPES: readonly ShowerShape[] = ["QUADRANT", "PENTAGON", "CORNER_ENTRY", "WALK_IN"];
 /** A corner BATHTUB, named as a shower is: QUADRANT has a curved front, PENTAGON one cut straight across the corner. */
 export type BathShape = "QUADRANT" | "PENTAGON";
 export const BATH_SHAPES: readonly BathShape[] = ["QUADRANT", "PENTAGON"];
@@ -619,7 +619,7 @@ export const SOCKET_TYPES = ["BUILDING", "CARPORT", "POOL"] as const;
 export type SocketType = (typeof SOCKET_TYPES)[number];
 
 /**
- * BUILDING NAME=House SIZE=[10m,10m] AT=(8m,6m) ENTRANCE=BOTTOM HASH=...: a place on the plot for a building, of a
+ * BUILDING NAME=House WIDTH=10m DEPTH=10m AT=(8m,6m) ENTRANCE=BOTTOM HASH=...: a place on the plot for a building, of a
  * default size, one corner (ANCHOR) fixed at AT, or at AT from a corner of another socket (FROM=Garage_TOP_RIGHT). The
  * building plugged into it (HASH) gives it its size and its entrance. CARPORT and POOL lines are sockets too.
  */
@@ -628,7 +628,7 @@ export interface SocketDefinition extends DefinitionBase {
   socketType: SocketType;
   name: string;
   label?: string;
-  /** SIZE=[width,depth]: its size while empty; a carport's or pool's size always. A BUILDING with PLAN may leave it out. */
+  /** WIDTH and DEPTH: its size while empty; a carport's or pool's size always. A BUILDING with PLAN may leave it out. */
   size?: [Scalar, Scalar];
   at: PointValue;
   /** FROM=Name_CORNER: AT is measured from that corner of another socket. */
@@ -776,11 +776,15 @@ export interface JsonSourceMap {
   positions: ReadonlyMap<string, SourceLocation>;
   /** Each space's kind by its name, for messages. */
   spaceKinds: ReadonlyMap<string, string>;
+  /** Every name the plan gives, which a message keeps as it is: LIVING is a room, not the word "living". */
+  names?: ReadonlySet<string>;
 }
 
 export interface PlanDocument {
   /** For a plan read from JSON (every PlanDL 1.0 plan): its lines, and where each came from. */
   json?: JsonSourceMap;
+  /** Set when the plan's JSON has errors of its own: the compiler did not read it, and has nothing to add. */
+  unread?: true;
   /** Present when the plan has a valid VERSION line. */
   version?: VersionDeclaration;
   /** A plot spec, whose first line is PLOT, rather than a building plan, whose first line is GRID. */

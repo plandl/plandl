@@ -63,7 +63,7 @@ export function addGridLines(
     } else if (typeof from !== "string") {
       const lines = axis === "X" ? own.x : own.y;
       if (from.unit !== undefined || !Number.isInteger(from.value) || from.value < 0 || from.value > lines.length - 1) {
-        report(diagnostics, "INVALID_GRID_INDEX", `${subject} FROM must be a unitless integer from 0 to ${lines.length - 1}, one of GRID's ${axis} lines, or another GRIDLINE's NAME.`, definition.location);
+        report(diagnostics, "INVALID_GRID_INDEX", `${subject} FROM must be a whole number from 0 to ${lines.length - 1}, one of GRID's ${axis} lines, or another GRIDLINE's NAME.`, definition.location);
       } else {
         base = lines[from.value]!;
       }

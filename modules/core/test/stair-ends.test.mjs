@@ -114,10 +114,13 @@ const around = (stair, below, above, { length = 3300, across = 2300 } = {}) => {
     [`room:South${up}`]: { x: [1, 2], y: [0, 1] }, [`room:North${up}`]: { x: [1, 2], y: [2, 3] }
   });
   const openings = (up, given) => Object.fromEntries(given.map(({ side, ...rest }) => [`opening:${SIDES[side]}${up}-Stair`, rest.offset === undefined ? { between: [`${SIDES[side]}${up}`, "Stair"], ...rest } : { wall: `Stair.${side}`, ...rest }]));
+  // What is on a side of the stair is written in it, on its own storey.
+  const between = below.filter(({ offset }) => offset === undefined);
+  const inStair = Object.fromEntries(below.filter(({ offset }) => offset !== undefined).map(({ side, ...rest }) => [`opening:${side}`, { wall: side, ...rest }]));
   const source = { version: "1.0", "plan:House": {
     grid: { lines_x: [3000, 3000 + length, 6000 + length], lines_y: [3000, 3000 + across, 6000 + across] },
-    "storey:Ground": { height: 3000, ...rooms(""), "stair:Stair": { x: [1, 2], y: [1, 2], ...stair }, ...openings("", below) },
-    "storey:Upper": { height: 3000, ...rooms("Up"), ...openings("Up", above) }
+    "storey:Ground": { level: 0, height: 3000, ...rooms(""), "stair:Stair": { x: [1, 2], y: [1, 2], ...stair, ...inStair }, ...openings("", between) },
+    "storey:Upper": { level: 1, height: 3000, ...rooms("Up"), ...openings("Up", above) }
   } };
   const { plan } = resolveSource(JSON.stringify(source));
   assert.deepEqual(plan.diagnostics.filter(({ severity }) => severity === "error"), []);

@@ -97,19 +97,19 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   basements: {
     heading: "BASEMENTS",
     lines: [
-      `"storey:<name>":{"basement":true, and a storey's parameters and parts}`
+      `"storey:<name>":{"level":-1 or lower, and a storey's parameters and parts}`
     ],
-    text: `- "basement":true marks a storey below the ground. Basements come first, the deepest first, then the ground storey
-  (the first storey without it) and the storeys above it (BASEMENT_ORDER). The ground storey's floor is at elevation 0
+    text: `- A storey with a "level" below 0 is a basement: -1 is just under the ground storey, -2 under that. The ground storey,
+  "level":0, is always there, and no level between is left out (STOREY_LEVEL). Its floor is at elevation 0
   and a basement's below it: plandl infer writes its "elevation":-2700. The ground is ${SLAB_THICKNESS}mm below the ground
   storey's floor, under its slab, so the ceiling of a basement just under it is at the ground.
     "storey:Basement":{
-      "height":2700,"basement":true,
+      "level":-1,"height":2700,
       "room:Utility":{"type":"utility","x":[0,1],"y":[0,1]},
       "stair:Stair":{"x":[1,2],"y":[0,1],"up":"top"},
       "opening:Utility-Stair":{"between":["Utility","Stair"],"width":900}
     },
-    "storey:Ground":{"height":3000}
+    "storey:Ground":{"level":0,"height":3000}
 - A basement is reached by a stair written in it, rising to the storey above like any stair, with an opening at its
   foot and its head (STOREY_NOT_REACHED otherwise). It has no terrace and no door or opening to "outside" but the
   garage door of a garage, which has a ramp (BASEMENT_OUTDOORS; see GARAGES AND CARS). It may be smaller than the storey
@@ -132,7 +132,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - Drawings show each well as an outline outside its wall on the basement's plan. In 3D the ground covers the basement
   and its walls, level with the ground storey's floor where the basement reaches past the house, each well is a hole in
   it with its retaining walls, and the sun reaches the basement only through its windows.
-- Errors: a basement above a storey that is not one, a plan of basements only, a terrace or a way "outside" in a
+- Errors: a plan of basements only, a terrace or a way "outside" in a
   basement, a window deeper than the storey under the ground storey, and a window whose well would be under the house.`,
     sources: [`Basements: ${BASEMENT_SOURCE}`]
   },
@@ -254,7 +254,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   ground, so only a terrace of the ground storey has them (STEPS_NO_GROUND), on a side open to the outside
   (STEPS_NOT_OUTSIDE). Steps with as many treads on two sides that meet go on round the corner. A post of the
   terrace's roof that would stand in their way moves to their end.
-- An outside door with no terrace before it has steps of its own, written as the number of treads, or true for ${OUTSIDE_TREADS}. They
+- An outside door with no terrace before it has steps of its own, written as the number of treads. They
   are ${DOOR_STEPS_MARGIN}mm wider than the door on each side where there is room, and begin with a landing as deep as the leaf when it
   opens outward. A door to a terrace takes none: write them on the terrace.
     "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}
@@ -511,26 +511,26 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   buildings: {
     heading: "BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
-      `"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"size"?:[length,length],"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
-      `"carport:<name>":{"size":[length,length],"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length}`,
-      `"pool:<name>":{"size":[length,length],"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
+      `"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"width"?:length,"depth"?:length,"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
+      `"carport:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length}`,
+      `"pool:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
     ],
     text: `- A building stands on the plot: a house, a shed, a sauna, a garage. It is built to a plan: "plan":"House" builds
   it to the file's own "plan:House", beside the plot. Two buildings may be built to the same plan. A building's "plan"
   that names no plan of the file is UNKNOWN_PLAN, and a plan of the file that no building is built to is UNUSED_PLAN.
   A plan's errors and warnings are reported at its own objects, as they are in a file of its own.
 - "hash" names a plan kept apart instead, a file of its own, by its plandl.com id, which plandl hash <file> prints.
-  A building takes "plan" or "hash", not both. "size" is its width (x) and depth (y) until a plan is found for it;
-  with "plan" it may be left out, and with only a "size" it reserves the ground before a plan is chosen. With its
+  A building takes "plan" or "hash", not both. "width" (along x) and "depth" (along y) are its size until a plan is
+  found for it; with "plan" they may be left out, and with only them it reserves the ground before a plan is chosen. With its
   plan, the building takes the plan's size, its outer walls and terraces, and its front door: the door to the outside
   from a hall first, a garage door last. "entrance" (the side, "bottom" by default) and "entrance_offset" (along it
   from its bottom or left end, the middle by default) stand in for the door while it has no plan.
-    "building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","size":[10000,10000],"at":[8000,6000],"entrance":"bottom","surround":1000}
+    "building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","width":10000,"depth":10000,"at":[8000,6000],"entrance":"bottom","surround":1000}
 - "at" places its "anchor" corner ("bottom_left" by default): at a point of the plot, or, with "from", that far from a
   corner of another building, carport or pool, so it moves when that one grows or shrinks. One placed from another is
   placed after it (UNKNOWN_BUILDING, and BUILDING_CYCLE for two placed from each other).
-    "building:Sauna":{"hash":"...","size":[4000,3000],"from":"House.bottom_right","at":[3000,0],"entrance":"left"}
-  Give House an 11 x 9m plan instead of its 10 x 10m "size" and the sauna moves a metre right with its corner, and the
+    "building:Sauna":{"hash":"...","width":4000,"depth":3000,"from":"House.bottom_right","at":[3000,0],"entrance":"left"}
+  Give House an 11 x 9m plan instead of its 10 x 10m one and the sauna moves a metre right with its corner, and the
   path to it follows. Its anchor corner's way matters: a building placed from "House.top_left" with "anchor":"bottom_left"
   sits on the house's top side whatever its depth.
 - "surround" is paving all round it, that wide: a path round the house.
@@ -547,17 +547,17 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     plandl hash <file>...   (a plan's id, for a building's "hash")
 - plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
   file's plans as it does any plan.
-- A carport is a roof on ${CARPORT_POST}mm posts over "size", open on every side, where one car parks nose to the side away
+- A carport is a roof on ${CARPORT_POST}mm posts over "width" x "depth", open on every side, where one car parks nose to the side away
   from "entrance", the side it drives in from ("bottom" by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
   (CARPORT_TOO_SMALL); no span between posts is over ${CARPORT_POST_SPACING / 1000}m, and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in
   (CARPORT_NO_ENTRY). A drive to it, a path, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
   (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
-    "carport:Cars":{"size":[3500,6000],"at":[11000,3000],"entrance":"bottom"},
+    "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
-- A pool is a swimming pool: "size" is the water, and a deck "deck" wide (${POOL_DECK}mm by default) is paved all round it.
+- A pool is a swimming pool: "width" x "depth" is the water, and a deck "deck" wide (${POOL_DECK}mm by default) is paved all round it.
   "steps":"start" or "end" draws entry steps across its left or right end; without "steps" it has a ladder. It takes
   up the water with its deck.
-    "pool:Pool":{"size":[8000,4000],"from":"House.top_left","at":[0,3000],"steps":"start"}`,
+    "pool:Pool":{"width":8000,"depth":4000,"from":"House.top_left","at":[0,3000],"steps":"start"}`,
     furniture: ["POOL"],
     sources: [`Carports: ${CARPORT_SOURCE}`, `Pools: ${POOL_SOURCE}`]
   },
@@ -573,7 +573,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   option is picked; an object without one is in it whatever is picked. Objects of the same option come and go
   together, and an object's parts go with it. Two keys may differ only in their option: a room may be furnished once
   for each. In the bedroom, for a couple or for a child, and a porch:
-    "group:Bedroom":{"label":"The bedroom"},
+    "group:Bedroom":{"label":"The bedroom","default":"Couple"},
     "group:Outside":{"label":"Outdoor spaces","pick":"any"},
     "room:Bedroom":{
       "bed:1:Bedroom:Couple":{"wall":"left","offset":900,"width":1600,"nightstands":"both"},
@@ -585,14 +585,14 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     "roof:1:Outside:Porch:Outside:Porch_roof":{"over":"Porch"}
 - The group in a key is the options a reader is offered together; an option is in one group, and every key that
   names it names that group (OPTION_GROUP otherwise). A group object says how its group is picked: "pick":"one" (the
-  default) is radio buttons, which pick exactly one option, the first the plan names unless "default" names another;
-  "pick":"any" is checkboxes, which pick any of them, none unless "default" lists them. A group with no group object
-  is "pick":"one". "label" is the text a viewer shows for the group; an option is shown by its name, with _ as a
+  default) is radio buttons, which pick exactly one option, and "default" names the one a plan starts with
+  (GROUP_DEFAULT without it); "pick":"any" is checkboxes, which pick any of them, none unless "default" lists them. "label" is the text a viewer shows for the group; an option is shown by its name, with _ as a
   space.
 - A key with two pairs, as roof:1:Outside:Porch:Outside:Porch_roof, puts the object in the plan only when every option
   it names is picked: the porch's roof needs the porch.
 - Options and groups are named as spaces are, apart from them. A space's name need only be unique among the objects
-  picked together, so a room may be written once in each of a group's options.
+  picked together, so a room may be written once in each of a group's options. What is on its walls
+  in all of them is then written beside it, with "wall":"Living.top".
 - A plan, a plot, a storey, a gridline or a group has no option in its key, and nor have "grid" and "default":
   every option shares the grid and its gridlines, the storeys and the walls' thicknesses. A grid line, named or not,
   that only some options use is still used. A bare key takes no option either: a room's only bed is "bed", but one
@@ -601,7 +601,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   its groups in the plot: a carport or a garage beside the house, a pool or none, an open fence or a closed one. Paths
   of different options may share a name, as a drive to the carport and one to the garage may.
     "group:Parking":{"default":"Carport"},
-    "carport:Carport:Parking:Carport":{"size":[3500,6000],"from":"House.top_left","anchor":"top_right","at":[-1000,0]},
+    "carport:Carport:Parking:Carport":{"width":3500,"depth":6000,"from":"House.top_left","anchor":"top_right","at":[-1000,0]},
     "building:Garage:Parking:Garage":{"plan":"Garage","from":"House.top_left","anchor":"top_right","at":[-1000,0]},
     "path:Drive:Parking:Carport":{"from":"Gate","to":"Carport","width":3000},
     "path:Drive:Parking:Garage":{"from":"Gate","to":"Garage","width":3000}

@@ -27,7 +27,9 @@ npm run package:build
 
 `check:plans` checks every plan in a folder with `--strict`: before a release, run it on the examples of a plandl.org checkout. To see a language change drawn, run `npm run try -- ../plandl` in a plandl-render checkout.
 
-Give `check` the file before its flags. A language change usually touches the parser, core and `modules/core/src/spec.ts` here, then the drawing in plandl-render and the docs and an example in plandl.org. Release them in that order. Every diagnostic says what to change, with numbers. Keep output deterministic.
+Give `check` the file before its flags. A language change usually touches the parser, core and `modules/core/src/spec.ts` here, then the drawing in plandl-render and the docs and an example in plandl.org. Release them in that order. Every diagnostic says what to change, with numbers. Keep output deterministic. What 1.x promises is on plandl.org's `docs/content/docs/compatibility.md`: an accepted plan stays accepted and keeps its geometry, defaults that place or size anything are frozen, codes are never renamed, and the order of keys means nothing (`modules/core/test/drafts-and-order.test.mjs` tries every test plan; `PLANS=../plandl.org/examples` before it tries the site's examples).
+
+`scripts/convert-drafts.mjs` turns a plan written before 1.0 was final into 1.0: storey levels, `"shape"`, `"width"` and `"depth"` on a plot, a group's `"default"`.
 
 ## Contributing
 

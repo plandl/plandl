@@ -9,6 +9,7 @@
     },
     "storey:Ground":{
       "label":"Ground floor",
+      "level":0,
       "height":3000,
       "room:Hall":{"type":"circulation","x":[1,3],"y":[1,2]},
       "room:Living":{
@@ -97,6 +98,7 @@
     },
     "storey:Upper":{
       "label":"First floor",
+      "level":1,
       "height":2800,
       "room:Landing":{
         "type":"circulation",
@@ -162,6 +164,7 @@
     },
     "storey:Top":{
       "label":"Second floor",
+      "level":2,
       "height":2800,
       "room:Landing2":{
         "label":"Landing",

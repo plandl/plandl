@@ -9,7 +9,7 @@ const plan = ({ ground = {}, upper = {}, stair = L, x = [950, 2800, 6000], y = [
   version: "1.0",
   "plan:House": {
     grid: { lines_x: x, lines_y: y },
-    "storey:Ground": {
+    "storey:Ground": { level: 0,
       height: 2800,
       "room:Hall": { type: "circulation", x: [0, 3], y: [0, 1], ...(ground["room:Nook"] ? { merge: ["Nook"] } : {}) },
       "room:Living": { type: "living", x: [2, 3], y: [1, 3] },
@@ -19,7 +19,7 @@ const plan = ({ ground = {}, upper = {}, stair = L, x = [950, 2800, 6000], y = [
       ...(foot ? { "opening:Hall-Stair": { between: ["Hall", "Stair"], ...foot } } : {}),
       ...ground
     },
-    "storey:Upper": {
+    "storey:Upper": { level: 1,
       height: 2700,
       "room:Landing": { type: "circulation", ...landing },
       ...(bed ? { "room:Bed": bed, "door:Landing-Bed": { between: ["Landing", "Bed"], width: 800 } } : {}),

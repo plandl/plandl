@@ -8,7 +8,7 @@ const plan = (ground, { hall = { merge: ["Under"] }, under = {}, stair = { up: "
   version: "1.0",
   "plan:House": {
     grid: { lines_x: x, lines_y: y },
-    "storey:Ground": {
+    "storey:Ground": { level: 0,
       height: 2800,
       "room:Hall": { type: "circulation", x: [0, x.length], y: [0, 1], ...hall },
       "room:Under": { x: cells[0], y: cells[1], ...under },
@@ -17,7 +17,7 @@ const plan = (ground, { hall = { merge: ["Under"] }, under = {}, stair = { up: "
       "opening:Hall-Stair": { between: ["Hall", "Stair"], width: 1000, at: "start" },
       ...ground
     },
-    "storey:Upper": { height: 2700, "room:Landing": { type: "circulation", x: [0, x.length], y: [0, 1] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "end" } }
+    "storey:Upper": { level: 1, height: 2700, "room:Landing": { type: "circulation", x: [0, x.length], y: [0, 1] }, "opening:Landing-Stair": { between: ["Landing", "Stair"], width: 900, at: "end" } }
   }
 });
 const resolve = (json) => resolveSource(typeof json === "string" ? json : JSON.stringify(json, null, 1)).plan;

@@ -120,7 +120,7 @@ function sideLine(bounds: Bounds, side: WallSide): { start: Point; along: Point;
 /** The building a CARPORT or POOL line stands for: a plan core writes and resolves itself. */
 /**
  * How far a lone terrace's ground reaches past its grid lines, mm: an outer wall's outside part. A carport's or pool's
- * grid is this much smaller on every side, so its ground is SIZE.
+ * grid is this much smaller on every side, so its ground is WIDTH x DEPTH.
  */
 const GROUND_REACH = DEFAULT_WALLS.outerThickness - DEFAULT_WALLS.innerThickness / 2;
 /** The least side of a CARPORT or POOL socket, mm: its grid keeps a cell. */
@@ -244,7 +244,6 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
   const plotDefinition = plotDefinitions[0];
   if (!plotDefinition || definitions[0] !== plotDefinition) {
-    if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) report(diagnostics, "PLOT_FIRST", "The PLOT comes first in the file, after its version.", definitions[0]?.location);
     return plan;
   }
 
@@ -431,8 +430,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
 
   function resolveSocket(definition: SocketDefinition): ResolvedSocket | undefined {
     const what = `${definition.socketType} ${definition.name}`;
-    // A BUILDING with PLAN and no SIZE takes its plan's size.
-    const size: [number, number] = definition.size ? [length(definition.size[0], `${definition.socketType} SIZE width`, diagnostics), length(definition.size[1], `${definition.socketType} SIZE depth`, diagnostics)] : [0, 0];
+    // A BUILDING with PLAN and no WIDTH and DEPTH takes its plan's size.
+    const size: [number, number] = definition.size ? [length(definition.size[0], `${definition.socketType} WIDTH`, diagnostics), length(definition.size[1], `${definition.socketType} DEPTH`, diagnostics)] : [0, 0];
     const deck = definition.deck ? length(definition.deck, "POOL DECK", diagnostics, true) : POOL_DECK;
     if (definition.size && (size[0] <= 0 || size[1] <= 0)) return undefined;
     // Where AT is measured from.
@@ -484,7 +483,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     } else if (definition.socketType === "BUILDING") {
       const found = options.placed?.(definition) ?? (definition.hash ? { found: false as const, searched: "" } : { found: false as const, empty: true as const });
       if (!found.found && "empty" in found) {
-        // An empty socket keeps its SIZE.
+        // An empty socket keeps its WIDTH and DEPTH.
       } else if (!found.found) {
         report(
           diagnostics,
@@ -524,7 +523,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     } else {
       const ground = definition.socketType === "POOL" ? [size[0] + 2 * deck, size[1] + 2 * deck] : size;
       if (Math.min(...ground) < BUILTIN_MIN) {
-        report(diagnostics, "INVALID_SIZE", `${what}: SIZE=[${metres(size[0])},${metres(size[1])}]${definition.socketType === "POOL" ? ` with its ${metres(deck)} deck` : ""} is too small: each side is at least ${metres(BUILTIN_MIN)}.`, definition.location);
+        report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])}${definition.socketType === "POOL" ? ` with its ${metres(deck)} deck` : ""} is too small: each side is at least ${metres(BUILTIN_MIN)}.`, definition.location);
         return undefined;
       }
       const text = builtinSource(definition, size, deck);
@@ -533,14 +532,14 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       source = definition.socketType.toLowerCase();
       const own = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && diagnostic.code !== "NO_ENTRANCE" && diagnostic.code !== "MISSING_VERSION");
       if (own.some((diagnostic) => diagnostic.severity === "error")) {
-        report(diagnostics, "INVALID_SIZE", `${what}: SIZE=[${metres(size[0])},${metres(size[1])}] does not make a ${definition.socketType.toLowerCase()}: ${firstOf(own.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
+        report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])} does not make a ${definition.socketType.toLowerCase()}: ${firstOf(own.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
         return undefined;
       }
       for (const diagnostic of own) warn(diagnostics, diagnostic.code, `${what}: ${diagnostic.message}`, definition.location);
       childBounds = child.grid ? outerBounds(child.grid) : undefined;
     }
 
-    // Its size: its building's, or SIZE while empty. The anchor corner lies at AT.
+    // Its size: its building's, or its WIDTH and DEPTH while empty. The anchor corner lies at AT.
     const width = childBounds ? childBounds.maxX - childBounds.minX : size[0];
     const depth = childBounds ? childBounds.maxY - childBounds.minY : size[1];
     const minX = definition.anchor.endsWith("LEFT") ? at.x : at.x - width;
@@ -647,7 +646,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       report(
         diagnostics,
         "BUILDING_OUTSIDE_PLOT",
-        `${what}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })} to ${pointText({ x: socket.bounds.maxX, y: socket.bounds.maxY })}, reaches outside ${where}${outside.length > 0 ? `: its corner${outside.length === 1 ? "" : "s"} at ${outside.map(pointText).join(", ")} ${outside.length === 1 ? "is" : "are"} past the fence` : ", across its fence"}. Move it with AT${socket.filled ? ", or give it a smaller plan" : ", or make SIZE smaller"}.`,
+        `${what}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })} to ${pointText({ x: socket.bounds.maxX, y: socket.bounds.maxY })}, reaches outside ${where}${outside.length > 0 ? `: its corner${outside.length === 1 ? "" : "s"} at ${outside.map(pointText).join(", ")} ${outside.length === 1 ? "is" : "are"} past the fence` : ", across its fence"}. Move it with AT${socket.filled ? ", or give it a smaller plan" : ", or make its WIDTH or DEPTH smaller"}.`,
         socket.location
       );
     }
@@ -1023,7 +1022,7 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
   // A fence needs a gate.
   if (gates.length === 0 && plot.fence.length > 0) {
     const street = plot.edges.find((edge) => edge.beyond === "ROAD" || edge.beyond === "FOOTPATH") ?? plot.edges.reduce((a, b) => (b.length > a.length ? b : a));
-    warn(diagnostics, "PLOT_NO_GATE", `The fence round ${plot.name} has no gate, so nobody can come in from ${street.beyond === "ROAD" ? "the road" : street.beyond === "FOOTPATH" ? "the footpath" : "the street"}. Add GATE NAME=Front EDGE=${street.index}, and PATH FROM=Front TO=${sockets[0]?.name ?? "<a socket>"}: the gate stands where the path meets the fence.`, plot.location);
+    warn(diagnostics, "PLOT_NO_GATE", `The fence round ${plot.name} has no gate, so nobody can come in from ${street.beyond === "ROAD" ? "the road" : street.beyond === "FOOTPATH" ? "the footpath" : "the street"}. Add GATE NAME=Front EDGE=${street.index}, and PATH FROM=Front TO=${sockets[0]?.name ?? "House"}: the gate stands where the path meets the fence.`, plot.location);
   }
   // Where the plot meets a road or a footpath, a gate opens onto it.
   const streets = plot.edges.filter((edge) => edge.beyond === "ROAD" || edge.beyond === "FOOTPATH");

@@ -7,7 +7,7 @@ import { applyPatch, flightLengths, inferPlan, orientPlan, resolveSource, stairL
 // A 2.2 x 3.8m clear stair between a hall on its bottom side and a room on its right, on both storeys.
 const plan = (stair, { ground = {}, upper = {}, x = [2300, 6000], y = [1600, 5500], hall = 2200, landing = 2200 } = {}) => ({ version: "1.0", "plan:House": {
   grid: { lines_x: x, lines_y: y },
-  "storey:Ground": {
+  "storey:Ground": { level: 0,
     height: 2800,
     "room:Hall": { x: [0, x.length], y: [0, 1] },
     "room:Side": { x: [x.length - 1, x.length], y: [1, 2] },
@@ -16,7 +16,7 @@ const plan = (stair, { ground = {}, upper = {}, x = [2300, 6000], y = [1600, 550
     ...hall ? { "opening:Hall-Stair": { between: ["Hall", "Stair"], width: hall } } : {},
     ...ground
   },
-  "storey:Upper": {
+  "storey:Upper": { level: 1,
     height: 2700,
     "room:Landing": { x: [0, x.length], y: [0, 1] },
     "room:Up": { x: [x.length - 1, x.length], y: [1, 2] },
@@ -80,7 +80,7 @@ test("a room's door opens onto the floor in front of the short flight on both st
 });
 
 test("floor as deep as the flight is wide is a landing; less deep, an opening beside it is at a wall", () => {
-  const side = (first) => stairs(resolve(plan({ first }, { hall: 0, ground: { "opening:Side-Stair": { wall: "Stair.right", offset: 100, width: 400 }, "door:Hall-Side": { between: ["Hall", "Side"], width: 800 } } })));
+  const side = (first) => stairs(resolve(plan({ first, "opening:Side": { wall: "right", offset: 100, width: 400 } }, { hall: 0, ground: { "door:Hall-Side": { between: ["Hall", "Side"], width: 800 } } })));
   assert.deepEqual(side(1100), []);
   const [message, ...more] = side(2100);
   assert.deepEqual(more, []);
@@ -94,10 +94,11 @@ test("the floor in front of the first flight is no way off the stair upstairs, a
 });
 
 test("where a flight ends at a wall beside a door that could reach it, the length the message gives is enough", () => {
-  const options = { hall: 0, ground: { "opening:Side-Stair": { wall: "Stair.right", offset: 0, width: 600 }, "door:Hall-Side": { between: ["Hall", "Side"], width: 800 } } };
-  const [message] = stairs(resolve(plan({ first: 2200 }, options)));
+  const opening = { "opening:Side": { wall: "right", offset: 0, width: 600 } };
+  const options = { hall: 0, ground: { "door:Hall-Side": { between: ["Hall", "Side"], width: 800 } } };
+  const [message] = stairs(resolve(plan({ first: 2200, ...opening }, options)));
   const length = Number(/"first":(\d+)/.exec(message)[1]);
-  assert.deepEqual(stairs(resolve(plan({ first: length }, options))), [], message);
+  assert.deepEqual(stairs(resolve(plan({ first: length, ...opening }, options))), [], message);
 });
 
 test("upstairs the free floor is level and the long flight beside it a drop", () => {
@@ -156,6 +157,6 @@ test("turned, mirrored or patched, the short flight stays the short one", () => 
     assert.deepEqual(flightOf(turned).stair.short.treads, [4, 10], `${rotate} ${mirror}`);
     assert.deepEqual(stairs(turned), []);
   }
-  const patched = applyPatch(source, JSON.stringify({ "plan:House": { "storey:Ground": { "stair:Stair": { first: null } } } }));
+  const patched = applyPatch(source, JSON.stringify({ "plan:House": { "storey:Ground": { level: 0, "stair:Stair": { first: null } } } }));
   assert.equal(flightOf(resolve(patched.source)).stair.short, undefined);
 });

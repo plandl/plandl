@@ -42,7 +42,7 @@ test("DOOR_INTO_CORRIDOR: not for the passage a door leads into, only for one pe
 // --- a corner bath ---
 
 test("a corner bath needs room to step out at its front or its open end, not only straight from its middle", () => {
-  const bath = (deep, wide = 3) => found(room("BATHROOM", wide, deep, "BATHTUB WALL=Room_TOP OFFSET=0mm WIDTH=1.4m DEPTH=1.4m QUADRANT=START"), "CLEARANCE_INTO_WALL");
+  const bath = (deep, wide = 3) => found(room("BATHROOM", wide, deep, "BATHTUB WALL=Room_TOP OFFSET=0mm WIDTH=1.4m DEPTH=1.4m SHAPE=QUADRANT CORNER=START"), "CLEARANCE_INTO_WALL");
   assert.deepEqual(bath(2.3), []);
   // Too shallow in front, but the end is open; then neither.
   assert.deepEqual(bath(1.7), []);

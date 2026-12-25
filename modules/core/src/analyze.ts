@@ -139,7 +139,6 @@ type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 
 const WARNINGS: Readonly<Record<string, WarningText>> = {
   MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${SPEC_VERSION}`,
-  QUOTED_NAME: "a space's or storey's name is not a bare word (it has a space or other text in it); give it a bare name and draw the text with \"label\"",
   NO_ENTRANCE: {
     main: "no door or opening leads outside; one onto a courtyard the house closes in does not",
     terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it"
@@ -853,9 +852,9 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
 
   const untyped = roots.filter((room) => !typed(room));
   coverage.push(roots.length === 0
-    ? { family: "rooms", status: "skipped", reason: "no ROOM" }
+    ? { family: "rooms", status: "skipped", reason: "no room" }
     : untyped.length > 0
-      ? { family: "rooms", status: "partial", reason: `${names(untyped)} ${untyped.length > 1 ? "have" : "has"} no TYPE: no size, window or fixture checks there` }
+      ? { family: "rooms", status: "partial", reason: `${names(untyped)} ${untyped.length > 1 ? "have" : "has"} no type: no size, window or fixture checks there` }
       : { family: "rooms", status: "ran" });
 
   const bare = roots.filter((room) => FURNISHED_TYPES.includes(typeOf(room) as RoomType) && !furnished(room));
@@ -867,11 +866,11 @@ export function coverageOf(plan: ResolvedPlan): CoverageEntry[] {
 
   coverage.push(roots.length > 0 && mainEntrance(plan, index) === undefined
     ? { family: "routes", status: "skipped", reason: "no door from outside into a room: no routes from the front door checked" }
-    : { family: "routes", status: roots.length > 0 ? "ran" : "skipped", ...(roots.length > 0 ? {} : { reason: "no ROOM" }) });
+    : { family: "routes", status: roots.length > 0 ? "ran" : "skipped", ...(roots.length > 0 ? {} : { reason: "no room" }) });
 
   const { bedrooms, kitchens, livingRooms } = homeRooms(index);
   coverage.push(bedrooms.length === 0
-    ? { family: "home", status: "skipped", reason: "no BEDROOM: no checks of the home as a whole" }
+    ? { family: "home", status: "skipped", reason: "no bedroom: no checks of the home as a whole" }
     : kitchens.length === 0
       ? { family: "home", status: "skipped", reason: "no kitchen, so not a whole home: no dining place, bathroom or main double bedroom checks" }
       : bedrooms.length >= FAMILY_BEDROOMS && ![...livingRooms, ...kitchens].some(furnished)

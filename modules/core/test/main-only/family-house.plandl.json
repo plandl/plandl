@@ -4,6 +4,7 @@
     "note":"A two-storey, three-bedroom house, written from the main specification alone.",
     "grid":{"lines_x":[4400,6800,8600,11000],"lines_y":[3000,4400,8000,10500]},
     "storey:Ground":{
+      "level":0,
       "height":2800,
       "room:Living":{
         "type":"living",
@@ -60,6 +61,7 @@
       "opening:Hall-Stair":{"between":["Hall","Stair"],"width":1000,"at":"start"}
     },
     "storey:Upper":{
+      "level":1,
       "height":2700,
       "room:Landing":{
         "type":"circulation",

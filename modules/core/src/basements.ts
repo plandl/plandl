@@ -26,19 +26,6 @@ function m(value: number): string {
   return `${Number((value / 1000).toFixed(2))}m`;
 }
 
-/** Basements come first, the deepest first, and at least one storey stands above them. */
-export function checkBasementOrder(storeys: readonly StoreyDefinition[], diagnostics: Diagnostic[]): void {
-  if (storeys.length > 0 && storeys.every((storey) => storey.basement)) {
-    error(diagnostics, "BASEMENT_ORDER", `Every STOREY has BASEMENT=TRUE, so the house has no storey at ground level. Drop BASEMENT=TRUE from the storey whose floor is at the ground, STOREY NAME=${storeys.at(-1)!.name}.`, storeys.at(-1)!.location);
-    return;
-  }
-  storeys.forEach((storey, index) => {
-    const above = storeys.slice(0, index).find((candidate) => !candidate.basement);
-    if (!storey.basement || !above) return;
-    error(diagnostics, "BASEMENT_ORDER", `STOREY ${storey.name} has BASEMENT=TRUE but comes after ${above.name}, which is not below the ground. Storeys go lowest first: put the basements first, the deepest first, then the ground storey.`, storey.location);
-  });
-}
-
 /** The walls a window is set in, on its own storey. */
 function hostWalls(plan: ResolvedPlan, opening: ResolvedOpening): ResolvedWall[] {
   if (opening.side === "DIAGONAL") return plan.walls.filter((wall) => isDiagonal(wall) && wall.rooms.includes(opening.component) && wall.storey === opening.storey);

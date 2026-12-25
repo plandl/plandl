@@ -16,11 +16,14 @@ const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TYPE_WORDS]);
 /** The kinds named by their word alone, "grid", not "grid:…": what a plan has one of, and what a terrace mostly has one of. */
 const SINGLE = new Set(["grid", "default", "version", "steps", "railing"]);
 const keyOf = (kind: string, name = "…"): string => (SINGLE.has(kind) ? `"${kind}"` : `"${kind}:${name}"`);
+/** Capitals that are no word of the language. */
+const KEPT = new Set(["LED", "JSON", "SVG", "PNG"]);
 const ALL_COMMANDS = new Set<string>([...COMMANDS, ...PLOT_COMMANDS]);
 let parameters: Set<string> | undefined;
 
-/** A message as a JSON plan's. `spaceKinds` tells, by a space's name, its kind: what a fix on Living_LEFT is in. */
-export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, string> = new Map()): string {
+/** A message as a JSON plan's. `spaceKinds` tells, by a space's name, its kind: what a fix on
+ * Living_LEFT is in. `names` are the plan's own names, which stay as they are: LIVING is a room, not the word. */
+export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, string> = new Map(), names: ReadonlySet<string> = new Set()): string {
   parameters ??= new Set(parameterNames());
   const known = parameters;
   return message
@@ -53,8 +56,12 @@ export function jsonMessage(message: string, spaceKinds: ReadonlyMap<string, str
     })
     // A plot's building by its name: BUILDING Home.
     .replace(/\bBUILDING ([A-Z][A-Za-z0-9_]*)\b(?!=)/g, (whole, name: string) => (/^[A-Z][A-Z_]+$/.test(name) ? whole : `"building:${name}"`))
-    .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => (ALL_COMMANDS.has(word) ? keyOf(word.toLowerCase()) : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
-    .replace(new RegExp(`\\b([A-Z][a-z][A-Za-z0-9]*)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`)
+    .replace(/\b[A-Z][A-Z_]+\b(?!=)/g, (word) => names.has(word) ? word : (ALL_COMMANDS.has(word) ? keyOf(word.toLowerCase()) : known.has(word) ? `"${word.toLowerCase()}"` : WORDS.has(word) ? word.toLowerCase() : word))
+    .replace(new RegExp(`\\b([A-Z][A-Za-z0-9_-]*?)_(${SIDES})\\b`, "g"), (whole, name: string, side: string) => `${name}.${side.toLowerCase()}`)
+    // What is left in capitals is a word of the language: "shape" must be rectangle, quadrant or pentagon.
+    .replace(/(?<![A-Za-z0-9_.:-])[A-Z][A-Z_]*[A-Z](?![A-Za-z0-9_-])/g, (word) => (names.has(word) || word.length < 3 || KEPT.has(word) ? word : word.toLowerCase()))
+    .replace(/(requires|takes) ([XY])\b/g, (whole, verb: string, axis: string) => `${verb} "${axis.toLowerCase()}"`)
+    .replace(/\b([XY])(?= (?:start|end|must|is)\b)|(?<=: )[XY] and [XY](?= each)/g, (axes) => axes.toLowerCase().replace(/[xy]/g, (axis) => `"${axis}"`))
     .replace(/"at":"…"/g, '"at":[x,y]')
     .replace(/\bEDGE(?=\d)/g, "edge")
     // Lengths in the prose as the plan writes them, in millimetres, and areas in square metres: 1.2m is 1200 mm.

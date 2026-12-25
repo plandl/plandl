@@ -102,7 +102,7 @@ test("Naming one terrace of a merged compound covers all of it", () => {
     assert.equal(resolved.roofs[0].covers.length, 1);
     assert.deepEqual(corners(resolved), [[rect(0, 0, 12000, 10000)]]);
   }
-  assert.deepEqual(found(...merged, "ROOF COVERS=[Deck,End]"), [["DUPLICATE_PARAMETER", "ROOF COVERS names Deck and End, which are merged: one of them covers both. Remove End."]]);
+  assert.deepEqual(found(...merged, "ROOF COVERS=[Deck,End]"), [["DUPLICATE_NAME", "ROOF COVERS names Deck and End, which are merged: one of them covers both. Remove End."]]);
 });
 
 test("A carport may join the house's roof: its own posts stay, and its flat roof goes", () => {
@@ -146,7 +146,7 @@ test("Each mistake in COVERS is an error that says what to change", () => {
   assert.deepEqual(roof("ROOF COVERS=[Dek]"), [["UNKNOWN_ROOF_TERRACE", "ROOF COVERS names Dek. COVERS lists terraces, and there is no terrace Dek here. Did you mean Deck? Terraces: Deck."]]);
   assert.deepEqual(roof("ROOF COVERS=[Living]"), [["UNKNOWN_ROOF_TERRACE", "ROOF COVERS names Living. COVERS lists terraces, and Living is a room, which this roof covers already. Take it out of COVERS."]]);
   assert.deepEqual(found(GRID, SIDE[1], DOOR, "ROOF COVERS=[Deck]"), [["UNKNOWN_ROOF_TERRACE", "ROOF COVERS names Deck. COVERS lists terraces, and there is no terrace Deck here. Add the TERRACE first."]]);
-  assert.deepEqual(roof("ROOF COVERS=[Deck,Deck]"), [["DUPLICATE_PARAMETER", "ROOF COVERS names Deck twice. Remove one."]]);
+  assert.deepEqual(roof("ROOF COVERS=[Deck,Deck]"), [["DUPLICATE_NAME", "ROOF COVERS names Deck twice. Remove one."]]);
   assert.deepEqual(roof("ROOF COVERS=[Deck]", "ROOF OVER=Deck"), [["DUPLICATE_ROOF", "Deck has two roofs: the house's (COVERS on line 7) and one of its own (ROOF OVER on line 6). Remove the ROOF with OVER to put it under the house's roof, or take Deck out of COVERS."]]);
   assert.deepEqual(roof("ROOF OVER=Deck COVERS=[Deck]").map(([code]) => code), ["CONFLICTING_PARAMETERS"]);
   for (const value of ["[]", "Deck", "[1]"]) assert.equal(roof(`ROOF COVERS=${value}`)[0][0], "INVALID_PARAMETER");

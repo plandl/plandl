@@ -7,6 +7,7 @@
     "gridline:TerraceEdge":{"y":3100},
     "gridline:Rear":{"y":7600},
     "storey:Ground":{
+      "level":0,
       "height":3000,
       "room:Hall":{
         "type":"circulation",
@@ -42,6 +43,7 @@
       "door:Passage-Kitchen":{"between":["Passage","Kitchen"],"width":800}
     },
     "storey:First":{
+      "level":1,
       "height":3000,
       "room:Landing":{"type":"circulation","x":[0,2],"y":["Front",1],"merge":["Gallery","Head"]},
       "room:Gallery":{"x":[1,2],"y":[1,2]},
@@ -94,6 +96,7 @@
       "door:Head-Child":{"between":["Head","Child"],"width":800}
     },
     "storey:Second":{
+      "level":2,
       "height":2700,
       "terrace:Roof":{
         "note":"Over the first steps of Upper, where 2 m stays free under its floor.",

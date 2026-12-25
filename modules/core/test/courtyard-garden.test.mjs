@@ -63,11 +63,11 @@ test("a plant anywhere else in a plan says what to write", () => {
     version: "1.0",
     "plan:House": {
       grid: { lines_x: [5000, 10000], lines_y: [6000] },
-      "storey:Ground": {
+      "storey:Ground": { level: 0,
         "room:Living": { type: "living", x: [0, 1], y: [0, 1], window: { wall: "bottom", offset: 500, width: 1500 }, door: { wall: "bottom", offset: 3000, width: 900 } },
         "terrace:Court": { type: "garden", x: [1, 2], y: [0, 1], ...(space.ground ?? {}) }
       },
-      "storey:Upper": { ...space.upper }
+      "storey:Upper": { level: 1, ...space.upper }
     }
   });
   assert.match(messages(upper({ upper: { "terrace:Balcony": { type: "garden", x: [1, 2], y: [0, 1], bush } } }))[0], /on storey Upper, above the ground it grows in/);

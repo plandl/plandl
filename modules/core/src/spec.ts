@@ -227,17 +227,16 @@ const LANGUAGE = {
 - Every object of a plan is under a key "kind:name": "room:Kitchen", "door:Hall-Bath", "window:1". The kind says what
   it is, lowercase; the name tells it from the others. What a plan has once is under its kind alone: "grid",
   "default". So may the only object of a kind in the object that holds it: "bed" for a room's one bed, "bed:1" and
-  "bed:2" for two. Spaces and storeys keep their names, and a mirror or opening is always named ("mirror:1"), its
-  word being a parameter too. A key written twice in one object is an error (DUPLICATE_KEY): JSON would keep only
-  one of them.
+  "bed:2" for two. Spaces and storeys keep their names. A key written twice in one object is an error
+  (DUPLICATE_KEY): JSON would keep only one of them.
 - An object holds its parameters, lowercase keys with values ("width":900), and its parts, each under its own key.
   Nesting says what belongs to what: the plan holds its grid, its spaces and the doors and openings between
   them; a space (a room, terrace, stair or void) holds what is on its walls: its windows, its own doors and openings,
   and its furniture. Nothing else names the room or storey it is in. A parameter or part a kind does not take, or a
   value of the wrong type, is an error (SCHEMA) that lists what the object takes.
-- A space or storey is referred to by its name, and its name is unique in the plan. Write it as a bare word: a letter
-  or _, then letters, digits, _ and -, every - followed by a letter, digit or _ (MainBedroom, Bed-2, En-suite). Names
-  are case-sensitive. Other objects need a name only unique in the object that holds them: number them ("window:1",
+- A space or storey is referred to by its name, and its name is unique in the plan. It starts with
+  a capital, then letters A to Z, digits, _ and dashes between them (MainBedroom, Bed-2), and is no word of the
+  language in capitals, as OUTSIDE is. Other objects need a name only unique in the object that holds them: number them ("window:1",
   "window:2") or name a door by its two spaces ("door:Hall-Bath").
 - Every length is a number of millimetres, with no unit: "width":900, "offset":2300. A length written as a string,
   "900mm", is an error (LENGTH_AS_STRING). Areas, which only plandl infer writes, are numbers of square metres
@@ -247,8 +246,8 @@ const LANGUAGE = {
 - "note":"text" may go on any object: a comment, kept with what it is about.
 - "inferred":{...} on an object holds what the compiler computes for it, which plandl infer writes and check holds
   the plan to (see INFERENCE). Leave it out of a new plan.
-- plandl writes a plan with no space after , or : and an object that has no parts on one line; any layout reads the
-  same.`,
+- plandl writes a plan with no space after , or : and an object that has no parts on one line; any layout, and
+  any order of keys, reads the same.`,
 
   definitions: `EVERY OBJECT
 "key"? may be left out; a|b is a choice; side is "top", "bottom", "left", "right" or "diagonal"; i a grid index.
@@ -258,7 +257,7 @@ In the plan, once:
 In the plan:
 "gridline:<name>":{"x"|"y":length,"from"?:i|name}
 "bearing:<n>":{"x"?:[i,...],"y"?:[i,...]}
-"storey:<name>":{"label"?:text,"height"?:length, and its spaces, doors, openings and columns}
+"storey:<name>":{"level":n,"label"?:text,"height"?:length, and its spaces, doors, openings and columns}
 In the plan, or with storeys in a storey:
 "room:<name>":{"x":[i,i],"y":[i,i],"type"?:type,"label"?:text,"merge"?:[name,...],"half"?:"bottom_left|bottom_right|top_left|top_right","overhang"?:true}
 "terrace:<name>":{"x":[i,i],"y":[i,i],"label"?:text,"merge"?:[name,...]}
@@ -277,8 +276,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
-"shower:<n>", "bathtub:<n>" ... "quadrant"?:"start|end" | "pentagon"?:"start|end"
-"shower:<n>" ... "corner"?:"start|end" | "walk_in"?:"start|end"
+"shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
+"shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
 "mirror:<n>" ... "tall"?:true
 "toilet:<n>" ... "type"?:"${choices(TOILET_TYPES)}"
@@ -352,9 +351,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "half" is for rooms only: not for terraces, stairs or voids.`,
 
   storeys: `STOREYS AND STAIRS
-- A plan without storeys is one storey. For several floors, write each as "storey:Ground":{"height":3000,...} in
-  the plan, lowest first, with its rooms, terraces, stairs, voids, columns, doors and openings in it. The grid,
-  gridlines, "default" and bearing lines stay in the plan and apply to every storey.
+- A plan without storeys is one storey. For several floors, write each as "storey:Ground":{"level":0,"height":3000,...}
+  in the plan, with its rooms, terraces, stairs, voids, columns, doors and openings in it. The grid, gridlines,
+  "default" and bearing lines stay in the plan and apply to every storey.
+- "level" says where a storey is: 0 at the ground, 1 above it, 2 above that.
 - "height" is the floor-to-floor height (default ${DEFAULT_STOREY_HEIGHT / 1000}m).
 - Names are unique across all storeys, so "between" never needs a storey.
 - A stair is written once, in the storey it starts from, and rises to the next storey. It takes the same cells on
@@ -453,8 +453,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   building's outer faces. Each stretch of its edge goes by what lies beyond it: open ground or the outside, the outer
   wall's outer part past the grid line (350mm by default, 275mm on a bearing line), with the corner filled where two
   such edges meet; a wall of the building, that wall's outer face (the terrace butts it); another terrace or a
-  "half" room's rectangle, the grid line itself. Where two terraces would reach into one corner, the first written
-  keeps it.
+  "half" room's rectangle, the grid line itself. Where two terraces would reach into one corner, the lower one keeps
+  it, or of two level ones the left.
 - A terrace on its own on a 6 x 4m grid is 6.7 x 4.7m, the grid's outer dimensions. Its ground is what is drawn, in 2D
   and 3D, and what "inner_dimensions" and "area" measure. Furniture on it stands from the edge of its ground, as in a
   room from the walls' inner faces: "padding" from the edge (at the house, the wall's outer face), "offset" from the
@@ -603,18 +603,16 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "cooktop:1":{"wall":"top","offset":2000,"width":600},
     "island":{"wall":"top","offset":500,"padding":1600,"width":2400,"stools":"front"},
     "cooktop:2":{"wall":"top","offset":1400,"padding":1600,"width":600}
-- A shower without a shape is a tray with its door along the front. "quadrant":"start" or "end" (a curved door),
-  "pentagon" (a door on the diagonal) and "corner" (two sliding doors meeting at the outer corner) stand in a room
-  corner, entered across it: the end named is the one in the corner, so write offset 0 for start, or the wall's length
-  less "width" for end, with no "padding". "width" x "depth" is the tray; write "depth" for an offset tray (a quadrant
-  1200mm wide and 800mm deep). "walk_in":"start" or "end" has a fixed screen along its front and the open entry at the
-  end named.
+- A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
+  "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
+  room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less
+  "width" for "end", with no "padding". "width" x "depth" is the tray; write "depth" for an offset tray (a quadrant
+  1200mm wide and 800mm deep). "shape":"walk_in" has a fixed screen along its front, open at the "entry" end.
 - A bathtub without a shape is rectangular, its long side on its wall. "quadrant" (a curved front) and "pentagon" (a
-  straight front across the corner) are corner baths: the end named stands in the room's corner, as a corner shower's
-  does. "width" x "depth" is the rectangle round it, and "depth" is "width" unless written: write it for an offset
-  bath, longer along one wall. In Bath:
-    "bathtub:1":{"wall":"top","offset":0,"width":1400,"quadrant":"start"},
-    "bathtub:2":{"wall":"top","offset":1200,"width":1500,"depth":1000,"quadrant":"end"}
+  straight one across the corner) are corner baths, "corner" the end in the room's corner, as a shower's. "width" x
+  "depth" is the rectangle round it; "depth" is "width" unless written, for an offset bath. In Bath:
+    "bathtub:1":{"wall":"top","offset":0,"width":1400,"shape":"quadrant","corner":"start"},
+    "bathtub:2":{"wall":"top","offset":1200,"width":1500,"depth":1000,"shape":"quadrant","corner":"end"}
 - A toilet with "type":"squat" is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the
   wall, with a footrest on each side and a flush cistern high on the wall; "seated", the default, is a toilet with a
   seat. "width" is the pan's, about ${SQUAT_TOILET.width}mm; "depth", as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe
@@ -693,7 +691,7 @@ then write the upper storey over the rooms below, starting with a landing at the
 Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.`,
 
   changes: `CHANGING A PLAN
-To change a plan, write only the change: a JSON Merge Patch (RFC 7386), the part of the plan that changes, applied
+To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
 with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands. Write a patch
 instead of the whole plan again when a few objects change.
 - A patch has the plan's shape with only the keys that change: {"plan:House":{"room:Living":{...}}}. Objects
@@ -849,7 +847,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   furniture: `FURNITURE
 - A wardrobe is never less than ${WARDROBE_MIN_DEPTH}mm deep (${WARDROBE_RAIL_DEPTH}mm in a storage room); ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a wardrobe near a side wall right to it,
   never less than ${WARDROBE_WALL_GAP}mm short of it.
-- A "quadrant", "pentagon" or "corner" shower stands in a room corner, and so does a "quadrant" or "pentagon" bath: the
+- A quadrant, pentagon or corner_entry shower stands in a room corner, and so does a quadrant or pentagon bath: the
   message gives the "offset" that puts it there.
 - An island with "stools" is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep; the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base. "seats":n asks n x
   ${ISLAND_STOOL_SPACING}mm of width. Seat the side away from the kitchen run.
@@ -1197,7 +1195,7 @@ export const CORE_EXAMPLE = `{
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
 PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
-sections with the details; those marked add-on go beyond a home. The main
+sections; those marked add-on go beyond a home. The main
 specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
 
 SYNTAX
@@ -1220,7 +1218,7 @@ GRID AND ROOMS
 - "x":[i,j],"y":[k,l] is a rectangle of cells. Walls lie only on grid lines, so add a line wherever a wall starts or
   stops. Spaces may not overlap, every cell inside the building belongs to a room, and every grid line should be the
   edge of some space.
-- A name is a bare word (MainBedroom, Bed-2), unique and case-sensitive; "label":"Main bedroom" is drawn instead.
+- A name starts with a capital (MainBedroom, Bed-2) and is unique; "label":"Main bedroom" is drawn instead.
 - An L-shaped room is rectangles joined with "merge" (section merge). A terrace is open ground outside the walls.
 - A partition is a wall inside a room that does not divide it, "depth" long out from its wall or "width" along it.
 

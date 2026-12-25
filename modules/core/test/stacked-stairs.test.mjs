@@ -11,6 +11,7 @@ const tower = (stairs, { heights = [3000, 3000, 3000, 3000], x = [2300, 7000], y
   "plan:House": {
     grid: { lines_x: x, lines_y: y },
     ...Object.fromEntries(Array.from({ length: stairs.length + 1 }, (_, level) => [`storey:${NAMES[level]}`, {
+      level,
       height: heights[level],
       [`room:Hall${level}`]: { type: "circulation", x: [0, x.length - 1], y: [0, 1] },
       [`room:Room${level}`]: { type: "living", x: [x.length - 1, x.length], y: [0, y.length] },
@@ -138,7 +139,7 @@ test("the floor inside two Ls is a room's or a void's on the storey between", ()
 test("a basement's stair counts too", () => {
   const plan = tower([U, U]);
   const house = plan["plan:House"];
-  house["storey:Ground"].basement = true;
+  ["Ground", "First", "Second"].forEach((name, index) => { house[`storey:${name}`].level = index - 1; });
   delete house["storey:Ground"]["door:in"];
   house["storey:First"]["door:in"] = { between: ["outside", "Hall1"], side: "bottom", width: 1000 };
   assert.deepEqual(errors(resolve(plan)), []);

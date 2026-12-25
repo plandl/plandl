@@ -9,12 +9,12 @@ import { resolvePlan } from "../resolve.js";
 import type { ResolveOptions } from "../compose.js";
 import type { Diagnostic, JsonSourceMap, ParseResult, ResolvedPlan } from "../types.js";
 import { changesOf, formatPlan, mergePatch, type PlanChange } from "./format.js";
-import { isChild, isObject, kindOf, SPACES, valueAt, WALL_SIDE, type JsonObject } from "./keys.js";
+import { isChild, isObject, kindOf, nameOf, optionsOfKey, SPACES, valueAt, WALL_SIDE, type JsonObject } from "./keys.js";
 import { locateDiagnostics } from "./locate.js";
 import { lowerPlan } from "./lower.js";
 import { inferredOf, objectOf, splitComment, type LineRecord } from "./raise.js";
 import { readJson } from "./read.js";
-import { jsonRules, spaceKinds } from "./rules.js";
+import { capitals, jsonRules, planNames, spaceKinds } from "./rules.js";
 import { validatePlan } from "./schema.js";
 
 const SPEC_VERSION = "1.0";
@@ -26,7 +26,7 @@ const error = (code: string, message: string, at = "", line = 1, column = 1): Di
  * read it, and the document is empty.
  */
 export function parsePlan(source: string): ParseResult {
-  const empty = { definitions: [] };
+  const empty = { definitions: [], unread: true as const };
   if (!/^\s*[{[]/.test(source.replace(/^\uFEFF/, "")) && source.trim() !== "") {
     return { document: empty, diagnostics: [error("NOT_JSON", `A PlanDL ${SPEC_VERSION} plan is JSON, an object that starts with {: {"version":"${SPEC_VERSION}","plan:House":{"grid":{...},"room:Living":{...}}}.`)] };
   }
@@ -41,17 +41,20 @@ export function parsePlan(source: string): ParseResult {
     return { ...diagnostic, location: { line: position.line, column: position.column, pointer: at } };
   };
   // Where the JSON's own rules apply, they say more than the schema.
-  const schema = validatePlan(json)
-    .filter((problem) => !own.some((rule) => problem.pointer.startsWith(rule.location!.pointer!)))
+  const unknown = validatePlan(json);
+  const schema = unknown
+    .filter((problem) => !own.some((rule) => rule.code !== "WORD_CASE" && problem.pointer.startsWith(rule.location!.pointer!)))
     .map((problem) => error("SCHEMA", `${problem.pointer || "The plan"}: ${problem.message}`, problem.pointer));
-  const diagnostics = [...read.diagnostics, ...own.map(where), ...schema.map(where)];
+  // Where a value should not be at all, how it is spelled is no matter.
+  const spelled = own.filter((rule) => rule.code !== "WORD_CASE" || !unknown.some((problem) => rule.location!.pointer!.startsWith(problem.pointer)));
+  const diagnostics = [...read.diagnostics, ...spelled.map(where), ...schema.map(where)];
   if (json.version === undefined) {
     diagnostics.push({ code: "MISSING_VERSION", message: `The plan has no "version", so it is read as PlanDL ${SPEC_VERSION}. Start it with "version":"${SPEC_VERSION}".`, severity: "warning", location: { line: 1, column: 1, pointer: "" } });
   }
   const lowered = lowerPlan(json);
   diagnostics.push(...lowered.diagnostics.map(where));
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return { document: empty, diagnostics };
-  const map: JsonSourceMap = { text: lowered.text, pointers: lowered.pointers, positions: read.positions, spaceKinds: spaceKinds(json) };
+  const map: JsonSourceMap = { text: lowered.text, pointers: lowered.pointers, positions: read.positions, spaceKinds: spaceKinds(json), names: new Set([...planNames(json), ...capitals(json)]) };
   const parsed = parseLines(lowered.text);
   return { document: { ...parsed.document, json: map }, diagnostics: [...diagnostics, ...locateDiagnostics(parsed.diagnostics, map)] };
 }
@@ -100,6 +103,21 @@ export function inferPlan(source: string, options: ResolveOptions = {}): { sourc
   return { source: formatPlan(result), plan };
 }
 
+/** A door turned from between two spaces to a place on a wall goes into the space whose wall it is, its wall a side. */
+function moveIntoSpaces(container: JsonObject): void {
+  for (const [key, value] of Object.entries(container)) {
+    if (!isChild(key, value) || !isObject(value)) continue;
+    if (kindOf(key) === "plan" || kindOf(key) === "storey") moveIntoSpaces(value);
+    const [, name, side] = typeof value.wall === "string" ? /^(.+)\.([a-z]+)$/.exec(value.wall) ?? [] : [];
+    const space = name === undefined ? undefined : Object.entries(container).find(([other]) => SPACES.has(kindOf(other).toUpperCase()) && nameOf(other) === name && optionsOfKey(other).length === 0)?.[1];
+    if (!isObject(space)) continue;
+    delete container[key];
+    let free = key;
+    for (let n = 2; free in space; n += 1) free = key.includes(":") ? key.replace(/^([^:]+:[^:]+)/, `$1-${n}`) : `${key}:${n}`;
+    space[free] = { ...value, wall: side };
+  }
+}
+
 /**
  * The plan turned clockwise by quarter turns, after mirroring it left to right when `mirror`: every object's place,
  * walls and sides as the turned plan has them. Undefined when it cannot be turned (it has errors).
@@ -120,15 +138,21 @@ export function orientPlan(source: string, quarterTurns: number, mirror = false)
     const wall = typeof record.fields.WALL === "string" ? WALL_SIDE.exec(record.fields.WALL) : null;
     const fresh = objectOf(record, inSpace && (wall || record.keyword === "RAILING") ? ["WALL"] : []);
     delete fresh.note;
+    // A storey's level is no parameter of its line, whose place says it.
+    if (record.keyword === "STOREY") {
+      delete fresh.basement;
+      if (object.level !== undefined) fresh.level = object.level;
+    }
     const children = Object.entries(object).filter(([key, value]) => isChild(key, value) || key === "grid" || key === "default");
     const note = object.note;
     for (const key of Object.keys(object)) delete object[key];
     Object.assign(object, note !== undefined ? { note } : {}, inSpace && wall ? { wall: wall[2]!.toLowerCase() } : {}, fresh, Object.fromEntries(children));
   });
+  moveIntoSpaces(result);
   return formatPlan(result);
 }
 
-/** A plan changed by a JSON Merge Patch (RFC 7386), and what the patch did to it, object by object. */
+/** A plan changed by a JSON Merge Patch (RFC 7396), and what the patch did to it, object by object. */
 export function applyPatch(source: string, patch: string): { source?: string; changes: PlanChange[]; diagnostics: Diagnostic[] } {
   const plan = readJson(source);
   const change = readJson(patch);

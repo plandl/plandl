@@ -8,27 +8,31 @@
     "building:CarportHouse":{
       "hash":"9gja3PuVkkZaP98kTntvGS2LvPEFoL8nbEqcFM67GckD",
       "label":"Carport house",
-      "size":[8000,7000],
+      "width":8000,
+      "depth":7000,
       "at":[6500,3000]
     },
     "building:TwoStorey":{
-      "hash":"6ieGYuweMMW3CZ7EJXKUuMDFXzgY6ygB2So4uCAufnMV",
+      "hash":"HoNo3zDL19bipRJtTtfj4WAH8bkrcSCK15whqwZ9ya34",
       "label":"Porch house",
-      "size":[10000,11000],
+      "width":10000,
+      "depth":11000,
       "at":[17000,3000],
       "rotate":90
     },
     "building:CornerHouse":{
-      "hash":"CvfstYGNT1bMj4Pq3rLfL141nZNHjLBvAP17CGFm56UV",
+      "hash":"HzmGv7aRKWQaapNyQ4yUKUszswMqxfVgYbu64EXjPvtH",
       "label":"Corner house",
-      "size":[9000,9000],
+      "width":9000,
+      "depth":9000,
       "at":[30000,3000],
       "rotate":270,
       "mirror":true
     },
     "carport:Carport":{
       "note":"The carport house's carport stands beside it, \"from\" its top-left corner, so it stays beside a wider house too.",
-      "size":[3500,6000],
+      "width":3500,
+      "depth":6000,
       "from":"CarportHouse.top_left",
       "anchor":"top_right",
       "at":[-500,0]

@@ -103,39 +103,39 @@ export const FURNITURE_DEPTHS: Readonly<Record<FurnitureType, number>> = Object.
 export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> = Object.freeze({
   BED: `900mm single, 1400-1800mm double, plus ${NIGHTSTAND_WIDTH}mm for each nightstand`,
   COT: "1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall WIDTH=700mm DEPTH=1250mm",
-  DESK: "1200-1600mm; WIDTH x DEPTH is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up desk with its mirror, 800-1200mm wide and 450mm deep",
+  DESK: "1200-1600mm; \"width\" x \"depth\" is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up desk with its mirror, 800-1200mm wide and 450mm deep",
   CABINET: "any; kitchen base units 600mm each",
   WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep",
   SINK: "600-1000mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
-  COOKTOP: "600mm, 750-900mm with five zones, 300mm with two; set into a CABINET or an ISLAND, or a unit of its own",
-  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the OVEN (hob) or COOKTOP under it, a chimney hood 450-500mm deep",
+  COOKTOP: "600mm, 750-900mm with five zones, 300mm with two; set into a cabinet or an island, or a unit of its own",
+  HOOD: "600-900mm (600, 700, 900mm hoods are standard); at least as wide as the oven (hob) or cooktop under it, a chimney hood 450-500mm deep",
   SOFA: "1800-2600mm; a CORNER or CHAISE sofa 2400-3000mm",
   ARMCHAIR: "800-950mm",
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
-  TABLE: "1200-1800mm; WIDTH x DEPTH is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long; TYPE=COFFEE, a low table for a sofa, 900-1400mm wide and 600mm deep",
-  ISLAND: "1200-2000mm; with STOOLS, 600mm of WIDTH a stool",
+  TABLE: "1200-1800mm; \"width\" x \"depth\" is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long; TYPE=COFFEE, a low table for a sofa, 900-1400mm wide and 600mm deep",
+  ISLAND: "1200-2000mm; with STOOLS, 600mm of \"width\" a stool",
   TOILET: "400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
-  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it; usually beside the TOILET",
-  SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER tray 800x800 to 1000x1000 (DEPTH = WIDTH unless offset), a WALK_IN tray 1200-1700mm",
-  BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with DEPTH written",
+  BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it; usually beside the toilet",
+  SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER_ENTRY tray 800x800 to 1000x1000 (\"depth\" = \"width\" unless offset), a WALK_IN tray 1200-1700mm",
+  BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with \"depth\" written",
   WARDROBE: `1000-2400mm; never less than ${WARDROBE_MIN_DEPTH}mm deep`,
-  HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up, so DEPTH is only the board and hooks",
+  HOOKS: "600-1200mm, one hook about every 150mm; a row of coat hooks on a board on the wall, the hooks 1.6m up, so \"depth\" is only the board and hooks",
   MIRROR: "400-1200mm; over a basin about as wide as the basin, 500-900mm, and 800mm tall; TALL=TRUE a full-length mirror 400-600mm wide and 1700mm tall; 20-30mm deep with its frame",
   SHOE_BENCH: "600-1200mm, 600mm a person; a seat 450-500mm high over open shoe shelves, 300-400mm deep",
   WASHER: "600mm",
   DISHWASHER: "450-600mm",
   LOUNGER: "650-750mm; a sun lounger for a terrace",
-  CAR: "2000mm across a large SUV, 1800mm a family car, 1700mm a small one, mirrors not counted; it parks nose to its wall, so DEPTH is its length: 5000mm, a large SUV, without it; 4700mm family, 4200mm small",
-  BENCH: "600mm a person; in a SAUNA two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
-  HEATER: "400-500mm; a sauna heater (stove), only in a SAUNA",
-  POOL: "the water: 6000-10000mm long, 3000-5000mm DEPTH; a plunge pool 2000-3000mm",
-  TREE: "the crown across, by TYPE: DECIDUOUS 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); CONIFER 2500-4000mm; BIRCH 3000-4000mm; FRUIT 2500-4000mm; PALM 3000-5000mm",
+  CAR: "2000mm across a large SUV, 1800mm a family car, 1700mm a small one, mirrors not counted; it parks nose to its wall, so \"depth\" is its length: 5000mm, a large SUV, without it; 4700mm family, 4200mm small",
+  BENCH: "600mm a person; in a sauna two tiers by default (TIERS), 1050mm deep: an upper bench 600mm deep (500-600mm, 600-900mm to lie on) and a lower one 450mm in front of it",
+  HEATER: "400-500mm; a sauna heater (stove), only in a sauna",
+  POOL: "the water: 6000-10000mm long, 3000-5000mm \"depth\"; a plunge pool 2000-3000mm",
+  TREE: "the crown across, by TYPE: deciduous 3000-5000mm a small garden tree (rowan, crab apple), 6000-10000mm a large one (oak, maple); conifer 2500-4000mm; birch 3000-4000mm; fruit 2500-4000mm; palm 3000-5000mm",
   BUSH: "500-1500mm across, any TYPE; a hedge is a row of them",
   BARBECUE: "600mm a kettle grill, 1200-1500mm a gas grill with its side shelves",
-  FLOWERS: "any; a flower bed or border, 600-1500mm DEPTH",
-  FIREPLACE: "900-1500mm against a wall, 400-600mm deep with its surround; CORNER=START|END 800-1100mm along each wall, as deep as it is wide; TYPE=FREESTANDING a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall (PADDING)",
+  FLOWERS: "any; a flower bed or border, 600-1500mm \"depth\"",
+  FIREPLACE: "900-1500mm against a wall, 400-600mm deep with its surround; CORNER=START|END 800-1100mm along each wall, as deep as it is wide; TYPE=FREESTANDING a metal stove 450-700mm wide, 400-550mm deep, standing 300-500mm off its wall (\"padding\")",
   PLANT: "a potted plant, across its leaves, by TYPE: leafy (ficus, monstera) 500-900mm; palm (kentia, areca) 800-1200mm; upright (snake plant, cactus) 300-500mm; flowering (orchid, peace lily) 300-500mm",
   PLANTER: "750-1200mm; a long box of plants, 300-400mm deep, by a wall, along a railing or out in a room as a low divider"
 });
@@ -233,7 +233,7 @@ export const RAMP_MIN_WIDTH = 3000;
 /** A ramp's retaining walls, mm. */
 export const RAMP_WALL = 200;
 export const RAMP_SOURCE = "the ramp to a garage in a basement climbs at 20%, the most West Vancouver's Driveway Grades guide allows a house (Australia's AS/NZS 2890.1 allows 25%, and Germany's GarBBAnO § 3 allows bigger garages 15%, so ask what holds locally). A change of slope over 12% grounds a car, so it eases over 2m at each end; it is at least 3m wide, with 300mm from door to wall (City of Ryde DCP 2014, part 8.3), and has a drain at the door (West Vancouver)";
-export const PLOT_SOURCE = "a PLOT is the land, fenced round its edge, with its BUILDINGs on it. Its PATHs are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
+export const PLOT_SOURCE = "a plot is the land, fenced round its edge, with its buildings on it. Its paths are at least 900mm wide (UK Approved Document M asks 900mm clear on an approach route; the US ADA 36in). A gate for a car is at least 3m wide: gate makers ask 10-12ft (3.0-3.7m) clear for one car";
 
 /**
  * Clearance: the floor next to a piece of furniture that has to stay free so it can be used, in mm.
@@ -285,7 +285,7 @@ export const SQUAT_TOILET = Object.freeze({
   /** The flush cistern on the wall behind it: its bottom and top, mm up, and how far it stands out from the wall. */
   cistern: { bottom: 1500, top: 1850, depth: 160 }
 });
-export const SQUAT_TOILET_SOURCE = "a squat pan (TOILET TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor beside it is kept clear too";
+export const SQUAT_TOILET_SOURCE = "a squat pan (toilet TYPE=SQUAT) is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor beside it is kept clear too";
 /**
  * BIDET: a ceramic bidet, its tap at the back and its drain in the bowl. The default stands on its own foot against the
  * wall; TYPE=WALL_HUNG hangs on it, and with BOXED=TRUE on a steel frame in front of it, boxed in (`frame`). Both are 350-370mm wide, with the tap hole 60-100mm from the wall, the drain
@@ -343,7 +343,7 @@ export function bidetGeometry(width: number, depth: number): { front: number; bo
     drain: BIDET.drain * out
   };
 }
-export const BIDET_SOURCE = "a bidet (BIDET) is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard Tesi 360 x 550mm, Duravit D-Code 370 x 570mm, Roca Laura 355 x 530mm). A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with BOXED=TRUE by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles, so the box is drawn 540mm wide, 150mm deep and 840mm high, and DEPTH is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
+export const BIDET_SOURCE = "a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard Tesi 360 x 550mm, Duravit D-Code 370 x 570mm, Roca Laura 355 x 530mm). A wall-hung one (TYPE=WALL_HUNG) reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with BOXED=TRUE by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles, so the box is drawn 540mm wide, 150mm deep and 840mm high, and \"depth\" is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -564,7 +564,7 @@ export const SQUAT_TOILET_CLEARANCE: Readonly<ClearanceRule> = Object.freeze({
 });
 
 export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>> = Object.freeze({
-  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (WIDTH 1300mm or more), to walk round it and make it; a single bed only along its freer side, 800mm of it" },
+  BED: { depth: 600, front: true, ends: "BED", reason: "at the foot and on both sides of a double bed (\"width\" 1300mm or more), to walk round it and make it; a single bed only along its freer side, 800mm of it" },
   COT: { depth: 600, front: true, longSide: true, reason: "along one long side, to lift the child out, and 800mm of it is enough; none for a cot with a long side right against a bed's side" },
   DESK: { depth: 900, front: true, reason: "in front, to pull out the chair and stand up" },
   CABINET: { depth: KITCHEN_CLEARANCE, front: true, reason: `in front: the kitchen work aisle; ${STORAGE_CLEARANCE}mm outside a KITCHEN, LIVING or DINING room` },
@@ -573,30 +573,30 @@ export const FURNITURE_CLEARANCES: Readonly<Record<FurnitureType, ClearanceRule>
   FRIDGE: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   OVEN: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and the work aisle" },
   COOKTOP: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, to stand and cook, and the work aisle" },
-  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the OVEN or COOKTOP, whose work aisle serves it" },
+  HOOD: { depth: 0, front: false, reason: "none: it hangs on the wall over the oven or cooktop, whose work aisle serves it" },
   SOFA: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
   ARMCHAIR: { depth: 600, front: true, reason: "in front, for legs and to stand up" },
-  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (TABLE TYPE=COFFEE) may stand there" },
+  TV_STAND: { depth: TV_VIEWING_CLEARANCE, front: true, reason: "in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (table TYPE=COFFEE) may stand there" },
   TABLE: { depth: 1100, front: true, back: true, ends: true, walkway: 700, reason: "on every side of the top that has chairs: 750mm to pull a chair out and sit, and room to walk behind it (NKBA asks 44in, about 1100mm, to pass a seated diner); 700mm on a side without chairs, a walkway past it, unless a wall is nearer than that (CHAIRS=[FRONT,START,END] for a table against its wall) or the side is pushed against another piece; round a ROUND or OVAL top, a ring just as deep" },
   ISLAND: { depth: KITCHEN_CLEARANCE, front: true, back: true, reason: "on both long sides: the work aisles; 1100mm on the side with STOOLS, to sit and walk past behind the sitters (NKBA asks 44in)" },
   // The IRC (P2705.1) asks 15in, 381mm, from a toilet's centreline to each side: 762mm in all.
   TOILET: { depth: 600, front: true, minWidth: 760, reason: `in front, at least 760mm wide, centred: the activity space; TYPE=SQUAT ${SQUAT_TOILET_CLEARANCE.depth}mm in front, and 800mm wide, which runs back beside the pan to the wall, to squat with knees and elbows out` },
   BIDET: { depth: 600, front: true, minWidth: 800, beside: true, reason: "in front and beside it, 800mm wide, centred, from the wall to 600mm in front: room to sit astride it, facing its tap or away" },
-  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free, or of an open end, is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER, WALK_IN) keeps a smaller space in front of its entry instead" },
+  SHOWER: { depth: 700, front: true, reason: "in front, to step out and dry off: 700mm of its width free, or of an open end, is enough; a shaped enclosure (QUADRANT, PENTAGON, CORNER_ENTRY, WALK_IN) keeps a smaller space in front of its entry instead" },
   BATHTUB: { depth: 700, front: true, reason: "along the front, to step out and dry off: 700mm of its length free, or of an open end, is enough; a corner bath (QUADRANT, PENTAGON) a 700x700mm square in front of the middle of its front, turned to face it, or 700mm free straight out from its front or its open end" },
   // HQI v4 asks 700 x 1100mm to dress and 700mm before storage; makers advise 900-1000mm for hinged doors.
   WARDROBE: { depth: 700, front: true, reason: "in front, to stand at it and dress; plan 900mm before hinged doors" },
-  MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a SINK (basin), a CABINET or a DESK, whose floor in front serves it" },
-  HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or BENCH may stand under the hooks, on the same wall, and in this clearance" },
+  MIRROR: { depth: 0, front: false, reason: "none: it hangs flat on the wall and takes no floor, so it hangs over a sink (basin), a cabinet or a desk, whose floor in front serves it" },
+  HOOKS: { depth: HOOKS_CLEARANCE, front: true, reason: "in front: coats hang about 300mm out from the wall, and you stand in front of them to take one; a SHOE_BENCH or bench may stand under the hooks, on the same wall, and in this clearance" },
   SHOE_BENCH: { depth: 600, front: true, reason: "in front, for legs and to bend down to your shoes" },
   WASHER: { depth: 900, front: true, reason: "in front, for the open door and to load it" },
   DISHWASHER: { depth: KITCHEN_CLEARANCE, front: true, reason: "in front, for the open door and to load it" },
   LOUNGER: { depth: 600, front: false, ends: true, reason: "beside it, to get on and off: 1000mm of one long side is enough" },
   CAR: { depth: 700, front: false, back: true, ends: true, reason: "beside both long sides where the doors open, to get in and out, and across its nose, between it and its wall, to walk round it; nothing behind its tail, where it drives in" },
   BENCH: { depth: 600, front: true, reason: "in front, for legs and to stand up; in front of a sauna bench's lowest tier, to sit there with your feet down and to step up" },
-  HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write CLEARANCE= from your heater's manual" },
+  HEATER: { depth: HEATER_SAFETY_DISTANCE, front: true, reason: "in front: the heater's safety distance, kept free of benches and anything else that burns; heaters ask 50-870mm, so write \"clearance\" from your heater's manual" },
   POOL: { depth: POOL_DECK, front: true, ends: true, reason: "a deck on the front and at both ends, with the corners: public-pool codes ask 4ft (1.2m) of clear deck round the water; none behind it, so it may stand against a wall" },
-  TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a BARBECUE" },
+  TREE: { depth: 0, front: false, reason: "none: its crown is overhead and only its trunk stands on the ground, so furniture may stand under it, but not a barbecue" },
   BUSH: { depth: 0, front: false, reason: "none" },
   BARBECUE: { depth: BARBECUE_CLEARANCE, front: true, back: true, ends: true, reason: "on every side, with the corners: anything that burns keeps 600mm away (Weber's manuals: 24in, 610mm), a house wall, a bush or a tree's crown included, and the cook stands in front" },
   FLOWERS: { depth: 0, front: false, reason: "none" },
@@ -616,7 +616,7 @@ export function clearanceRule(item: { type: FurnitureType; toiletType?: ToiletTy
  * is tight. The heater keeps a safety distance in front, free of the benches, as its manual gives: 50-870mm depending on
  * the model, about 500mm for a usual 6-9kW wall heater.
  */
-export const SAUNA_SOURCE = "a sauna seats one person per 600mm of BENCH. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it. The HEATER's safety distance is 50-870mm depending on the model, 500mm here. The smallest home saunas, for two, are about 1.2 x 1.5m";
+export const SAUNA_SOURCE = "a sauna seats one person per 600mm of bench. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it. The heater's safety distance is 50-870mm depending on the model, 500mm here. The smallest home saunas, for two, are about 1.2 x 1.5m";
 
 /** BENCH TIERS: at most this many tiers of benches, an upper bench, a lower bench and a footstep. */
 export const MAX_BENCH_TIERS = 3;
@@ -698,7 +698,7 @@ export function benchTierDepths(depth: number, tiers: number): number[] {
  * usual, the UK's Manual for Streets (DfT 2007) asks 3.0 x 6.0m inside a garage, which is closed on both sides, and
  * the UK's 2.4 x 4.8m parking bay is the floor a car takes with no room beside it to open the doors.
  */
-export const CARPORT_SOURCE = "a CAR is a large SUV, 2m across without mirrors and, without DEPTH, 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
+export const CARPORT_SOURCE = "a car is a large SUV, 2m across without mirrors and, without \"depth\", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
 /**
  * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
  * just behind the front wheel arch, 27% of the way back (1.35m on a 5m car), and rear doors end just ahead of the rear
@@ -732,7 +732,7 @@ export const TERRACE_ROOF_TYPE = "SHED";
 export const TERRACE_ROOF_OVERHANG = 300;
 /** The longest span between the posts of a covered terrace's roof along an open edge, mm. */
 export const TERRACE_POST_SPACING = 4500;
-export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roof on posts: without TYPE a lean-to, one SHED slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). Its eaves stand 300mm out past the terrace's ground, so rain drips clear of the posts; less than the house's 400mm, because low eaves come lower the further out they reach. A flat one ends over its posts, as a carport's. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m); an edge with a COLUMN on it rests on its columns instead. In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening";
+export const TERRACE_ROOF_SOURCE = "a roof \"over\" a terrace covers it with a roof on posts: without a \"type\" a lean-to, one shed slope at 10° falling away from the house wall it is fixed to (metal and polycarbonate veranda sheets ask at least 5°, interlocking tiles about 15°). Its eaves stand 300mm out past the terrace's ground, so rain drips clear of the posts; less than the house's 400mm, because low eaves come lower the further out they reach. A flat one ends over its posts, as a carport's. Posts are 120mm square, at the ends of each open edge and no more than 4.5m apart (a timber veranda beam spans about 3-4.5m); an edge with a column on it rests on its columns instead. In the 3D view its eaves are 2.4m up, the height of a carport's roof and of a usual patio cover (8ft); a lean-to keeps 50mm under the house's eaves, or 150mm under the sills of the windows above, by bringing its eaves down to 2.1m, the height of a door, and then by flattening";
 
 /**
  * Gardens. A TREE is drawn as its crown, WIDTH across; only its trunk stands on the ground. A BARBECUE keeps anything
@@ -741,12 +741,12 @@ export const TERRACE_ROOF_SOURCE = "a ROOF OVER line covers a terrace with a roo
  * two-family houses. Tree roots reach out about as far as the tree is tall: on shrinkable clay NHBC Standards 4.2 deepens
  * foundations within 1.25 times the mature height of a high-water-demand tree (oak, poplar, willow).
  */
-export const GARDEN_SOURCE = "a TREE is drawn as its crown, WIDTH across, and only its 400mm trunk stands on the ground. A BARBECUE keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction at flats, and fire services advise the same at houses, which the codes exempt: so a barbecue stands 3m from the house's outer walls, where its smoke and heat stay out of the windows and off the wall. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house";
+export const GARDEN_SOURCE = "a tree is drawn as its crown, \"width\" across, and only its 400mm trunk stands on the ground. A barbecue keeps anything that burns 600mm away on every side: Weber's manuals ask no combustible material within 24in (610mm); US fire codes (IFC 308.1.4, NFPA 1) keep open-flame cooking 10ft (3m) from combustible construction at flats, and fire services advise the same at houses, which the codes exempt: so a barbecue stands 3m from the house's outer walls, where its smoke and heat stay out of the windows and off the wall. Tree roots reach about as far as the tree is tall: on clay soils NHBC Standards 4.2 deepens foundations within 1.25 times the mature height of a thirsty tree (oak, poplar, willow), so plant big trees well away from the house";
 
 /** POOL: how far each entry step reaches into the water, and how many steps are drawn, mm. */
 export const POOL_STEP = 300;
 export const POOL_STEPS = 3;
-export const POOL_SOURCE = "a POOL is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck";
+export const POOL_SOURCE = "a pool is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck";
 
 /**
  * Garages and garage doors. One family car in a garage needs the car (1.8m) plus 700mm beside each side to open its doors,
@@ -763,7 +763,7 @@ export const GARAGE_DOOR_HEIGHT = 2100;
 export const GARAGE_DOOR_DRUM = 300;
 /** A TILT door: the share of its height that swings out past the wall as it opens (a canopy door), mm. */
 export const GARAGE_DOOR_TILT_OUT = 1 / 3;
-export const GARAGE_SOURCE = "one car in a GARAGE needs 3.2 x 6.0m inside: 1.8m for a family CAR, 700mm beside each side to open its doors, and room to walk round it; a 2m wide SUV needs 3.4m (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors";
+export const GARAGE_SOURCE = "one car in a garage needs 3.2 x 6.0m inside: 1.8m for a family car, 700mm beside each side to open its doors, and room to walk round it; a 2m wide SUV needs 3.4m (the UK's Manual for Streets, DfT 2007, asks at least 3.0 x 6.0m). Garage doors are 2.4m wide for one car and 4.8m for two, 2.1m high (the usual sizes in Australia and New Zealand; US doors are 8-9ft, 2.44-2.74m, and 16ft, 4.88m); a single door under 2.4m leaves too little room past the mirrors";
 
 /** SHOWER QUADRANT: the radius of the curved front, as a share of the tray's shorter side (540mm on a 900mm tray). */
 export const SHOWER_QUADRANT_RADIUS = 0.6;
@@ -791,14 +791,14 @@ export const SHOWER_SHAPE_SOURCE = "BS 6465-2 gives a shower a 900 x 700mm activ
 
 /**
  * The shower enclosures besides the plain front-entry tray, with the activity space in front of each one's entry.
- * QUADRANT, PENTAGON and CORNER stand in a room corner and are entered across it, so they need floor in front of
+ * QUADRANT, PENTAGON and CORNER_ENTRY stand in a room corner and are entered across it, so they need floor in front of
  * that corner only; WALK_IN is entered at one end, beside its screen.
  */
 export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> = Object.freeze({
   QUADRANT: { sizes: "800x800, 900x900, 1000x1000; offset 1000x800, 1200x800, 1200x900", width: 700, depth: 700, reason: "a square in front of the curved door, turned to face it" },
   PENTAGON: { sizes: "800x800, 900x900, 1000x1000; offset 1200x900", width: 700, depth: 700, reason: "a square in front of the diagonal door, turned to face it" },
-  CORNER: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it" },
-  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: WALK_IN_ENTRY, depth: 700, reason: "in front of the open entry beside the screen, exactly as wide as it: a third of the tray's WIDTH, never under 500mm" }
+  CORNER_ENTRY: { sizes: "760x760, 800x800, 900x900, 1000x1000", width: 700, depth: 700, reason: "a square in front of the outer corner, where the two sliding doors meet, turned to face it" },
+  WALK_IN: { sizes: "1200x800, 1400x900, 1600x900, 1700x800", width: WALK_IN_ENTRY, depth: 700, reason: "in front of the open entry beside the screen, exactly as wide as it: a third of the tray's \"width\", never under 500mm" }
 });
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */

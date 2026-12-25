@@ -45,7 +45,7 @@ test("neither line bearing is an error that names both lines and says what to ad
 });
 
 test("other errors: the index, the parameters, two on one crossing", () => {
-  assert.match(errors(plan("COLUMN X=9 Y=1"))[0], /INVALID_GRID_INDEX COLUMN X must be a unitless integer from 0 to 3/);
+  assert.match(errors(plan("COLUMN X=9 Y=1"))[0], /INVALID_GRID_INDEX COLUMN X must be a whole number from 0 to 3/);
   assert.match(errors(plan("COLUMN X=[1,2] Y=1"))[0], /X must be one grid line, an index or a GRIDLINE's NAME; write a COLUMN for each/);
   assert.match(errors(plan("COLUMN X=1"))[0], /MISSING_PARAMETER.*Y/);
   assert.match(errors(plan("COLUMN X=1 Y=1 SHAPE=ROUND DEPTH=300mm"))[0], /is WIDTH across, so it takes no DEPTH/);
@@ -128,7 +128,7 @@ test("upstairs it needs a column, a bearing wall or an outer wall under it", () 
 });
 
 test("COLUMN belongs to its STOREY, and never stands in a stair", () => {
-  assert.match(errors(house("", WALLED).replace("STOREY NAME=Ground", "COLUMN X=1 Y=1\nSTOREY NAME=Ground"))[0], /DEFINITION_BEFORE_STOREY/);
+  assert.match(errors(house("", WALLED).replace("STOREY NAME=Ground", "COLUMN X=1 Y=1\nSTOREY NAME=Ground"))[0], /PART_OUTSIDE_STOREY/);
   const plan = resolve(house("COLUMN X=1 Y=1", `${WALLED}\nCOLUMN X=1 Y=0 WIDTH=300mm`));
   assert.deepEqual(plan.columns.map(({ storey, y }) => [storey, y]), [["Ground", 1], ["Upper", 0]]);
   const stairs = house("", WALLED).replace("LINES_Y=[4m,8m,9m]", "LINES_Y=[4m,8m,9m,10m]").replace("Y=[2,3] UP", "Y=[2,4] UP").replace("BEARING X=[1]", "BEARING X=[1] Y=[3]").replace("STOREY NAME=Upper", "COLUMN X=1 Y=3\nSTOREY NAME=Upper");

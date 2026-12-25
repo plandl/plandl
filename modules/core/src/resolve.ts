@@ -1,4 +1,4 @@
-import { JSON_ERRORS, locateDiagnostics } from "./json/locate.js";
+import { locateDiagnostics, withoutEchoes } from "./json/locate.js";
 import {
   BASIN_CLEARANCE,
   BASIN_ROOMS,
@@ -119,7 +119,7 @@ import { recordOuterBounds } from "./compose.js";
 import { resolvePlot } from "./plot.js";
 import type { ResolveOptions } from "./compose.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
-import { checkBasementOrder, resolveBasements } from "./basements.js";
+import { resolveBasements } from "./basements.js";
 import { groundStorey } from "./storeys.js";
 
 const EPSILON = 1e-7;
@@ -170,7 +170,7 @@ function gridLines(entries: Scalar[], field: string, diagnostics: Diagnostic[]):
     if (!reported && line <= previous) {
       report(
         diagnostics,
-        "GRID_LINES_NOT_INCREASING",
+        "GRID_LINE_ORDER",
         `${field}[${index}] (${entry.raw}) resolves to ${line}mm, which is not after the previous line at ${previous}mm. Grid lines must increase, and the grid always starts with a line at 0.`,
         entry.location
       );
@@ -466,7 +466,6 @@ interface LayoutContext {
   elsewhere?: Map<string, string>;
   /** Stairs on this storey, both the flights that start here and the stairwells of flights from below. */
   stairs?: StairPart[];
-  checkGridFirst?: boolean;
   /** Where the storey is; on the ground without it. */
   level?: StepsLevel;
 }
@@ -490,9 +489,6 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   };
 
   const gridDefinitions = document.definitions.filter((definition) => definition.kind === "grid");
-  if (context.checkGridFirst !== false && document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].", document.definitions[0]?.location);
-  }
   if (gridDefinitions.length === 0) {
     report(diagnostics, "MISSING_GRID", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].");
     return plan;
@@ -554,12 +550,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const found = findLine(lines, axis, ref);
     if (typeof found === "number") return found;
     if (typeof ref !== "string") {
-      report(diagnostics, "INVALID_GRID_INDEX", `${label} must be a unitless integer from 0 to ${found.count}${names ? `, or the NAME of a GRIDLINE on ${axis}` : ""}.`, ref.location);
+      report(diagnostics, "INVALID_GRID_INDEX", `${label} must be a whole number from 0 to ${found.count}${names ? `, or the NAME of a GRIDLINE on ${axis}` : ""}.`, ref.location);
     } else if (found.problem === "axis") {
       report(diagnostics, "GRID_LINE_AXIS", `${label} ${ref} is a ${axis === "X" ? "Y" : "X"} line, but ${axis} takes ${axis} lines. Write an ${axis} line, or move GRIDLINE ${ref} to ${axis}.`, location);
     } else if (!gridLineDefinitions.some((definition) => definition.name === ref && definition.axis === axis)) {
       // A GRIDLINE that could not be placed has its error already.
-      report(diagnostics, "UNKNOWN_GRID_LINE", `${label} ${ref} names no ${axis} grid line.${didYouMean(ref, lineNames(lines, axis))} Write one of the ${axis} grid lines by its index, 0 to ${found.count}, or add one to the plan: "gridline:${ref}":{"${axis.toLowerCase()}":<millimetres from line 0>}.`, location);
+      report(diagnostics, "UNKNOWN_GRID_LINE", `${label} is ${ref}, which names no ${axis} grid line.${didYouMean(ref, lineNames(lines, axis))} Write one of the ${axis} grid lines by its index, 0 to ${found.count}, or add one to the plan: "gridline:${ref}":{"${axis.toLowerCase()}":<millimetres from line 0>}.`, location);
     }
     return 0;
   };
@@ -638,7 +634,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       gridIndex(definition.y[1], "Y", `${definition.name} Y end`, definition.location)
     ];
     if (xRange[0] >= xRange[1] || yRange[0] >= yRange[1]) {
-      report(diagnostics, "INVALID_ROOM_RANGE", `${definition.name} must select a nonempty grid rectangle.`, definition.location);
+      report(diagnostics, "INVALID_ROOM_RANGE", `${definition.name} takes no cells: X and Y each go from one grid line to a later one, such as [0,2], which takes the cells between them.`, definition.location);
       continue;
     }
     const kind = ({ room: "ROOM", terrace: "TERRACE", stair: "STAIR", void: "VOID" } as const)[definition.kind];
@@ -1292,7 +1288,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const root = space.compound;
     const twin = joined.get(root);
     if (twin !== undefined) {
-      report(diagnostics, "DUPLICATE_PARAMETER", twin === name
+      report(diagnostics, "DUPLICATE_NAME", twin === name
         ? `ROOF COVERS names ${name} twice. Remove one.`
         : `ROOF COVERS names ${twin} and ${name}, which are merged: one of them covers both. Remove ${name}.`, location);
       continue;
@@ -1511,7 +1507,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         }
       }
     }
-    return segments.sort((a, b) => a.start - b.start);
+    // Two stretches that start level come as they are read on the drawing: the upper, or the one further left, first.
+    const across = side === "TOP" || side === "BOTTOM" ? -1 : 1;
+    return segments.sort((a, b) => a.start - b.start || across * (a.fixed - b.fixed));
   };
 
   // Steps down from the terraces to the ground, and what may stand along their edges.
@@ -2544,10 +2542,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const targetSegments = segmentsFor(descendants(otherName), otherSide as WallSide);
     let cursor = 0;
     let target: { segment: WallSegment; offset: number } | undefined;
+    // The room's stretch on this wall, not another of its walls that runs past the same place.
+    const line = side === "TOP" || side === "BOTTOM" ? opening.start.y : opening.start.x;
     for (const segment of targetSegments) {
-      if (alongStart >= segment.start - EPSILON && alongStart + width <= segment.end + EPSILON) {
+      if (alongStart >= segment.start - EPSILON && alongStart + width <= segment.end + EPSILON
+        && (!target || Math.abs(segment.centerFixed - line) < Math.abs(target.segment.centerFixed - line) - EPSILON)) {
         target = { segment, offset: cursor + alongStart - segment.start };
-        break;
       }
       cursor += segment.end - segment.start;
     }
@@ -2711,7 +2711,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         continue;
       }
       if (gables.some((gable) => gable.wall === wall)) {
-        report(diagnostics, "DUPLICATE_PARAMETER", `ROOF GABLES names ${wall} twice. Remove one.`, definition.location);
+        report(diagnostics, "DUPLICATE_NAME", `ROOF GABLES names ${wall} twice. Remove one.`, definition.location);
         continue;
       }
       gables.push({ wall, room: space.compound, side: match[2] as WallName });
@@ -2822,8 +2822,8 @@ function measureHouse(plan: ResolvedPlan): void {
  */
 export function resolvePlan(document: PlanDocument, parseDiagnostics: Diagnostic[] = [], options: ResolveOptions = {}): ResolvedPlan {
   const plan = resolveDocument(document, parseDiagnostics, options);
-  if (document.json) plan.diagnostics = locateDiagnostics(plan.diagnostics, document.json);
-  else if (parseDiagnostics.some((diagnostic) => diagnostic.severity === "error" && JSON_ERRORS.has(diagnostic.code))) plan.diagnostics = [...parseDiagnostics];
+  if (document.json) plan.diagnostics = withoutEchoes(locateDiagnostics(plan.diagnostics, document.json), parseDiagnostics);
+  else if (document.unread) plan.diagnostics = [...parseDiagnostics];
   return plan;
 }
 
@@ -2933,9 +2933,6 @@ function resolveSelected(document: PlanDocument, parseDiagnostics: Diagnostic[],
 function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]): ResolvedPlan {
   const diagnostics = [...parseDiagnostics];
   const storeyDefinitions = document.definitions.filter((definition): definition is StoreyDefinition => definition.kind === "storey");
-  if (document.definitions[0]?.kind !== "grid") {
-    report(diagnostics, "GRID_FIRST", "A plan needs a GRID: the lines its walls stand on, such as GRID LINES_X=[5000mm,8000mm] LINES_Y=[5000mm].", document.definitions[0]?.location);
-  }
 
   // Assign every line to the STOREY block it follows. GRID, GRIDLINE, DEFAULT and BEARING apply to all storeys and come first.
   const storeyNames: string[] = [];
@@ -2956,7 +2953,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     }
     if (STOREY_KINDS.has(definition.kind)) {
       if (current < 0) {
-        report(diagnostics, "DEFINITION_BEFORE_STOREY", `This plan has storeys, so every space, opening, furniture, COLUMN and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
+        report(diagnostics, "PART_OUTSIDE_STOREY", `This plan has storeys, so every space, opening, furniture, COLUMN and ROOF line belongs under a STOREY line. Move this line below STOREY NAME=${storeyDefinitions[0]!.name}.`, definition.location);
         continue;
       }
       storeyOf.set(definition, current);
@@ -2965,9 +2962,8 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     }
   }
 
-  // Basements come first, the deepest first; the first storey above them is the ground storey.
+  // The lines have the storeys lowest first, by their levels; the first that is no basement is the ground storey.
   const groundIndex = Math.max(0, basements.indexOf(false));
-  checkBasementOrder(storeyDefinitions, diagnostics);
 
   // Names are unique across the whole building, so RoomName_SIDE and BETWEEN never need a storey prefix.
   // A stair keeps its name on both storeys it joins.
@@ -3009,7 +3005,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     const elsewhere = new Map([...nameStorey].filter(([, owner]) => owner !== storey));
     for (const part of parts[index]!) elsewhere.delete(part.definition.name);
     const local: Diagnostic[] = [];
-    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, checkGridFirst: false, level: index === groundIndex ? "GROUND" : index > groundIndex ? "ABOVE" : "BELOW" });
+    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, level: index === groundIndex ? "GROUND" : index > groundIndex ? "ABOVE" : "BELOW" });
     // GRID, DEFAULT and BEARING are resolved once per storey: report each of their problems once.
     for (const diagnostic of local) {
       const key = diagnosticKey(diagnostic);

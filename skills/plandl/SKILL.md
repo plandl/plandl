@@ -133,8 +133,8 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
 ```
 
 Every key that holds a part is `kind:Name`: `plan:House`, `room:Kitchen`, `window:2`. The only one of its kind in its
-object may be keyed by the kind alone, `"sink"`, `"bed"`; spaces keep their names, and a `mirror`, `opening`, `fence`
-or `group` is always named (`"mirror:1"`). A bare key takes no options. `"x"` and `"y"` are grid-line
+object may be keyed by the kind alone, `"sink"`, `"bed"`; spaces, storeys and groups keep their names, which
+start with a capital (`MainBedroom`). A bare key takes no options. `"x"` and `"y"` are grid-line
 indices (x runs right, y runs up the drawing). A window or a piece of furniture inside a room is on one of its walls,
 `"wall":"top"`, and `"offset"` runs along that wall's inner face from its lowest x or y end (the inside corner). A door
 `"between":["A","B"]` lets the compiler place it on the wall the two spaces share; `"outside"` is outside the building.
@@ -157,7 +157,7 @@ npx -y plandl@0.14.0 publish plan.plandl.json        # store on plandl.com, prin
 npx -y plandl@0.14.0 hash house.plandl.json          # a plan's hash, for a building's "hash" in a plot
 ```
 
-To change a plan that is already written, write a JSON Merge Patch (RFC 7386), not the whole plan again: the part of
+To change a plan that is already written, write a JSON Merge Patch (RFC 7396), not the whole plan again: the part of
 the plan that changes, with `null` for what goes (`spec changes`). `{"plan:House":{"room:Living":{"sofa":null,
 "armchair":{"wall":"left","offset":200,"width":800}}}}` takes the sofa out and puts an armchair in;
 `apply` lists what it added, changed and removed. A patch replaces a list whole, so a grid line goes in as a
@@ -195,8 +195,8 @@ instead, list it in the storey's roof: `"covers":["Terrace"]`. A terrace, porch 
 `"shape":"round"`) stands where two grid lines cross, at least one of them bearing (`"bearing":{"x":[2]}`), and is as
 solid as a wall. A wall that stands inside a room without dividing it, such as a wardrobe's end or a shower screen, is
 a `"partition":{"wall":"top","offset":1000,"depth":1000,"type":"glass"}` in that room, on no grid line; in a terrace it is a wall outside, such as
-the closed side of a porch. The sections (`npx -y plandl@0.14.0 spec <section>`) cover storeys and stairs (a basement is a storey
-with `"basement":true`, written first; its windows get window wells, and a garage's garage door there
+the closed side of a porch. The sections (`npx -y plandl@0.14.0 spec <section>`) cover storeys and stairs (every
+`"storey:Name"` has its `"level"`, 0 at the ground, 1 above it, -1 a basement; a basement's windows get window wells, and a garage's garage door there
 the ramp down to it), `"merge"` (L-shaped rooms), garages (a room of
 `"type":"garage"` with a door of `"type":"sectional|roller|tilt"`), saunas (`"type":"sauna"` with a `bench`, in two
 tiers there, 1050mm deep (`"tiers":1|2|3`), and a `heater`, its door opening outward), plots (a fence edge open to the
@@ -224,8 +224,8 @@ clear), counter stools at a kitchen island (`"stools":"front|back"`, `"seats":n`
 in the hall, kitchen wall units (`wall_cabinet`) and a cooker `hood` over the `oven` or `cooktop` (a hob; a `sink` or
 `cooktop` inside a `cabinet` or `island` on the same wall is set into its worktop), on the same wall as the base units
 under them (they take no floor, but never hang over a window), a `mirror` over a basin or a mirror with `"tall":true`
-full length (never over a window or a doorway on its wall), a corner bath (a bathtub with `"quadrant":"start|end"`
-curved, `"pentagon"` straight across, the named end in the room's corner), a squat toilet (`"type":"squat"`, 800mm
+full length (never over a window or a doorway on its wall), a corner bath (a bathtub with `"shape":"quadrant"`
+curved, or `"pentagon"` straight across, and `"corner":"start|end"` the end in the room's corner), a squat toilet (`"type":"squat"`, 800mm
 clear beside and 500mm in front), a `bidet` beside the toilet (`"type":"wall_hung"` hangs it on the wall, and
 `"boxed":true` on a box in line with a wall-hung toilet's; 360mm wide, at least 220mm from its neighbours and the side
 wall), and every furniture type. Enter a stair at its foot and leave it at its head: an opening in the side of a flight

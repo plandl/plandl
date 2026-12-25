@@ -5,6 +5,7 @@
     "grid":{"lines_x":[1600,4000,5600,9300],"lines_y":[1500,2900,4800,7000,8200,10800]},
     "storey:Ground":{
       "label":"Ground floor",
+      "level":0,
       "height":3200,
       "room:Boiler":{
         "type":"utility",
@@ -103,6 +104,7 @@
     },
     "storey:Upper":{
       "label":"First floor",
+      "level":1,
       "height":2800,
       "room:Dressing":{
         "label":"Walk-in wardrobe",

@@ -30,7 +30,7 @@ export function formatPlan(json: unknown, { spaced = false }: { spaced?: boolean
   return `${write(json, "", 0)}\n`;
 }
 
-/** JSON Merge Patch (RFC 7386): the patch's values replace the target's, objects merge, null deletes. */
+/** JSON Merge Patch (RFC 7396): the patch's values replace the target's, objects merge, null deletes. */
 export function mergePatch(target: unknown, patch: unknown): unknown {
   if (!isObject(patch)) return patch;
   const result: Record<string, unknown> = isObject(target) ? { ...target } : {};

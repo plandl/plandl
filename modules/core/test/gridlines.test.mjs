@@ -99,15 +99,15 @@ test("errors: a NAME twice, a line on another's spot, an unknown line, the wrong
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=-4m FROM=2", room))[0], /^GRID_LINE_ON_LINE GRIDLINE Core is at X=4m, where X line 1 already is\. A grid line stands only once: write 1 in place of Core, or move it\./);
   assert.match(errors(plan(grid, "GRIDLINE NAME=A1 X=2m", "GRIDLINE NAME=A2 X=0 FROM=A1", room))[0], /^GRID_LINE_ON_LINE GRIDLINE A2 is at X=2m, where GRIDLINE A1 \(line 3\) already is/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m FROM=Cor", room))[0], /^UNKNOWN_GRID_LINE GRIDLINE Core FROM=Cor names no grid line\./);
-  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,Cor] Y=[0,1]", "ROOM NAME=B X=[Core,2] Y=[0,1]"))[0], /^UNKNOWN_GRID_LINE A X end Cor names no X grid line\. Did you mean Core\? Write one of the X grid lines by its index, 0 to 2, or add one to the plan: "gridline:Cor":\{"x":<millimetres from line 0>\}\./);
+  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,Cor] Y=[0,1]", "ROOM NAME=B X=[Core,2] Y=[0,1]"))[0], /^UNKNOWN_GRID_LINE A X end is Cor, which names no X grid line\. Did you mean Core\? Write one of the X grid lines by its index, 0 to 2, or add one to the plan: "gridline:Cor":\{"x":<millimetres from line 0>\}\./);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Hall Y=1m", "GRIDLINE NAME=Core X=1m FROM=Hall", room))[0], /^GRID_LINE_AXIS GRIDLINE Core is an X line, but FROM=Hall is a Y line \(line 3\)/);
   assert.match(errors(plan(grid, "GRIDLINE NAME=Hall Y=1m", "ROOM NAME=A X=[0,Hall] Y=[0,1]", "ROOM NAME=B X=[1,2] Y=[0,Hall]", "ROOM NAME=C X=[1,2] Y=[Hall,1]"))[0], /^GRID_LINE_AXIS A X end Hall is a Y line, but X takes X lines/);
   assert.deepEqual(errors(plan(grid, "GRIDLINE NAME=P X=1m FROM=Q", "GRIDLINE NAME=Q X=1m FROM=P", room)), [
     "GRID_LINE_LOOP GRIDLINE P, Q are each measured FROM another of them, so none can be placed. Measure one of them from line 0 or one of GRID's lines."
   ]);
   assert.match(errors(plan(grid, "GRIDLINE NAME=P X=1m FROM=P", room))[0], /^GRID_LINE_LOOP GRIDLINE P is measured FROM itself/);
-  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m FROM=5", room))[0], /^INVALID_GRID_INDEX GRIDLINE Core FROM must be a unitless integer from 0 to 2/);
-  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,3] Y=[0,1]"))[0], /^INVALID_GRID_INDEX A X end must be a unitless integer from 0 to 2, or the NAME of a GRIDLINE on X\./);
+  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m FROM=5", room))[0], /^INVALID_GRID_INDEX GRIDLINE Core FROM must be a whole number from 0 to 2/);
+  assert.match(errors(plan(grid, "GRIDLINE NAME=Core X=1m", "ROOM NAME=A X=[0,3] Y=[0,1]"))[0], /^INVALID_GRID_INDEX A X end must be a whole number from 0 to 2, or the NAME of a GRIDLINE on X\./);
 });
 
 test("the GRIDLINE line itself: X or Y, a length, FROM a line, a bare NAME", () => {
