@@ -1,6 +1,6 @@
-// @plandl/core/internal: every function, constant and type the compiler has, for the other @plandl packages, which
-// are released with core at the same version. It changes in any release. Outside them, import "@plandl/core" (the
-// stable API), "@plandl/core/spec" or "@plandl/core/highlight".
+// @plandl/core/internal: every function, constant and type the compiler has, for the plandl command, which is released
+// with core at the same version. It changes in any release. Outside this repository, import "@plandl/core" (the stable
+// API), "@plandl/core/geometry" (what drawing a plan needs), "@plandl/core/spec" or "@plandl/core/highlight".
 export * from "./types.js";
 export * from "./defaults.js";
 export * from "./heights.js";

@@ -36,6 +36,10 @@
       "types": "./dist/parser/highlight.d.ts",
       "import": "./dist/parser/highlight.js"
     },
+    "./geometry": {
+      "types": "./dist/geometry.d.ts",
+      "import": "./dist/geometry.js"
+    },
     "./internal": {
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"

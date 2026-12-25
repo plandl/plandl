@@ -1,8 +1,8 @@
 // @plandl/core: the PlanDL language. Read a plan's JSON (parsePlan), check and resolve it into rooms, walls, doors,
 // windows and furniture with their geometry (resolvePlan, or resolveSource for both), summarize it, turn or mirror its
 // text (orientSource), and format sizes in metric or U.S. units. Everything here is stable within a minor version.
-// The language's text is in "@plandl/core/spec", the syntax highlighter in "@plandl/core/highlight", and the rest of
-// the compiler, for the other @plandl packages, in "@plandl/core/internal".
+// The language's text is in "@plandl/core/spec", the syntax highlighter in "@plandl/core/highlight", what drawing a plan
+// needs in "@plandl/core/geometry", and the rest of the compiler, for the plandl command, in "@plandl/core/internal".
 
 // The model: the parsed document, the resolved plan and its parts, diagnostics, and the language's vocabulary.
 export type * from "./types.js";

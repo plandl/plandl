@@ -30,7 +30,8 @@ console.log(formatArea(summarizePlan(plan).netArea, "metric"));
 | `@plandl/core` | `parsePlan`, `resolvePlan`, `resolveSource` (both in one), `orientPlan` (turn and mirror a plan), `inferPlan`, `applyPatch` (a JSON Merge Patch), `formatPlan`, `planSchema` (the JSON Schema), `summarizePlan`, the plan's types (`ResolvedPlan`, `Diagnostic`, `Units`, …), the language's vocabulary (`ROOM_TYPES`, `FURNITURE_TYPES`, …), `WARNING_CODES`, units and formatting (`formatArea`, `formatLength`, …), `roomTable` and `formatDiagnostic`, `planId` (a plan's base58 SHA-256, as plandl.com names plans), and `SPEC_VERSION` |
 | `@plandl/core/spec` | The specification as text: `PLANDL_MAIN`, the main specification (`PLANDL_SPEC`, the language, then `PLANDL_GUIDE`), `PLANDL_CHECKS`, every error, warning and advice but the add-ons' own (the section `checks`), `PLANDL_ADDONS`, the add-ons, `PLANDL_CORE` (the 15 KB core an agent reads first), and `SPEC_SECTIONS` and `specSection(id)`, whose `parts` say whether a section holds `"language"`, `"guide"`, `"checks"` or `"addon"` text |
 | `@plandl/core/highlight` | `highlightPlandl(text)`: PlanDL as HTML with a class per token, the highlighter plandl.org uses |
-| `@plandl/core/internal` | Everything else, for the other `@plandl` packages, which pin this exact version. It changes in any release. |
+| `@plandl/core/geometry` | What a drawing of a plan needs beyond that: outlines, leaves, railings, stairs, roofs, heights. Within a major version names are added, never changed or removed |
+| `@plandl/core/internal` | Everything else, for the `plandl` command, which pins this exact version. It changes in any release. |
 
 A plot's building can name its plan by `"hash"`: pass `resolveSource` a finder, `(hash) => ({ source, origin }) | { missing }`.
 
