@@ -1,0 +1,71 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Options: one plan, several ways to build or furnish it. An object whose key ends in :group:option, as bed:1:Bedroom:Kid, is in the plan only when that option is picked; the other objects are in it whatever is picked.",
+    "grid":{"lines_x":[4100,5400,7200],"lines_y":[2000,5500,9000,11500]},
+    "group:Bedroom":{
+      "note":"The bedroom, furnished one of three ways: radio buttons, as a group picks one option unless it says \"pick\":\"any\". The first option is picked until a reader picks another.",
+      "label":"The bedroom"
+    },
+    "group:Outside":{
+      "note":"What is built outside: checkboxes, any of them or none.",
+      "label":"Outdoor spaces",
+      "pick":"any"
+    },
+    "group:Porch_roof":{"pick":"any"},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[1,2],
+      "window":{"wall":"bottom","offset":2300,"width":1000},
+      "bed:1:Bedroom:Couple":{"wall":"left","offset":900,"width":1600,"nightstands":"both"},
+      "wardrobe:1:Bedroom:Couple":{"wall":"right","offset":0,"width":1600},
+      "bed:1:Bedroom:Kid":{"wall":"left","offset":200,"width":900},
+      "desk:1:Bedroom:Kid":{"wall":"right","offset":0,"width":1200},
+      "bed:1:Bedroom:Guest":{"wall":"left","offset":900,"width":1400,"nightstands":"both"},
+      "tv_stand:1:Bedroom:Guest":{"wall":"right","offset":0,"width":1200}
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[1,2],
+      "door":{"wall":"bottom","offset":150,"width":1000}
+    },
+    "room:Bath":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[1,2],
+      "shower":{"wall":"top","offset":0,"width":900},
+      "sink":{"wall":"right","offset":1200,"width":600},
+      "toilet":{"wall":"right","offset":300,"width":500}
+    },
+    "room:Living":{
+      "type":"living",
+      "x":[0,2],
+      "y":[2,3],
+      "sofa":{"wall":"left","offset":200,"padding":100,"width":2200},
+      "tv_stand":{"wall":"right","offset":1400,"width":1400},
+      "window":{"wall":"top","offset":1500,"width":2000}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[2,3],
+      "window":{"wall":"right","offset":1000,"width":1000},
+      "sink":{"wall":"top","offset":0,"width":800},
+      "oven":{"wall":"top","offset":800,"width":600},
+      "fridge":{"wall":"right","offset":0,"width":600}
+    },
+    "terrace:Porch:Outside:Porch":{"x":[1,2],"y":[0,1]},
+    "terrace:Back:Outside:Back_terrace":{"label":"Back terrace","x":[0,2],"y":[3,4]},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"},
+    "door:Hall-Bath":{"between":["Hall","Bath"],"width":800},
+    "door:Living-Back:Outside:Back_terrace":{"between":["Living","Back"],"width":900,"glass":true},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1000,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"start"},
+    "roof:1:Outside:Porch:Porch_roof:Porch_roof":{
+      "note":"A roof over the porch, a checkbox of its own: its key names both options, as the roof needs the porch.",
+      "over":"Porch"
+    }
+  }
+}

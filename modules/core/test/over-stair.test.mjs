@@ -95,7 +95,7 @@ test("turned and mirrored, the room keeps its floor", () => {
 });
 
 test("a room too far over the steps is given a grid line there, not the free cells beside them", () => {
-  const source = readFileSync(new URL("../../../examples/open-stair.plandl.json", import.meta.url), "utf8");
+  const source = readFileSync(new URL("./plans/open-stair.plandl.json", import.meta.url), "utf8");
   const far = JSON.parse(source);
   far["plan:House"]["gridline:OverSteps"].y = 4000;
   const errors = resolveSource(JSON.stringify(far)).plan.diagnostics.filter(({ severity }) => severity === "error");

@@ -1,0 +1,199 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A two-storey house on a 10 x 10 m block with an entrance porch. Both storeys share one grid, so walls and the stair line up between floors.",
+    "grid":{"lines_x":[1600,4000,5600,9300],"lines_y":[1500,2900,4800,7000,8200,10800]},
+    "storey:Ground":{
+      "label":"Ground floor",
+      "height":3200,
+      "room:Boiler":{
+        "type":"utility",
+        "x":[0,2],
+        "y":[1,2],
+        "window":{"wall":"bottom","offset":1500,"width":900},
+        "washer":{"wall":"left","offset":100,"width":600}
+      },
+      "room:Pantry":{
+        "type":"storage",
+        "x":[0,1],
+        "y":[2,3],
+        "cabinet":{"wall":"left","offset":100,"width":1600,"depth":400}
+      },
+      "room:GuestBath":{
+        "label":"Guest bathroom",
+        "type":"bathroom",
+        "x":[1,2],
+        "y":[2,3],
+        "shower":{"wall":"top","offset":0,"width":900,"depth":900},
+        "toilet":{"wall":"top","offset":1100,"width":600},
+        "sink":{"wall":"bottom","offset":900,"width":600,"depth":400}
+      },
+      "room:Hall":{
+        "type":"circulation",
+        "x":[2,3],
+        "y":[1,4],
+        "hooks":{
+          "note":"Inside the front door, coat hooks on the wall over a shoe bench to sit on.",
+          "wall":"right",
+          "offset":1100,
+          "width":1000
+        },
+        "shoe_bench":{"wall":"right","offset":1100,"width":1000}
+      },
+      "room:GuestBedroom":{
+        "label":"Guest bedroom",
+        "type":"bedroom",
+        "x":[3,4],
+        "y":[1,3],
+        "window":{"wall":"bottom","offset":1200,"width":1500},
+        "bed":{"wall":"right","offset":800,"width":1600,"nightstands":"both"},
+        "wardrobe":{"wall":"left","offset":200,"width":1800}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[0,2],
+        "y":[3,4],
+        "window":{"wall":"left","offset":300,"width":900},
+        "cabinet:1":{
+          "note":"An L-shaped kitchen: the sink under the window, worktops either side of the oven.",
+          "wall":"left",
+          "offset":0,
+          "width":400
+        },
+        "sink":{"wall":"left","offset":400,"width":800},
+        "cabinet:2":{"wall":"left","offset":1200,"width":600},
+        "fridge":{"wall":"bottom","offset":1600,"width":700},
+        "cabinet:3":{"wall":"bottom","offset":2300,"width":800},
+        "oven":{"wall":"bottom","offset":3100,"width":600}
+      },
+      "room:Living":{
+        "label":"Living room",
+        "type":"living",
+        "x":[0,4],
+        "y":[4,6],
+        "merge":["Kitchen"],
+        "window:1":{"wall":"top","offset":1300,"width":1500},
+        "window:2":{"wall":"top","offset":6200,"width":1800,"curtains":true},
+        "window:3":{
+          "note":"A tall window reaches the floor, with the garden outside it.",
+          "wall":"right",
+          "offset":2600,
+          "width":2000,
+          "tall":true,
+          "curtains":true
+        },
+        "table":{"wall":"top","offset":1200,"padding":1100,"width":1800},
+        "sofa":{"wall":"top","offset":5800,"padding":200,"width":2800,"chaise":"end"}
+      },
+      "terrace:Porch":{"x":[2,3],"y":[0,1]},
+      "stair:Stair":{
+        "note":"A half-turn stair: the first flight rises rightward from the end of the hall, turns right on the landing at the right end, and the second flight returns leftward to the landing on the storey above.",
+        "x":[3,4],
+        "y":[3,4],
+        "up":"right",
+        "turn":"right"
+      },
+      "door:Porch-Hall":{"between":["Porch","Hall"],"width":900,"at":"center"},
+      "door:Hall-Boiler":{"between":["Hall","Boiler"],"width":800},
+      "door:Hall-GuestBath":{"between":["Hall","GuestBath"],"width":700},
+      "door:Hall-GuestBedroom":{"between":["Hall","GuestBedroom"],"width":800,"at":"end"},
+      "door:Kitchen-Pantry":{"between":["Kitchen","Pantry"],"width":700,"at":"end"},
+      "opening:Hall-Living":{"between":["Hall","Living"],"side":"bottom","width":1000,"at":"center"},
+      "opening:Hall-Stair":{"between":["Hall","Stair"],"width":900,"at":"end"}
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "height":2800,
+      "room:Dressing":{
+        "label":"Walk-in wardrobe",
+        "type":"storage",
+        "x":[0,2],
+        "y":[1,2],
+        "window":{"wall":"bottom","offset":1500,"width":900},
+        "wardrobe":{
+          "note":"A walk-in dressing room: 700mm in front of the rail is enough, so \"clearance\" narrows the standard 900mm.",
+          "wall":"top",
+          "offset":200,
+          "width":2400,
+          "depth":600,
+          "clearance":700
+        }
+      },
+      "room:En-suite":{
+        "type":"bathroom",
+        "x":[0,2],
+        "y":[2,3],
+        "window":{"wall":"left","offset":700,"width":700},
+        "bathtub":{"wall":"left","offset":50,"width":1700,"depth":750},
+        "toilet":{"wall":"bottom","offset":2200,"width":600},
+        "sink":{"wall":"top","offset":2950,"width":800,"depth":500}
+      },
+      "room:Bath":{
+        "label":"Bathroom",
+        "type":"bathroom",
+        "x":[0,2],
+        "y":[3,4],
+        "window":{"wall":"left","offset":400,"width":700},
+        "bathtub":{"wall":"top","offset":0,"width":1700,"depth":750},
+        "toilet":{"wall":"bottom","offset":2000,"width":600},
+        "sink":{"wall":"top","offset":2300,"width":700,"depth":450}
+      },
+      "room:Bedroom2":{
+        "label":"Bedroom 2",
+        "type":"bedroom",
+        "x":[0,2],
+        "y":[4,6],
+        "window":{"wall":"top","offset":1200,"width":1500},
+        "bed":{"wall":"left","offset":1500,"padding":50,"width":1600,"nightstands":"both"},
+        "wardrobe":{"wall":"bottom","offset":500,"width":2000,"depth":600}
+      },
+      "room:Master":{
+        "label":"Main bedroom",
+        "type":"bedroom",
+        "x":[2,4],
+        "y":[1,3],
+        "window:1":{
+          "note":"A Juliet balcony: glass doors with no floor outside, so a guard stands across them and they are no way in.",
+          "wall":"bottom",
+          "offset":500,
+          "width":1500,
+          "tall":true,
+          "curtains":true
+        },
+        "door":{"wall":"bottom","offset":500,"width":1500,"leaves":2,"glass":true},
+        "window:2":{"wall":"right","offset":1000,"width":1500,"curtains":true},
+        "bed":{"wall":"bottom","offset":2600,"padding":50,"width":1800,"nightstands":"both"}
+      },
+      "room:Landing":{"type":"circulation","x":[2,3],"y":[3,5]},
+      "room:Linen":{"type":"storage","x":[2,3],"y":[5,6]},
+      "room:Bedroom3":{
+        "label":"Bedroom 3",
+        "type":"bedroom",
+        "x":[3,4],
+        "y":[4,6],
+        "window":{"wall":"top","offset":1000,"width":1500},
+        "bed":{"wall":"right","offset":1500,"padding":50,"width":1600,"nightstands":"both"},
+        "wardrobe":{"wall":"bottom","offset":1100,"width":2000,"depth":600}
+      },
+      "door:Landing-Master":{"between":["Landing","Master"],"width":800,"at":"center"},
+      "door:Landing-Bath":{"between":["Landing","Bath"],"width":700},
+      "door:Landing-Bedroom2":{"between":["Landing","Bedroom2"],"width":800,"at":"center"},
+      "door:Landing-Bedroom3":{"between":["Landing","Bedroom3"],"width":800,"at":"center"},
+      "door:Landing-Linen":{"between":["Landing","Linen"],"width":700,"at":"center"},
+      "door:Master-Dressing":{"between":["Master","Dressing"],"width":700},
+      "door:Master-En-suite":{"between":["Master","En-suite"],"width":700},
+      "opening:Landing-Stair":{
+        "note":"Stair, declared on Ground, arrives here at the same cells: its head is the left end of its bottom half.",
+        "between":["Landing","Stair"],
+        "width":900
+      },
+      "roof":{
+        "note":"A gable roof at 40°: the eaves over the left and right walls rise as upright gables, the ridge runs between them.",
+        "type":"gable",
+        "pitch":40,
+        "gables":["Bedroom2.left","Bedroom3.right"]
+      },
+      "window":{"wall":"Stair.right","offset":400,"width":700}
+    }
+  }
+}

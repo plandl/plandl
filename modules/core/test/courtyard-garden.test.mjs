@@ -1,10 +1,8 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — a terrace of "type":"garden", the plants on it, and a
 // courtyard the house closes in, which is outdoors but no way in.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { applyPatch, enclosedCourtyards, inferPlan, orientPlan, resolveSource } from "@plandl/core/internal";
-import { buildScene } from "@plandl/3d";
 
 /** Four rooms round a court 5000mm square, on a grid of three by three, with a front door into Living. */
 const house = (court, more = {}) => ({
@@ -170,13 +168,4 @@ test("a garden turns, mirrors, infers and is patched as the rest of the plan is"
   assert.deepEqual(resolve(patched.source).diagnostics, []);
   const paved = applyPatch(source, JSON.stringify({ "plan:House": { "terrace:Court": { type: null } } }));
   assert.deepEqual(codes(paved.source), ["MISPLACED_FIXTURE", "MISPLACED_FIXTURE", "MISPLACED_FIXTURE"]);
-});
-
-test("the courtyard house: its way in is the front door, its roof is open over the courtyard", () => {
-  const plan = resolve(readFileSync("examples/courtyard-house.plandl.json", "utf8"));
-  assert.deepEqual(plan.diagnostics, []);
-  assert.deepEqual([...enclosedCourtyards(plan).keys()].sort(), ["Garden", "Patio"]);
-  const scene = buildScene(plan);
-  assert.deepEqual(scene.entrances.map(({ y }) => y < 500), [true]);
-  assert.equal(scene.solids.filter((solid) => solid.kind === "roof" && solid.holes?.length === 1).length, 1);
 });

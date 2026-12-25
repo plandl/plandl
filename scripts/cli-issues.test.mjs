@@ -46,7 +46,7 @@ test("a warning without a mark says why, and a plan without warnings says so", (
   assert.ok(plandl("compile", file("entrance.plandl", UNPLACED.NO_ENTRANCE), "--issues").lines.some((line) => /NO_ENTRANCE .*\(no mark: it is about no single place\)$/.test(line)));
   const upstairs = plandl("compile", file("storeys.plandl", PLACED.UNSUPPORTED_ROOM), "--issues", "--storey", "Ground1").lines;
   assert.ok(upstairs.some((line) => /UNSUPPORTED_ROOM .*\(no mark here: it is on storey Upper\)$/.test(line)));
-  assert.match(plandl("compile", "examples/bedroom-furniture.plandl.json", "--issues").stderr, /no warnings or advice to mark/);
+  assert.match(plandl("compile", "modules/core/test/plans/bedroom-furniture.plandl.json", "--issues").stderr, /no warnings or advice to mark/);
 });
 
 test("turned, the warnings are still those of the plan as written", () => {

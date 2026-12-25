@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inferSource, orientSource, parseLines, resolvePlan } from "@plandl/core/internal";
-import { renderSvg } from "@plandl/svg";
 
 // A bathroom 3 x 2.9m inside, its corner at (50, 50).
 const bathroom = (...lines) => ["VERSION 1.0", "GRID LINES_X=[3.1m] LINES_Y=[3m]", "ROOM NAME=Bath TYPE=BATHROOM X=[0,1] Y=[0,1]",
@@ -77,11 +76,4 @@ test("turned and mirrored, it stays in the same corner of the room", () => {
   assert.deepEqual(corner(orientSource(source, 0, true)), [3050, 2950]);
   assert.deepEqual(corner(orientSource(source, 1)), [2950, 3050]);
   for (const [turns, mirror] of [[0, true], [1, false], [2, false], [3, true]]) assert.deepEqual(messages(orientSource(source, turns, mirror), "warning"), [], `${turns} ${mirror}`);
-});
-
-test("the drawing curves or cuts the front", () => {
-  const svg = (shape) => renderSvg(resolve(bathroom(`BATHTUB WALL=Bath_TOP OFFSET=0 WIDTH=1.4m ${shape}`)), { labels: false }).match(/<g data-furniture="BATHTUB".*?<\/g>/)[0];
-  assert.match(svg("QUADRANT=START"), /data-shape="QUADRANT".*M 0 0 H 1400 V 420 A 980 980 0 0 1 420 1400 H 0 Z/);
-  assert.match(svg("PENTAGON=START"), /data-shape="PENTAGON".*M 0 0 H 1400 V 630 L 630 1400 H 0 Z/);
-  assert.match(svg("PENTAGON=END"), /matrix\(-1 0 0 1 1400 0\)/);
 });

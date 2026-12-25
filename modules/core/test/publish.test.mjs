@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { planBytesOf, planId } from "@plandl/cli";
 
 const cli = new URL("../../cli/dist/cli.js", import.meta.url).pathname;
-const example = new URL("../../../examples/open-plan.plandl.json", import.meta.url).pathname;
+const example = new URL("./plans/open-plan.plandl.json", import.meta.url).pathname;
 
 test("publish links straight to the editor at plandl.com/edit#<id>, and to the plan text", async () => {
   // A stand-in for plandl.com's save function: it checks the content hash and answers with the plan's id.
@@ -43,7 +43,7 @@ test("publish links straight to the editor at plandl.com/edit#<id>, and to the p
 });
 
 test("publish stores every option, checks them all, and opens its links on the options --option picks", async () => {
-  const optioned = new URL("../../../examples/options.plandl.json", import.meta.url).pathname;
+  const optioned = new URL("./plans/options.plandl.json", import.meta.url).pathname;
   const server = createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));

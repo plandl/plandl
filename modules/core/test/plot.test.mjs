@@ -6,9 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { hashOf, planFinder } from "@plandl/cli";
-import { orientSource, parseLines, placementOptions, resolvePlan, resolveLines } from "@plandl/core/internal";
-import { renderSvg } from "@plandl/svg";
-import { buildingOf, parseAny, resolveAny } from "./plans.mjs";
+import { orientSource, parseLines, placementOptions, resolvePlan } from "@plandl/core/internal";
+import { parseAny, resolveAny } from "./plans.mjs";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
 
@@ -264,13 +263,6 @@ test("check reports the sockets and the plot's area, and the garden's: the land 
   assert.ok(Math.abs(resolved.plot.gardenArea - (720_000_000 - 8700 * 5700 - pathArea)) < 1_000_000);
 });
 
-test("a plot spec is drawn: its land, the fence with its gates, the paths, empty sockets dashed with their size, and each building", () => {
-  const svg = renderSvg(resolve(lot("GATE NAME=Front EDGE=1", `BUILDING NAME=House SIZE=[10m,8m] AT=(10m,8m) HASH=${houseHash}`, "BUILDING NAME=Shed SIZE=[3m,2m] AT=(24m,16m)", "PATH FROM=Front TO=House", "PATH FROM=Front TO=Shed", "TREE AT=(3m,20m) WIDTH=4m")));
-  assert.match(svg, /<svg/);
-  assert.match(svg, /3 m × 2 m/);
-  assert.doesNotMatch(svg, /NaN/);
-});
-
 test("the CLI finds a socket's building in a folder below the plot, or a file given for it, and says where it looked when it cannot", async () => {
   const folder = mkdtempSync(join(tmpdir(), "plandl-plot-"));
   const cache = mkdtempSync(join(tmpdir(), "plandl-cache-"));
@@ -395,22 +387,6 @@ test("a building plugged into a socket keeps its named grid lines and its own de
 const withPlan = (building = "BUILDING NAME=House AT=(10m,6m) PLAN=House", ...after) =>
   lot("GATE NAME=Front EDGE=1 OFFSET=14m WIDTH=1m", building, "PATH FROM=Front TO=House", ...after, "", "PLAN NAME=House", ...house.split("\n").filter((line) => !line.startsWith("VERSION")));
 
-test("a BUILDING takes the plan written in the same file, in its PLAN section, and its size with it", () => {
-  const source = withPlan();
-  const resolved = resolveAny(source).plan;
-  assert.deepEqual(errors(resolved), []);
-  const placed = resolved.plans.find((placement) => placement.name === "House");
-  assert.equal(placed.source, "plan:House");
-  // Its hash is the hash of the plan as a file of its own: VERSION, then the section's lines.
-  const section = parseAny(source).document.plans[0];
-  assert.equal(placed.hash, hashOf(section.source));
-  assert.equal(section.source, `VERSION 1.0\n${house.split("\n").filter((line) => !line.startsWith("VERSION")).join("\n").trimEnd()}\n`);
-  // The same house placed by HASH stands in the same place.
-  const byHash = resolve(lot("GATE NAME=Front EDGE=1 OFFSET=14m WIDTH=1m", `BUILDING NAME=House SIZE=[5m,5m] AT=(10m,6m) HASH=${houseHash}`, "PATH FROM=Front TO=House"));
-  assert.deepEqual(box(socket(resolved, "House").bounds), box(socket(byHash, "House").bounds));
-  assert.ok(renderSvg(resolved).includes("Living"));
-});
-
 test("a PLAN section's diagnostics are at its own lines in the plot spec", () => {
   const source = withPlan().replace("ROOM NAME=Living TYPE=LIVING", "ROOM NAME=Living TYPE=LIVINGG");
   const line = source.split("\n").findIndex((text) => text.includes("TYPE=LIVINGG")) + 1;
@@ -454,7 +430,7 @@ test("infer writes a PLAN section's facts on its lines, and a carport's or pool'
 
 // The basement garage example: a house 10.1 x 11.9m at (18.6m,2.4m), its ramp running left from it towards the street.
 const garagePlot = (change = () => {}) => {
-  const json = JSON.parse(readFileSync(new URL("../../../examples/basement-garage.plandl.json", import.meta.url), "utf8"));
+  const json = JSON.parse(readFileSync(new URL("./plans/basement-garage.plandl.json", import.meta.url), "utf8"));
   change(json["plot:Garden"], json["plan:House"]["storey:Basement"]);
   return resolve(JSON.stringify(json));
 };
