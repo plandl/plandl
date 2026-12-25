@@ -7,8 +7,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import type { PlanDocument } from "@plandl/core/internal";
-import type { FoundPlan, PlanFinder } from "@plandl/core/internal";
+import type { FoundPlan, PlanDocument, PlanFinder } from "@plandl/core";
 import { PLAN_URL, planBytesOf, planId } from "./plandl-com.js";
 
 /** Folders below the placing plan's folder are searched to this depth, and at most this many files are read. */

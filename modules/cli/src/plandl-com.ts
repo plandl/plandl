@@ -15,11 +15,11 @@ export const saveUrl = process.env.PLANDL_COM_SAVE_URL ?? "https://plandl.com/ap
 export const MAX_PLAN_BYTES = 20480;
 
 /** Base58 with the Bitcoin alphabet (core's encodeBase58). */
-export { encodeBase58 as base58 } from "@plandl/core/internal";
-import { encodeBase58 } from "@plandl/core/internal";
+export { encodeBase58 as base58 } from "@plandl/core";
+import { encodeBase58 } from "@plandl/core";
 
 /** The bytes stored for a plan's text: UTF-8 with LF line endings (plandl.com does no normalisation). */
-export function planBytesOf(text: string): Buffer {
+export function planBytesOf(text: string): Uint8Array<ArrayBuffer> {
   return Buffer.from(text.replace(/\r\n?/g, "\n"), "utf8");
 }
 
