@@ -46,22 +46,21 @@ which the Claude Code plugin installs. The workflow below does not change:
 - `import_picture` reads a picture of an existing floor plan (PNG, JPEG, WebP or GIF, one plan to a picture) into PlanDL.
   It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan, usually
   within one to two minutes. Furniture is only approximate, so compare the plan with the picture, then check it and fix
-  what is wrong. It is free, with a daily limit shared by everyone. The picture goes through OpenRouter to an AI model at OpenAI,
-  and plandl.com keeps it privately for 30 days: import one only when the user wants that, and leave out pictures with
-  personal details.
+  what is wrong. It is free, but the user has to sign in to plandl.com with Google, which the first call asks for, and
+  there are limits: a few pictures an hour for each account, and a daily one shared by everyone. The picture goes through
+  OpenRouter to an AI model at OpenAI, and plandl.com keeps it privately for 30 days: import one only when the user wants
+  that, and leave out pictures with personal details.
+- `remote_control_read` and `remote_control_change` work on the plan the user has open in the editor on plandl.com, while
+  they watch. The user turns on Remote control in the editor's menu and gives you its code. Read the plan first, then send
+  small JSON Merge Patches, each with the `revision` the last answer gave. A change that would bring an error is refused.
+  Nothing is published, so don't call `render_svg` for a look: ask `remote_control_read` for its `picture`.
 
 `render_svg` and `open_plan` also save the plan, publicly, to return a view link. Pass `link: false` unless the
 user wants a link.
 
-`import_picture` takes a public `https` link to the picture file as `image_url`. For a file on disk (about 4 MB at most),
-send the call from the shell, since base64 can't be written out by hand, then use `get_import` with the `import_id` it
-prints:
-
-```sh
-node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "import_picture",
-  arguments: { image_data: require("fs").readFileSync(process.argv[1], "base64") } } }))' plan.png |
-  curl -s https://plandl.com/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d @-
-```
+`import_picture` takes a public `https` link to the picture file as `image_url`, or in ChatGPT the user's own file. A
+picture on disk can't be sent from the shell, since the call needs the user's sign-in: ask them to bring it in on
+plandl.com themselves (Import a picture, in the editor's menu) and to give you the plan's link, or to start remote control.
 
 ## Workflow
 
@@ -95,7 +94,7 @@ node -e 'console.log(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call
       "y":[0,1],
       "shower":{"wall":"top","offset":0,"width":900},
       "sink":{"wall":"top","offset":1200,"width":600},
-      "toilet":{"wall":"left","offset":400,"width":500}
+      "toilet":{"wall":"left","offset":400,"width":520}
     },
     "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
     "room:Bedroom":{

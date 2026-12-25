@@ -11,20 +11,11 @@ needs them), with a fix in every message. `plandl png` draws it, so you or an AI
 
 The [three-bedroom house](https://plandl.org/examples/three-bedroom-house/) example, from `plandl compile --grid`. On [plandl.org](https://plandl.org/docs/3d-view/) the same plan opens as a 3D model you can walk through.
 
-**PlanDL 1.0 is a work in progress**: the language may still change before 1.0 is released.
+**PlanDL 1.0 comes out on 31 December 2026.** Until then a rule may still change. From then on, a plan that works [keeps working](https://plandl.org/docs/compatibility/) in every 1.x version.
 
 ## Use
 
-No install needed (Node.js 20 or newer):
-
-```sh
-npx plandl spec                    # the core for an agent's prompt, ending with an index of sections
-npx plandl spec clearances         # one section; spec --main prints the main specification, --all the checks and add-ons too
-npx plandl check house.plandl.json # errors, warnings, and a room table
-npx plandl png house.plandl.json   # writes house.png
-```
-
-A plan is JSON, in a `.plandl.json` file, with every length a number of millimetres:
+A plan is JSON, in a `.plandl.json` file, with every length a number of millimetres. Save this one as `house.plandl.json`:
 
 ```json
 {
@@ -40,9 +31,18 @@ A plan is JSON, in a `.plandl.json` file, with every length a number of millimet
       "bed":{"wall":"top","offset":3000,"padding":50,"width":1600}
     },
     "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":900,"at":"center"},
-    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"}
   }
 }
+```
+
+Then check it and draw it. No install needed (Node.js 20 or newer):
+
+```sh
+npx plandl check house.plandl.json # errors, warnings, and a room table
+npx plandl png house.plandl.json   # writes house.png
+npx plandl spec                    # the core for an agent's prompt, ending with an index of sections
+npx plandl spec clearances         # one section; spec --main prints the main specification, --all the checks and add-ons too
 ```
 
 ## Commands
@@ -64,8 +64,8 @@ A plan is JSON, in a `.plandl.json` file, with every length a number of millimet
 
 `png` and `compile` take `--grid` (the grid with the distances between its lines; `--grid-labels numbers` numbers
 them instead), `--clearances`, `--no-labels`, `--storey <name>`, `--rotate 90|180|270`,
-`--mirror`, `--units metric|us`, and `--issues`, which marks each warning on the plan in red with a number and prints the
-warnings with the same numbers. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
+`--mirror`, `--units metric|us`, and `--issues`, which marks each warning on the plan in red with a number, and each piece of
+advice in blue, and prints them with the same numbers. Plans are written in metric; `--units us` labels the drawing in ft² and feet and
 inches.
 
 `--changes <file>` (`-` for stdin), on every command that reads a plan, applies a JSON Merge Patch to it first and leaves
@@ -74,6 +74,10 @@ the file as it is, so a change can be checked and drawn before `apply --write` k
 ```sh
 echo '{"plan:House":{"room:Bedroom":{"bed":{"width":1400}}}}' | npx plandl check house.plandl.json --changes -
 ```
+
+A plot's buildings can be plans in files of their own, named by their `"hash"`. The command looks for them in the plot's
+folder and below, then on plandl.com; `--offline` keeps it from asking plandl.com, and `--building Home=house.plandl.json`
+builds the building Home to that file instead.
 
 On a plan with options (keys that end in `:group:option`), `check` covers the defaults and each option; `--option name` (and
 `--no-option name`) reads it with one selection on `check`, `compile`, `png` and `describe`. `publish` stores and
@@ -100,6 +104,9 @@ npx skills add plandl/plandl
 
 An agent changes a plan it has written with a JSON Merge Patch rather than the whole plan again (`npx plandl spec changes`).
 
+An agent without a shell can use the [plandl.com MCP server](https://plandl.com/mcp), `https://plandl.com/mcp`, which checks,
+draws, saves and loads plans with no account.
+
 ## PNG rendering
 
 `plandl png` rasterizes the SVG with [resvg](https://github.com/linebender/resvg) through `@resvg/resvg-js`, which
@@ -111,4 +118,5 @@ characters it lacks. Every other command works without the native binary.
 
 - Documentation, examples and a live playground: [plandl.org](https://plandl.org)
 - For an agent's prompt, the core: [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), its sections at `plandl.org/spec/<section>.txt`. The main specification is [plandl.org/spec.txt](https://plandl.org/spec.txt), the language, and [plandl.org/guide.txt](https://plandl.org/guide.txt), what `check` expects; the add-ons are [plandl.org/addons.txt](https://plandl.org/addons.txt)
-- Source: [github.com/plandl/plandl](https://github.com/plandl/plandl)
+- Source and issues: [github.com/plandl/plandl](https://github.com/plandl/plandl)
+- The visual editor: [plandl.com](https://plandl.com)

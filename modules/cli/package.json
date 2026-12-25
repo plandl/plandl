@@ -3,7 +3,7 @@
   "version": "0.15.0",
   "private": true,
   "license": "MIT",
-  "author": "Dmitry Degtyarev <contact@plandl.org> (https://www.linkedin.com/in/mitek/)",
+  "author": "Dmitry Degtyarev <contact@plandl.com> (https://www.linkedin.com/in/mitek/)",
   "description": "Command-line tools for PlanDL",
   "type": "module",
   "main": "./dist/index.js",

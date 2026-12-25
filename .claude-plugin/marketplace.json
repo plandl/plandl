@@ -2,7 +2,7 @@
   "name": "plandl",
   "owner": {
     "name": "PlanDL",
-    "email": "contact@plandl.org"
+    "email": "contact@plandl.com"
   },
   "metadata": {
     "description": "PlanDL: an LLM-first language for floor plans, with its skill and MCP server."
