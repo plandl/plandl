@@ -83,6 +83,12 @@ Diagnostics read `file:line:column: error|warning|advice CODE at <JSON Pointer>:
 (for `check`, a valid plan; with `--strict`, also no warnings), `1` the plan has errors (or warnings under
 `--strict`, or a plan `publish` could not store), `2` bad arguments or a file that cannot be read.
 
+## From a script
+
+`plandl/node` has what the command does with files and with plandl.com: `planFinder` finds the plans a plot's buildings
+name by `"hash"`, `hashOf` and `planId` give a plan's id, and `uploadPlan` stores a plan. The language itself is in
+[`@plandl/core`](https://www.npmjs.com/package/@plandl/core).
+
 ## AI agents
 
 Install the PlanDL skill, so coding agents (Claude Code, Codex, Cursor and others) write, check and render plans

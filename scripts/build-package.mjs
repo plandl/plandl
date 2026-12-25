@@ -1,4 +1,4 @@
-// Builds the publishable `plandl` npm package in packages/plandl: the CLI bundled into one ES module with esbuild, which
+// Builds the publishable `plandl` npm package in packages/plandl: the CLI bundled with esbuild, and "plandl/node", which
 // imports @plandl/core and @plandl/svg (whose fonts plandl png sets its text in), published from this repo at the same
 // version (scripts/release.mjs). Run `npm run build` first (npm run package:build does both).
 import { execFileSync } from "node:child_process";
@@ -14,8 +14,9 @@ const manifest = JSON.parse(readFileSync(`${packageDirectory}/package.json`, "ut
 for (const directory of ["dist", "fonts"]) rmSync(`${packageDirectory}/${directory}`, { recursive: true, force: true });
 
 await build({
-  entryPoints: ["modules/cli/src/cli.ts"],
-  outfile: `${packageDirectory}/dist/plandl.js`,
+  // dist/plandl.js, the command, and dist/node.js, "plandl/node", its functions for Node scripts.
+  entryPoints: { plandl: "modules/cli/src/cli.ts", node: "modules/cli/src/node.ts" },
+  outdir: `${packageDirectory}/dist`,
   bundle: true,
   platform: "node",
   format: "esm",
@@ -28,7 +29,12 @@ await build({
   legalComments: "none",
   logLevel: "warning"
 });
-
+// The declarations of "plandl/node", which npm run build wrote.
+for (const name of ["node", "library", "plandl-com"]) {
+  const text = readFileSync(`modules/cli/dist/${name}.d.ts`, "utf8").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n");
+  if (text.includes("@plandl/core/internal")) throw new Error(`modules/cli/src/${name}.ts: "plandl/node" may only use types of "@plandl/core"`);
+  writeFileSync(`${packageDirectory}/dist/${name}.d.ts`, text);
+}
 
 // The bundle's runtime dependencies must match the ones the CLI is built and tested with: resvg, and the @plandl/*
 // packages it imports, at the CLI's own version (they are released together).

@@ -26,6 +26,13 @@
   "bin": {
     "plandl": "dist/plandl.js"
   },
+  "exports": {
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist"
   ],
