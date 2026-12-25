@@ -1,5 +1,5 @@
 import { turnFootprint } from "./turn.js";
-import { BARBECUE_HOUSE_DISTANCE, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { BARBECUE_HOUSE_DISTANCE, CARPORT_TWO_CARS, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_CLEARANCES, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
 import { fitCarportRoofs } from "./carport-roofs.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
@@ -119,7 +119,6 @@ function sideLine(bounds: Bounds, side: WallSide): { start: Point; along: Point;
   return { start: { x: bounds.maxX, y: bounds.minY }, along: { x: 0, y: 1 }, length: bounds.maxY - bounds.minY, out: SIDE_OUT.RIGHT };
 }
 
-/** The building a CARPORT or POOL line stands for: a plan core writes and resolves itself. */
 /**
  * How far a lone terrace's ground reaches past its grid lines, mm: an outer wall's outside part. A carport's or pool's
  * grid is this much smaller on every side, so its ground is WIDTH x DEPTH.
@@ -133,23 +132,39 @@ function roofSource(name: string, { type, pitch, overhang, down }: RoofDefinitio
   return [`ROOF OVER=${name}`, type && `TYPE=${type}`, pitch && `PITCH=${pitch.raw}`, overhang && `OVERHANG=${overhang.raw}`, down && `DOWN=${down}`].filter(Boolean).join(" ");
 }
 
+/**
+ * The cars a carport this size parks, side by side along its back: how far each stands from its start, and their width.
+ * Two where they fit (CARPORT_TWO_CARS), else one in the middle. Each is as wide as a CAR is by default, or as leaves
+ * room to open its doors, but no narrower than a family car. Two share the room between them, and what is left over is
+ * shared equally between and beside them.
+ */
+function carsAcross(across: number, deep: number): { offsets: number[]; width: number } {
+  const room = FURNITURE_CLEARANCES.CAR.depth;
+  const count = across >= CARPORT_TWO_CARS.across && deep >= CARPORT_TWO_CARS.deep ? 2 : 1;
+  const width = Math.min(FURNITURE_DEFAULT_WIDTHS.CAR, Math.max(1800, (across - (count + 1) * room) / count));
+  const apart = Math.max(room, (across - count * width) / (count + 1));
+  const start = (across - count * width - (count - 1) * apart) / 2;
+  return { offsets: start < 0 ? [] : Array.from({ length: count }, (_, index) => start + index * (width + apart)), width };
+}
+
+/** The building a CARPORT or POOL line stands for: a plan core writes and resolves itself. */
 function builtinSource(definition: SocketDefinition, size: [number, number], deck: number, roof?: RoofDefinition): string {
   const name = definition.name;
   const grid = (length: number): string => `${Math.round(length - 2 * GROUND_REACH)}mm`;
   if (definition.socketType === "CARPORT") {
-    // The car parks nose to the side away from its way in, in the middle.
+    // The cars park nose to the side away from the way in.
     const entry = definition.entrance ?? "BOTTOM";
     const back = OPPOSITE[entry];
     const across = back === "TOP" || back === "BOTTOM" ? size[0] : size[1];
     const deep = back === "TOP" || back === "BOTTOM" ? size[1] : size[0];
-    // As large as a CAR is by default, or as leaves room to open its doors and to walk past its nose; no narrower than a family car.
-    const carWidth = Math.min(FURNITURE_DEFAULT_WIDTHS.CAR, Math.max(1800, across - 1400));
+    const cars = carsAcross(across, deep);
+    // As long as a CAR is by default, or as leaves room to walk past its nose.
     const carDepth = Math.min(FURNITURE_DEPTHS.CAR, Math.max(1000, deep - 800));
     return [
       `VERSION ${SPEC_VERSION}`,
       `GRID LINES_X=[${grid(size[0])}] LINES_Y=[${grid(size[1])}]`,
       `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]`,
-      across >= carWidth ? `CAR WALL=${name}_${back} OFFSET=${Math.round((across - carWidth) / 2)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=${Math.round(carWidth)}mm DEPTH=${Math.round(carDepth)}mm` : "",
+      ...cars.offsets.map((offset) => `CAR WALL=${name}_${back} OFFSET=${Math.round(offset)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=${Math.round(cars.width)}mm DEPTH=${Math.round(carDepth)}mm`),
       roof ? roofSource(name, roof) : "",
       ""
     ].filter((line, index, lines) => line !== "" || index === lines.length - 1).join("\n");

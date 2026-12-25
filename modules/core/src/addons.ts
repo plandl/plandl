@@ -7,6 +7,7 @@ import {
   CARPORT_POST,
   CARPORT_POST_SPACING,
   CARPORT_SOURCE,
+  CARPORT_TWO_CARS,
   CHIMNEY_SOURCE,
   FIREPLACE_CLEARANCE,
   HEARTH_DEPTH,
@@ -547,10 +548,11 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     plandl hash <file>...   (a plan's id, for a building's "hash")
 - plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
   file's plans as it does any plan.
-- A carport is a roof on ${CARPORT_POST}mm posts over "width" x "depth", open on every side, where one car parks nose to the side away
+- A carport is a roof on ${CARPORT_POST}mm posts over "width" x "depth", open on every side, where a car parks nose to the side away
   from "entrance", the side it drives in from ("bottom" by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
-  (CARPORT_TOO_SMALL); no span between posts is over ${CARPORT_POST_SPACING / 1000}m, and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in
-  (CARPORT_NO_ENTRY). A drive to it, a path, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
+  (CARPORT_TOO_SMALL). One ${CARPORT_TWO_CARS.across / 1000}m or more across its entrance side and ${CARPORT_TWO_CARS.deep / 1000}m deep parks two, side by side, and never
+  more. The cars are not written. No span between posts is over ${CARPORT_POST_SPACING / 1000}m, the posts keep clear of the cars' doors and ways,
+  and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in (CARPORT_NO_ENTRY). A drive to it, a path, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
   (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}

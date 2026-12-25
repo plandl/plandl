@@ -1,6 +1,6 @@
-import { CARPORT_POST, CARPORT_POST_SPACING } from "./defaults.js";
+import { CARPORT_MIN_ENTRY, CARPORT_POST, CARPORT_POST_SPACING } from "./defaults.js";
 import { outlineHolds } from "./outline.js";
-import type { Point, ResolvedCarport, ResolvedColumn, ResolvedRoom } from "./types.js";
+import type { Point, ResolvedCarport, ResolvedColumn, ResolvedFurniture, ResolvedRoom } from "./types.js";
 
 const EPSILON = 1e-7;
 
@@ -37,6 +37,44 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
+ * The stretches of a carport's edges its cars need free of posts: beside their doors, and CARPORT_MIN_ENTRY across each
+ * car, to drive in at its tail and to walk past its nose.
+ */
+export function carWays(members: readonly ResolvedRoom[], cars: readonly ResolvedFurniture[]): Array<{ start: Point; end: Point }> {
+  const ground = members.flatMap((member) => member.outline?.pieces.flat() ?? []);
+  if (ground.length === 0) return [];
+  const span = (points: readonly Point[], axis: "x" | "y"): [number, number] => [Math.min(...points.map((point) => point[axis])), Math.max(...points.map((point) => point[axis]))];
+  return cars.flatMap((car) => {
+    // A footprint's first edge is the nose, along the wall the car parks at.
+    const lengthwise = Math.abs(car.footprint[0]!.y - car.footprint[1]!.y) < EPSILON ? "y" : "x";
+    const across = lengthwise === "y" ? "x" : "y";
+    const [low, high] = span(car.footprint, across);
+    const lane: [number, number] = [(low + high - CARPORT_MIN_ENTRY) / 2, (low + high + CARPORT_MIN_ENTRY) / 2];
+    const nose = car.clearance.filter((clearance) => clearance.where === "BACK").flatMap((clearance) => clearance.area);
+    const doors = car.clearance.filter((clearance) => clearance.where !== "BACK");
+    const [from, to] = span([...car.footprint, ...nose], lengthwise);
+    const noseLow = nose.length > 0 && Math.min(...nose.map((point) => point[lengthwise])) < span(car.footprint, lengthwise)[0] - EPSILON;
+    const [near, far] = span(ground, lengthwise);
+    const way = (axis: "x" | "y", fixed: number, [a, b]: [number, number]): { start: Point; end: Point } =>
+      axis === "x" ? { start: { x: a, y: fixed }, end: { x: b, y: fixed } } : { start: { x: fixed, y: a }, end: { x: fixed, y: b } };
+    return [
+      // It drives in over all of the edge at its tail; past its nose only where a post there would be in the way.
+      ...(!noseLow || from < near + CARPORT_POST - EPSILON ? [way(across, near, lane)] : []),
+      ...(noseLow || to > far - CARPORT_POST + EPSILON ? [way(across, far, lane)] : []),
+      ...doors.flatMap((door) => {
+        const [first, last] = span(door.area, across);
+        const [start, end] = span(ground, across);
+        const beside = span(door.area, lengthwise);
+        return [
+          ...(first < start + CARPORT_POST - EPSILON ? [way(lengthwise, start, beside)] : []),
+          ...(last > end - CARPORT_POST + EPSILON ? [way(lengthwise, end, beside)] : [])
+        ];
+      })
+    ];
+  });
+}
+
+/**
  * The posts of a carport compound, or of a terrace a ROOF OVER covers, and its widest way in. Its edges are the edges
  * of its members' ground (their outlines, which reach past the grid lines as the outer walls do), less those between
  * two members. An open edge, one not against a wall of the building, carries posts: at each end, unless a wall of the
@@ -44,7 +82,7 @@ function samePoint(a: Point, b: Point): boolean {
  * (CARPORT_POST_SPACING for a carport, TERRACE_POST_SPACING for a covered terrace). The plan's own COLUMNs come first:
  * an edge with a column on its grid line rests on its columns, with no posts between, and a column at a corner stands
  * there in place of the post. A post never stands in the way of outside steps (`ways`, the stretches of edge they go
- * down from): it moves to their nearer end, and one stands at the other end too where the span would be too long. Steps
+ * down from, or its cars need, carWays): it moves to their nearer end, and one stands at the other end too where the span would be too long. Steps
  * wider than a span keep their posts. A solid partition that reaches the roof (`walls`, their outlines) carries it where
  * it stands along an open edge or ends at one: no post stands there, and the spans are counted from its ends.
  */

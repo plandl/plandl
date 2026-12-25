@@ -698,7 +698,7 @@ export function benchTierDepths(depth: number, tiers: number): number[] {
  * usual, the UK's Manual for Streets (DfT 2007) asks 3.0 x 6.0m inside a garage, which is closed on both sides, and
  * the UK's 2.4 x 4.8m parking bay is the floor a car takes with no room beside it to open the doors.
  */
-export const CARPORT_SOURCE = "a car is a large SUV, 2m across without mirrors and, without \"depth\", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
+export const CARPORT_SOURCE = "a car is a large SUV, 2m across without mirrors and, without \"depth\", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual). Two cars side by side need 5.5m across: two 1.8m cars, 700mm between them, which their doors share, and 600mm to each outer edge, as one has in a 3m carport (the smallest double carports sold in the US are 18ft, 5.49m, across); from 6.1m (20ft) they are 2m SUVs with 700mm on every side. A garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007)";
 /**
  * CAR: the stretch of each long side its doors open over, as shares of its length from the nose. Front doors start
  * just behind the front wheel arch, 27% of the way back (1.35m on a 5m car), and rear doors end just ahead of the rear
@@ -707,6 +707,12 @@ export const CARPORT_SOURCE = "a car is a large SUV, 2m across without mirrors a
 export const CAR_DOOR_SPAN = Object.freeze({ from: 0.27, to: 0.73 });
 /** The least inside size of a carport for one car, narrow side x long side, mm. */
 export const CARPORT_MIN_SIZE = Object.freeze({ narrow: 3000, long: 5500 });
+/**
+ * The least carport that parks two cars side by side, mm: `across` its way in, `deep` from it to the back. Two 1.8m
+ * family cars with 700mm between them, which their doors share, and 600mm to each outer edge, as one has in a 3m
+ * carport; and as deep as one car asks. From 6.1m across they are two 2m SUVs with 700mm on every side. Two is the most.
+ */
+export const CARPORT_TWO_CARS = Object.freeze({ across: 5500, deep: CARPORT_MIN_SIZE.long });
 /** A carport post: a square this wide, standing inside the carport flush with its edges, mm (timber 120mm, steel 100mm). */
 export const CARPORT_POST = 120;
 /** The longest span between carport posts along an open edge, mm: a single carport up to 6m long stands on four corner posts. An edge with a COLUMN on its grid line rests on its columns instead. */

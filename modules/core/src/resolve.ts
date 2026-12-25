@@ -108,10 +108,10 @@ import type {
   WallName,
   WallSide
 } from "./types.js";
-import { carportFrame } from "./carport.js";
+import { carportFrame, carWays } from "./carport.js";
 import { doorSteps, openSides, terraceRailings, terraceSteps } from "./terrace-edges.js";
 import type { StepsLevel, TerraceEdge, TerraceSides } from "./terrace-edges.js";
-import { outlines } from "./outline.js";
+import { outlineHolds, outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
 import { area as polygonArea } from "./polygons.js";
@@ -2010,6 +2010,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       if (root.carport) root.carport = frame;
       if (root.roof) root.roof.posts = frame.posts;
     }
+  }
+  // A carport's posts stand clear of its cars' doors, of the way past their noses and of the way in.
+  for (const { root, members, spacing } of framed) {
+    const cars = plan.furniture.filter((item) => item.type === "CAR" && members.some((member) => member.outline && item.footprint.some((corner) => outlineHolds(member.outline!, corner, EPSILON))));
+    if (!root.carport || cars.length === 0) continue;
+    root.carport = carportFrame(members, spacing, standing, [...outsideSteps, ...carWays(members, cars)], outsideWalls.filter(carriesRoof).map(({ footprint }) => footprint));
+    if (root.roof) root.roof.posts = root.carport.posts;
   }
   singleBedSides(plan.furniture, singles, partitions);
   for (const cot of plan.furniture) {

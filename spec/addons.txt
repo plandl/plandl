@@ -488,10 +488,11 @@ ADD-ON: BUILDINGS, CARPORTS AND POOLS ON A PLOT
     plandl hash <file>...   (a plan's id, for a building's "hash")
 - plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
   file's plans as it does any plan.
-- A carport is a roof on 120mm posts over "width" x "depth", open on every side, where one car parks nose to the side away
+- A carport is a roof on 120mm posts over "width" x "depth", open on every side, where a car parks nose to the side away
   from "entrance", the side it drives in from ("bottom" by default). One car needs at least 3 x 5.5m
-  (CARPORT_TOO_SMALL); no span between posts is over 6m, and 2400mm stays clear between them to drive in
-  (CARPORT_NO_ENTRY). A drive to it, a path, is at least 3000mm wide and starts at a gate as wide
+  (CARPORT_TOO_SMALL). One 5.5m or more across its entrance side and 5.5m deep parks two, side by side, and never
+  more. The cars are not written. No span between posts is over 6m, the posts keep clear of the cars' doors and ways,
+  and 2400mm stays clear between them to drive in (CARPORT_NO_ENTRY). A drive to it, a path, is at least 3000mm wide and starts at a gate as wide
   (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
@@ -519,7 +520,7 @@ ADD-ON: BUILDINGS, CARPORTS AND POOLS ON A PLOT
   PLAN_WARNINGS           the plan a building takes by its "hash" has warnings of its own
   UNUSED_PLAN             a plan of a plot's file is the plan of no building
 - Sources:
-  Carports: a car is a large SUV, 2m across without mirrors and, without "depth", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual); a garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007).
+  Carports: a car is a large SUV, 2m across without mirrors and, without "depth", 5m long; a family car is smaller (VW Golf 4.28 x 1.79m, Skoda Octavia 4.69 x 1.83m), and a carport less than 3.4 x 5.8m parks one. It keeps 700mm beside its doors on each long side to open them (guidance asks 600-900mm) and 700mm across its nose to walk round it. One car needs a carport at least 3.0 x 5.5m inside (US carport guidance, 10 x 18ft; 3 x 6m is usual). Two cars side by side need 5.5m across: two 1.8m cars, 700mm between them, which their doors share, and 600mm to each outer edge, as one has in a 3m carport (the smallest double carports sold in the US are 18ft, 5.49m, across); from 6.1m (20ft) they are 2m SUVs with 700mm on every side. A garage, closed at the sides, needs 3.0 x 6.0m (UK Manual for Streets, 2007).
   Pools: a pool is the water. It keeps a 1.2m deck clear on its front and at both ends, with the corners: US public-pool codes ask a continuous deck at least 4ft (1.2m) wide (Idaho 16.02.14, Massachusetts 105 CMR 435.13, Oklahoma 310:315-7-6), and a home pool should keep at least as much where people walk. It keeps none behind it, so it may stand against a wall; outdoors, paving (a terrace or walkway) reaches as far as the deck on every side not against a wall, so the water's edge can be walked round and nobody steps out onto grass (a convention: coping and a walkway all round). CLEARANCE= sets the deck.
 
 ADD-ON: OPTIONS

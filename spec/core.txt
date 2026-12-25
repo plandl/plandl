@@ -197,7 +197,7 @@ get_plandl_spec and its section.
 - fireplaces-chimneys (add-on, 6.0 KB): fireplaces, stoves, chimneys and vent channels
 - indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
 - gardens (add-on, 13.3 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
-- sites (add-on, 8.2 KB): buildings on a plot, each built to a plan; carports, pools
+- sites (add-on, 8.7 KB): buildings on a plot, each built to a plan; carports, pools
 - options (add-on, 5.3 KB): alternatives a reader picks
 - workflow (1.1 KB): the steps from a brief to a checked plan (in the core)
 - changes (1.9 KB): a JSON Merge Patch of what changes
