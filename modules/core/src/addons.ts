@@ -566,7 +566,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     heading: "OPTIONS",
     lines: [
       `"<kind>:<name>:<group>:<option>":{...}   (any object but a plan, plot, storey, gridline or group, and "grid" and "default"; a pair more for each option it needs)`,
-      `"group:<name>":{"label"?:text,"pick"?:"one|any","default"?:option|[option,...]}   (in the plan or the plot)`
+      `"group:<name>":{"label"?:text,"pick"?:"one|any","default"?:option|[option,...]}   (in the plan, a storey or the plot)`
     ],
     text: `- Options are alternatives within one plan that a reader picks: a bedroom furnished for a child or for a couple,
   a porch or none, a garage or a carport. An object whose key ends in :group:option is in the plan only when that

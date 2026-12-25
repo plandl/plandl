@@ -175,3 +175,13 @@ export function lineValue(value: unknown, field: string): string {
   if (field === "at" && Array.isArray(value)) return one(value);
   return Array.isArray(value) ? `[${value.map(one).join(",")}]` : one(value);
 }
+
+/** The object that says how a group is picked, and its JSON Pointer: in the plan or the plot, or in one of a plan's storeys. */
+export function groupObject(container: JsonObject, group: string, at = ""): { object: JsonObject; at: string } | undefined {
+  const key = `group:${group}`;
+  if (isObject(container[key])) return { object: container[key], at: `${at}${pointer(key)}` };
+  for (const [storey, value] of Object.entries(container)) {
+    if (kindOf(storey) === "storey" && isObject(value) && isObject(value[key])) return { object: value[key], at: `${at}${pointer(storey)}${pointer(key)}` };
+  }
+  return undefined;
+}

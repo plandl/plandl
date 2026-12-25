@@ -240,3 +240,52 @@ test("a plot may say where north is, and a plan may not: the land is on the comp
   assert.deepEqual(codes(inPlan), ["SCHEMA"]);
   assert.match(inPlan[0].message, /North is the land's: write it on the plot, "plot:Lot":\{"north":30\}/);
 });
+
+test("a group is described in the plan or in a storey, and starts with the option it names there", () => {
+  const plan = (group, inPlan) => ({
+    version: "1.0",
+    "plan:House": {
+      grid: { lines_x: [5000], lines_y: [4000] },
+      ...inPlan,
+      "storey:Ground": {
+        level: 0,
+        ...group,
+        "room:Second": {
+          type: "bedroom", x: [0, 1], y: [0, 1], window: { wall: "left", offset: 800, width: 1800 },
+          "bed:1:Bedroom:Kid": { wall: "top", offset: 200, width: 900 },
+          "bed:2:Bedroom:Guest": { wall: "top", offset: 1000, width: 1600 }
+        },
+        "door:1": { between: ["outside", "Second"], side: "bottom", width: 900 }
+      }
+    }
+  });
+  const group = (object) => ({ "group:Bedroom": object });
+  const resolved = (json) => {
+    const parsed = parsePlan(formatPlan(json));
+    return resolvePlan(parsed.document, parsed.diagnostics);
+  };
+  const errors = (json) => resolved(json).diagnostics.filter(({ severity }) => severity === "error");
+  // Said in the storey, the option is not the first the plan names, and it is the one picked, as when said in the plan.
+  for (const json of [plan(group({ label: "Second bedroom", default: "Guest" })), plan({}, group({ label: "Second bedroom", default: "Guest" }))]) {
+    const { diagnostics, options } = resolved(json);
+    assert.deepEqual(diagnostics.filter(({ severity }) => severity === "error"), []);
+    assert.deepEqual(options.picked, ["Guest"]);
+    assert.equal(options.groups[0].label, "Second bedroom");
+  }
+  assert.deepEqual(errors(plan(group({ pick: "any" }))), []);
+  // Without its default, the error is at the group and names the storey to write it in.
+  const [missing, ...rest] = errors(plan(group({ label: "Second bedroom" })));
+  assert.deepEqual(rest, []);
+  assert.equal(missing.code, "GROUP_DEFAULT");
+  assert.equal(missing.location.pointer, "/plan:House/storey:Ground/group:Bedroom");
+  assert.match(missing.message, /Write "group:Bedroom":\{"label":"Second bedroom","default":"Kid"\} in plan:House\/storey:Ground,/);
+  assert.equal(errors(plan({}))[0].location.pointer, "/plan:House");
+  // Described once, wherever it is.
+  assert.deepEqual(codes(errors(plan(group({ default: "Kid" }), group({ default: "Kid" })))), ["DUPLICATE_GROUP"]);
+  // What infer and orient write is accepted too.
+  const source = formatPlan(plan(group({ default: "Guest" })));
+  for (const written of [inferPlan(source).source, orientPlan(source, 1)]) {
+    assert.equal(JSON.parse(written)["plan:House"]["storey:Ground"]["group:Bedroom"].default, "Guest");
+    assert.deepEqual(check(written).filter(({ severity }) => severity === "error"), []);
+  }
+});
