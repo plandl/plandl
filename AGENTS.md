@@ -2,7 +2,7 @@
 
 PlanDL is an LLM-first language for floor plans: small, strict and on a grid, designed for language models to write, check and repair. A plan is JSON, a `.plandl.json` file: `{"version":"1.0","plan:House":{"grid":{...},"room:Living":{...}}}`, or a plot whose buildings are built to the plans in the same file. This repository holds the language: its specification, its compiler and checker, the `plandl` CLI and npm package, and the agent skill. It is MIT-licensed.
 
-Its commit history is the language's: a change to how plans are drawn belongs in [plandl-render](https://github.com/plandl/plandl-render) (`@plandl/svg`, `@plandl/3d`, `@plandl/viewer`), and one to the documentation, the examples, the blog or the playground in plandl/plandl.org, the repository of the site, which is private. Commits from before December 2026 were cut out of one repository of everything, [plandl-archive](https://github.com/plandl/plandl-archive): their `Original-commit` line names the commit there, and `Was:` the first line it had.
+Its commit history is the language's: a change to how plans are drawn belongs in [plandl-render](https://github.com/plandl/plandl-render) (`@plandl/svg`, `@plandl/3d`, `@plandl/viewer`), and one to the documentation, the examples, the blog or the playground in plandl/plandl.org, the repository of the site, which is private. Commits from before December 2026 were cut out of one repository of everything, plandl/plandl-archive, which is private: their `Original-commit` line names the commit there, and `Was:` the first line it had.
 
 ## Repository structure
 

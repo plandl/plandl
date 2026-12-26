@@ -143,7 +143,6 @@ The rest of PlanDL:
 - [plandl-render](https://github.com/plandl/plandl-render): the drawing, [`@plandl/svg`](https://www.npmjs.com/package/@plandl/svg), [`@plandl/3d`](https://www.npmjs.com/package/@plandl/3d) and [`@plandl/viewer`](https://www.npmjs.com/package/@plandl/viewer)
 - [SkyPlanDL](https://github.com/plandl/skyplandl): a desktop app that draws a plan while you talk
 - [plandl-bench](https://github.com/plandl/plandl-bench): how well vision models read a floor plan
-- [plandl-archive](https://github.com/plandl/plandl-archive): this repository as it was until December 2026, with everything in one. A commit here from before then names the one it was made from in its `Original-commit` line
 
 Found a mistake, in the language or on the site? [Open an issue](https://github.com/plandl/plandl/issues).
 
