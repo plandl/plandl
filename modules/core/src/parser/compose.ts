@@ -35,11 +35,11 @@ export type PlanFinder = (hash: string | undefined, socket: string) => FoundPlan
  * diagnostics, on its own lines), then mirrored and turned as its BUILDING line says, by rewriting its source as plandl
  * orient does. A plan plugged in several times is read once.
  */
-export function placementOptions(find: PlanFinder): ResolveOptions {
+export function placementOptions(find: PlanFinder | undefined): ResolveOptions {
   const written = new Map<string, { found: FoundPlan; plan: ResolvedPlan; nested?: { line: number; column: number } } | { missing: string } | undefined>();
   return {
     placed(definition: SocketDefinition): PlacedPlanResult {
-      const given = find(definition.hash, definition.name);
+      const given = find?.(definition.hash, definition.name);
       if (given === undefined) return { found: false, empty: true };
       if ("missing" in given) return { found: false, searched: given.missing };
       const result = { ...given, source: linesOf(given.source) };
