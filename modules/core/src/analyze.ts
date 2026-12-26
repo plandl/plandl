@@ -73,6 +73,10 @@ import type {
 const EPSILON = 1e-6;
 /** Overlaps smaller than this (0.01 m², a 10 × 10 cm corner) are ignored as touching. */
 const OVERLAP_TOLERANCE = 10_000;
+/** A piece deeper than this in the way of a door's leaf stops it, however small the overlap, mm. Curtains give: their limit is the area alone. */
+const LEAF_BITE = 30;
+/** The floor in front of a full-length mirror that a piece standing in it covers its glass from, mm: our judgement. */
+const BEFORE_TALL_MIRROR = 300;
 /** HANGS_OVER_WINDOW: a wall cabinet, a hood or a vanity desk's mirror this close in front of a window's wall, within its span, hangs over it, mm. */
 const WINDOW_FRONT = 300;
 /** A MIRROR on the wall this close behind a vanity desk's own mirror, or closer, is hidden by it, mm: our judgement. */
@@ -207,6 +211,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
+  FIREPLACE_NOT_IN_CORNER: { fireplaces: "a \"corner\" fireplace does not stand in a room corner, with its back and its corner end against walls" },
   DOOR_OVER_DROP: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
   SLIDING_DOOR_NO_WALL: "a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
   SLIDING_DOOR_BLOCKED: `furniture or a partition stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a sliding door's leaf runs`,
@@ -424,6 +429,18 @@ export function polygonDistance(a: Point[], b: Point[]): number {
 export function overlapArea(subject: Point[], clip: Point[]): number {
   const output = intersection(subject, clip);
   return output.length < 3 ? 0 : Math.abs(signedArea(output));
+}
+
+/** How deep an overlap goes, mm: the least width of a convex polygon, measured across each of its edges. */
+function depthOf(polygon: readonly Point[]): number {
+  let least = Infinity;
+  polygon.forEach((a, index) => {
+    const b = polygon[(index + 1) % polygon.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length <= EPSILON) return;
+    least = Math.min(least, Math.max(...polygon.map((point) => Math.abs((b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x)) / length)));
+  });
+  return polygon.length < 3 || least === Infinity ? 0 : least;
 }
 
 /** The intersection of two convex polygons (Sutherland-Hodgman clipping). */
@@ -1694,10 +1711,10 @@ function checkRooms(plan: ResolvedPlan): HallDoor[] {
     const escape = room.roomType === "BEDROOM" ? " A bedroom below the ground needs one most: with its well, it is the way out in a fire." : "";
     if (basement && basement.elevation + basement.height < 0) {
       // Too deep for daylight: a vent channel in one of its walls, starting there or rising past, brings it air instead.
-      const near = plan.defaults.innerThickness;
       const aired = index.members(room.compound).some((member) => {
         const { minX, maxX, minY, maxY } = member.bounds;
-        return (plan.shafts ?? []).some((shaft) => shaft.type === "VENT" && overlapArea(shaft.footprint, rectangle(minX - near, minY - near, maxX + near, maxY + near)) > OVERLAP_TOLERANCE);
+        const own = [rectangle(minX, minY, maxX, maxY), ...plan.walls.filter((wall) => wall.thickness > 0 && wall.rooms.includes(member.name)).map(wallPoints)];
+        return (plan.shafts ?? []).some((shaft) => shaft.type === "VENT" && own.some((area) => overlapArea(shaft.footprint, area) > OVERLAP_TOLERANCE));
       });
       if (aired) continue;
       const wall = `${room.compound}_${(sides[0] ?? "TOP")}`;
@@ -2769,7 +2786,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   const solidWalls = land?.walls ?? plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
   // A partition is a wall to what stands or swings beside it, and a high solid or glass one to a shower or a bath.
   const besideWalls = [...solidWalls, ...partitions.map(({ footprint }) => footprint)];
-  const cornerWalls = [...solidWalls, ...partitions.filter(standsAsWall).map(({ footprint }) => footprint)];
+  const standingWalls = [...solidWalls, ...partitions.filter(standsAsWall).map(({ footprint }) => footprint)];
   const spaces = allSpaces(plan);
   const compoundOf = (name: string): string => spaces.find((space) => space.name === name)?.compound ?? name;
   const names = namesIn(plan, index);
@@ -2778,6 +2795,11 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   const occupied = occupiedFloor;
   const overlapsOf = (a: Point[][], b: Point[][]): Point[][] => mergeAreas(a.flatMap((first) => b.map((second) => intersection(first, second))));
   const overlapOf = (a: Point[][], b: Point[][]): number => a.reduce((sum, first) => sum + b.reduce((inner, second) => inner + overlapArea(first, second), 0), 0);
+  /** Whether a piece reaches into the way of a door's leaf: by a corner's worth of floor, or by any strip deep enough to be hit. */
+  const bites = (body: Point[][], way: Point[], least: number): boolean => {
+    const parts = body.map((part) => intersection(part, way)).filter((part) => part.length >= 3);
+    return parts.reduce((sum, part) => sum + Math.abs(signedArea(part)), 0) > least || parts.some((part) => depthOf(part) > LEAF_BITE);
+  };
   /** Two pieces that overlap, by how much along each axis: "130 x 290mm". */
   const extentOf = (areas: Point[][]): string => {
     const [xs, ys] = [areas.flat().map(({ x }) => x), areas.flat().map(({ y }) => y)];
@@ -2811,6 +2833,17 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     const shift = back ? turnVector({ x: to!.x - from!.x, y: to!.y - from!.y }, back) : undefined;
     return (area) => area.map((point) => shift ? { x: point.x + shift.x, y: point.y + shift.y } : { x: point.x + to!.x - from!.x, y: point.y + to!.y - from!.y });
   };
+  /**
+   * The part of a piece that stands right in front of a full-length mirror, off its wall or against it, or nothing. The
+   * mirror comes down almost to the floor, so whatever stands there hides it.
+   */
+  const coversMirror = (mirror: ResolvedFurniture, hung: Point[][], item: ResolvedFurniture, body: Point[][]): Point[][] | undefined => {
+    if (mirror.type !== "MIRROR" || !mirror.tall || item.type === "MIRROR") return undefined;
+    const { inward } = wallAxes(mirror);
+    const front = hung.map(([a, b]) => [a!, b!, { x: b!.x + inward.x * BEFORE_TALL_MIRROR, y: b!.y + inward.y * BEFORE_TALL_MIRROR }, { x: a!.x + inward.x * BEFORE_TALL_MIRROR, y: a!.y + inward.y * BEFORE_TALL_MIRROR }]);
+    const areas = overlapsOf(front, body);
+    return overlapOf(front, body) > OVERLAP_TOLERANCE ? areas : undefined;
+  };
   /** The least overlap that counts: a piece at an angle meets another with a corner, which goes deep for its area. */
   const touching = (...items: Array<ResolvedFurniture | undefined>): number => items.some((item) => item && isAngled(item)) ? OVERLAP_TOLERANCE / 10 : OVERLAP_TOLERANCE;
   /**
@@ -2833,7 +2866,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     const body = occupied(item).map(moved);
     const others = standing.filter((other) => other !== item && (other.storey ?? "") === (item.storey ?? "") && !underHooks(item, other) && !hangsOver(item, other));
     if (solidWalls.some((wall) => overlapOf(body, [wall]) > (item.rotate ? 1 : 100)) || posts.some((post) => overlapOf(body, [post.area]) > 100)) return false;
-    if (others.some((other) => overlapOf(body, occupied(other)) > touching(item, other)) || swings.some((swing) => overlapOf(body, [swing.area]) > touching(item))) return false;
+    if (others.some((other) => overlapOf(body, occupied(other)) > touching(item, other)) || swings.some((swing) => bites(body, swing.area, touching(item)))) return false;
+    if (others.some((other) => coversMirror(other, occupied(other), item, body) || coversMirror(item, body, other, occupied(other)))) return false;
     return item.clearance.every(({ area }) => {
       const clear = moved(area);
       return posts.every((post) => overlapArea(clear, post.area) <= OVERLAP_TOLERANCE / 10)
@@ -2954,6 +2988,17 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       const unit = a.setInto || b.setInto ? worktopUnit(a.setInto ? a : b, plan.furniture) : undefined;
       if (unit && !(a.setInto && b.setInto && worktopUnit(b, plan.furniture) === unit)) continue;
       const area = overlapOf(occupied(a), occupied(b));
+      const [glass, before] = a.type === "MIRROR" && a.tall ? [a, b] : [b, a];
+      const covered = (a.storey ?? "") === (b.storey ?? "") ? coversMirror(glass, occupied(glass), before, occupied(before)) : undefined;
+      if (covered) {
+        clashed.add(pairOf(a, b));
+        // Out from the wall it would still hide the mirror: along it, or the mirror moves.
+        const along = (moves: string[]): string[] => moves.filter((move) => !move.startsWith("PADDING"));
+        const front = [localRectangle(glass, 0, 0, glass.width, BEFORE_TALL_MIRROR)];
+        const apart = eitherOf(before, along(movesOff(before, front, undefined, glass)), glass, along(movesOff(glass, occupied(before), undefined, before))) || "Move one of them.";
+        warn(plan, "FURNITURE_OVERLAP", `${capitalize(partIn(before, covered))} ${WALL_HUNG.includes(before.type) ? "hangs" : "stands"} in front of ${describeFurniture(glass, before)} and hides it. ${apart}`, before.location, { ...piecePlace(before, glass), areas: covered });
+        continue;
+      }
       if (area > touching(a, b)) {
         const shared = overlapsOf(occupied(a), occupied(b));
         clashed.add(pairOf(a, b));
@@ -3111,8 +3156,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   checkCooktops(plan, openings, describeFurniture, describeOpening);
   for (const swing of swings) {
     for (const item of standing) {
-      const area = overlapOf(occupied(item), [swing.area]);
-      if (area > touching(item)) {
+      // A mirror, flat on the wall, is in the way only where the leaf comes down on it.
+      if (item.type === "MIRROR" ? overlapOf(occupied(item), [swing.area]) > touching(item) : bites(occupied(item), swing.area, touching(item))) {
         const shared = overlapsOf(occupied(item), [swing.area]);
         clashed.add(inSwingOf(item, swing.opening));
         const keep = item.wall === swing.opening.wall && !item.rotate
@@ -3798,7 +3843,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     warn(plan, "CLEARANCE_BLOCKED", `The aisle between the two runs of units in ${name} is ${mm(gap)} wide. Keep ${mm(depth)} free between them to open them and work there. ${widen}, or keep units on one side only.`, room.location, { storey: room.storey, areas: mergeAreas(floors), outlines: [...pieces].flatMap((item) => pieceOutline(item)) });
   }
   // A wardrobe that stops just short of a side wall leaves a slot too narrow to use or to clean: it should run to the
-  // wall. Measured across the wardrobe's own depth, from each end; another piece standing in the slot is fine.
+  // wall. Measured across the wardrobe's own depth, from each end; another piece standing in the slot is fine, but not one hung on the wall there.
   for (const item of plan.furniture) {
     // Turned, a wardrobe is not built in along its wall.
     if (item.type !== "WARDROBE" || item.rotate) continue;
@@ -3820,7 +3865,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       const slot = end === "START"
         ? localRectangle(item, -gap, 0, 0, item.depth)
         : localRectangle(item, item.width, 0, item.width + gap, item.depth);
-      if (plan.furniture.some((other) => other !== item && overlapOf([slot], occupied(other)) > 100)) continue;
+      if (plan.furniture.some((other) => other !== item && !WALL_HUNG.includes(other.type) && overlapOf([slot], occupied(other)) > 100)) continue;
       const fix = end === "START" ? `OFFSET=${mm(item.offset - gap)} WIDTH=${mm(item.width + gap)}` : `WIDTH=${mm(item.width + gap)}`;
       warn(
         plan,
@@ -3831,11 +3876,14 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       );
     }
   }
-  // A corner shower or bath is entered across the room's corner, so it must stand in one: its back against its wall and
-  // its corner end against the wall beside it.
+  // A corner shower or bath is entered across the room's corner, and a corner fireplace faces across it, so it must stand
+  // in one: its back against its wall and its corner end against the wall beside it.
   for (const item of plan.furniture) {
-    const { shape, at: end } = item.enclosure ?? item.corner ?? {};
+    const hearth = item.fireplace?.type === "CORNER" ? item.fireplace : undefined;
+    const { shape, at: end } = item.enclosure ?? item.corner ?? (hearth ? { shape: "CORNER", at: hearth.at } : {});
     if (!shape || !end || shape === "WALK_IN") continue;
+    // A fireplace may stand against its chimney's breast.
+    const cornerWalls = hearth ? [...standingWalls, ...(plan.shafts ?? []).filter((shaft) => shaft.type === "CHIMNEY").map((shaft) => shaft.footprint)] : standingWalls;
     const problems: string[] = [];
     // Its back may be to a partition instead of its wall.
     const backed = cornerWalls.some((wall) => overlapArea(wall, localRectangle(item, 0, -2, item.width, 0)) > item.width);
@@ -3860,7 +3908,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     if (problems.length === 0) continue;
     warn(
       plan,
-      item.corner ? "BATH_NOT_IN_CORNER" : "SHOWER_NOT_IN_CORNER",
+      hearth ? "FIREPLACE_NOT_IN_CORNER" : item.corner ? "BATH_NOT_IN_CORNER" : "SHOWER_NOT_IN_CORNER",
       `${capitalize(describeFurniture(item))} does not stand in a corner of the room: ${problems.join(", and ")}. (${shape}=${end} puts the corner at its ${endWord(item.side, end)} end.)`,
       item.location
     );
@@ -3868,8 +3916,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   for (const opening of openings) {
     if (!opening.curtains) continue;
     for (const item of standing) {
-      const area = overlapOf([opening.curtains], occupied(item));
-      if (area > OVERLAP_TOLERANCE) {
+      if (overlapOf([opening.curtains], occupied(item)) > OVERLAP_TOLERANCE) {
         warn(plan, "CURTAINS_BLOCKED", `${capitalize(partIn(item, [opening.curtains]))} stands where the curtains of ${describeOpening(opening, item)} hang. They take ${mm(CURTAIN_DEPTH)} from the wall and run ${mm(CURTAIN_STACK)} past each side of the window.`, item.location, { ...piecePlace(item), areas: overlapsOf([opening.curtains], occupied(item)) });
       }
     }

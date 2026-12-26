@@ -225,11 +225,13 @@ export function lowFloor(plan: Pick<ResolvedPlan, "stairs" | "walls">, rooms: Re
       : part.toward === "RIGHT" ? { ...box, maxX: Math.min(box.maxX, high.minX) } : part.toward === "LEFT" ? { ...box, minX: Math.max(box.minX, high.maxX) }
       : part.toward === "TOP" ? { ...box, maxY: Math.min(box.maxY, high.minY) } : part.toward === "BOTTOM" ? { ...box, minY: Math.max(box.minY, high.maxY) } : undefined;
     if (!low || low.maxX - low.minX <= EPSILON || low.maxY - low.minY <= EPSILON) return [];
-    // Less the half of each wall along its edges.
-    const inset = (vertical: boolean, at: number): number => Math.max(0, ...plan.walls.filter((wall) => wall.storey === stair.storey && wall.thickness > 0
-      && (vertical ? Math.abs(wall.start.x - at) < EPSILON && Math.abs(wall.end.x - at) < EPSILON && Math.min(wall.end.y, low.maxY) - Math.max(wall.start.y, low.minY) > EPSILON
-        : Math.abs(wall.start.y - at) < EPSILON && Math.abs(wall.end.y - at) < EPSILON && Math.min(wall.end.x, low.maxX) - Math.max(wall.start.x, low.minX) > EPSILON)).map((wall) => wall.inside));
-    const floor = { minX: low.minX + inset(true, low.minX), maxX: low.maxX - inset(true, low.maxX), minY: low.minY + inset(false, low.minY), maxY: low.maxY - inset(false, low.maxY) };
+    // Less what each wall along its edges takes of it. The height may cut it off inside a wall, a little past its line.
+    const inset = (vertical: boolean, at: number, into: 1 | -1): number => Math.max(0, ...plan.walls.filter((wall) => wall.storey === stair.storey && wall.thickness > 0
+      && (vertical ? Math.abs(wall.start.x - wall.end.x) < EPSILON && Math.min(wall.end.y, low.maxY) - Math.max(wall.start.y, low.minY) > EPSILON
+        : Math.abs(wall.start.y - wall.end.y) < EPSILON && Math.min(wall.end.x, low.maxX) - Math.max(wall.start.x, low.minX) > EPSILON))
+      .map((wall) => ({ past: ((vertical ? wall.start.x : wall.start.y) - at) * into, inside: wall.inside }))
+      .filter(({ past, inside }) => Math.abs(past) < inside).map(({ past, inside }) => inside + past));
+    const floor = { minX: low.minX + inset(true, low.minX, 1), maxX: low.maxX - inset(true, low.maxX, -1), minY: low.minY + inset(false, low.minY, 1), maxY: low.maxY - inset(false, low.maxY, -1) };
     return sizeOf(floor) > 1 ? [floor] : [];
   });
 }

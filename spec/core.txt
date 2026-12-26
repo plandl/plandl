@@ -194,7 +194,7 @@ get_plandl_spec and its section.
 - storeys-stairs (part add-on, 10.7 KB): storeys, stairs, voids; as an add-on, basements
 - roofs (add-on, 16.1 KB): roof types, pitch, gables; a terrace's roof, outside steps, railings, walls
 - carports-garages-saunas-pools (part add-on, 5.2 KB): saunas; as an add-on, garages and cars (carports and pools: sites)
-- fireplaces-chimneys (add-on, 6.0 KB): fireplaces, stoves, chimneys and vent channels
+- fireplaces-chimneys (add-on, 6.1 KB): fireplaces, stoves, chimneys and vent channels
 - indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
 - gardens (add-on, 14.4 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
 - sites (add-on, 8.9 KB): buildings on a plot, each built to a plan; carports, pools

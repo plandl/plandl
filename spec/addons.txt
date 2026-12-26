@@ -257,6 +257,7 @@ ADD-ON: FIREPLACES, CHIMNEYS AND VENT CHANNELS
   fireplace     900mm  in front: the hearth, 500mm of fireproof floor before the fire, and room beyond it so nothing that burns stands within about 900mm of the flames (a stove's manual asks 36in, 914mm, to anything combustible in front); a corner fireplace keeps it in front of the middle of its front
 - Warnings it adds, or adds to:
   FURNITURE_OVERLAP       a piece stands on a chimney or vent channel, on its own storey or one it rises through; a fireplace may stand into a chimney
+  FIREPLACE_NOT_IN_CORNER a "corner" fireplace does not stand in a room corner, with its back and its corner end against walls
   CLEARANCE_BLOCKED       a chimney or vent channel, on its own storey or one it rises through, stands in the clear floor a piece, a door or an opening needs
   FIREPLACE_NO_CHIMNEY    (advice) a fireplace indoors has no chimney behind it for its flue to join, on its storey or rising from one below
   SHAFT_IN_OPENING        a door, an opening or a window cuts a chimney or vent channel, on its own storey or one it rises through, or a leaf swings into one

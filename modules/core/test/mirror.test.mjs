@@ -77,7 +77,7 @@ test("a mirror hangs over the basin and the bath, and blocks no clearance", () =
 test("a full-length mirror overlaps whatever stands in front of it, and a mirror overlaps tall furniture", () => {
   const tall = warnings(bathroom("MIRROR WALL=Bathroom_BOTTOM OFFSET=600mm WIDTH=500mm TALL=TRUE"));
   assert.deepEqual(tall.map(([code]) => code), ["FURNITURE_OVERLAP"]);
-  assert.match(tall[0][1], /^The full-length mirror in Bathroom overlaps the sink by 500 x 25mm\./);
+  assert.match(tall[0][1], /^The sink in Bathroom stands in front of the full-length mirror and hides it\./);
   const wardrobe = warnings(bathroom("WARDROBE WALL=Hall_TOP OFFSET=0mm WIDTH=1m DEPTH=600mm", "MIRROR WALL=Hall_TOP OFFSET=500mm WIDTH=500mm"));
   assert.ok(wardrobe.some(([code, message]) => code === "FURNITURE_OVERLAP" && /^The mirror in Hall overlaps the wardrobe/.test(message)), JSON.stringify(wardrobe));
 });
