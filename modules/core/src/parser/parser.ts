@@ -566,6 +566,7 @@ function stringArray(value: ParameterValue | undefined): string[] | undefined {
 interface OptionTag {
   options?: string[];
   group?: string;
+  groups?: string[];
 }
 
 /** How a file is read: a building plan (GRID first) or a plot spec (PLOT first); builtin for the plans core writes itself. */
@@ -625,13 +626,18 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
         parser.error("OPTION_NOT_ALLOWED", `${keyword} takes no ${field}: ${WITHOUT_OPTIONS[keyword]}. Put OPTION on the lines that differ between options.`, fieldToken);
         return null;
       }
-      if ((field === "OPTION" ? tag.options : tag.group) !== undefined) {
+      if ((field === "OPTION" ? tag.options : tag.group ?? tag.groups) !== undefined) {
         parser.error("DUPLICATE_PARAMETER", `Duplicate parameter ${field}.`, fieldToken);
         return null;
       }
       const value = parser.value();
       if (value === null) return null;
       if (field === "GROUP") {
+        const groups = typeof value === "string" ? undefined : stringArray(value);
+        if (groups?.length) {
+          tag.groups = groups;
+          continue;
+        }
         if (typeof value !== "string" || !value) {
           parser.error("INVALID_PARAMETER", `${keyword} GROUP must be the name of a group of options, such as GROUP=Bedroom2.`, fieldToken);
           return null;
@@ -703,12 +709,12 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     target[field] = value;
   }
 
-  if (tag.group !== undefined && tag.options === undefined) {
-    parser.error("MISSING_PARAMETER", `${keyword} GROUP=${formatString(tag.group)} names the group of the line's option: write OPTION=name with it.`, keywordToken);
+  if ((tag.group ?? tag.groups) !== undefined && tag.options === undefined) {
+    parser.error("MISSING_PARAMETER", `${keyword} GROUP=${formatString(tag.group ?? tag.groups!.join(","))} names the group of the line's option: write OPTION=name with it.`, keywordToken);
     return null;
   }
-  if (tag.group !== undefined && tag.options!.length > 1) {
-    parser.error("INVALID_PARAMETER", `${keyword} GROUP goes with a single OPTION, the option it is a group of. An object with OPTION=[${tag.options!.map(formatString).join(",")}] is in the plan when all of them are picked: give each its GROUP on an object that names it alone.`, keywordToken);
+  if ((tag.groups?.length ?? 1) !== (tag.group !== undefined || tag.groups ? tag.options!.length : 1)) {
+    parser.error("INVALID_PARAMETER", `${keyword} GROUP names the group of each option in OPTION, in their order: with OPTION=[${tag.options!.map(formatString).join(",")}] write a list of ${tag.options!.length} groups, "" for an option in none.`, keywordToken);
     return null;
   }
 

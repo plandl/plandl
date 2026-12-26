@@ -69,6 +69,8 @@ interface DefinitionBase {
   options?: string[];
   /** GROUP=name, with a single OPTION: the group that option is one of. */
   group?: string;
+  /** GROUP=[name,name], with a list of options: each option's group, in their order, "" for one in no group. */
+  groups?: string[];
 }
 
 /**

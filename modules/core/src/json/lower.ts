@@ -55,7 +55,7 @@ class Writer {
   private groups = new Map<string, string>();
   /** Groups that are an option's checkbox: named after their one option, picking any, saying nothing else. */
   private checkboxes = new Set<string>();
-  /** Options whose GROUP= is written: on the first line naming the option alone. */
+  /** Options whose GROUP= is written: on the first line naming the option. */
   private grouped = new Set<string>();
   /** Lengths written as strings, and grid lines that are not positions. */
   readonly diagnostics: Diagnostic[] = [];
@@ -148,10 +148,11 @@ class Writer {
     if (kind === "RAILING" && space !== undefined && own.wall === undefined) parts.splice(1, 0, `WALL=${space}`);
     const options = [...inherited, ...optionsOfKey(key).filter((option) => !inherited.includes(option))];
     if (options.length > 0) parts.push(`OPTION=${options.length === 1 ? options[0] : `[${options.join(",")}]`}`);
-    const group = options.length === 1 ? this.groups.get(options[0]!) : undefined;
-    if (group !== undefined && !this.checkboxes.has(group) && !this.grouped.has(options[0]!)) {
-      parts.push(`GROUP=${group}`);
-      this.grouped.add(options[0]!);
+    // Of several options each says its group, "" for one that is a checkbox of its own.
+    const groups = options.map((option) => this.groups.get(option)).map((group) => (group === undefined || this.checkboxes.has(group) ? '""' : group));
+    if (options.some((option, index) => groups[index] !== '""' && !this.grouped.has(option))) {
+      parts.push(`GROUP=${groups.length === 1 ? groups[0] : `[${groups.join(",")}]`}`);
+      for (const option of options) this.grouped.add(option);
     }
     // An area in "inferred" is a number of square metres; every length a number of millimetres.
     if (isObject(own.inferred)) parts.push("INFER", ...Object.entries(own.inferred).map(([field, value]) => `${field.toUpperCase()}=${lineValue(value, field)}${/area$/.test(field) && typeof value === "number" ? "sqm" : ""}`));

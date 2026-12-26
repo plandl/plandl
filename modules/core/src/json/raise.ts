@@ -113,7 +113,11 @@ function freeKey(container: JsonObject, kind: string, name: string | undefined, 
 /** Each option's group: a line's GROUP=name says which group its option is in. */
 function groupsOf(lines: readonly LineRecord[]): Map<string, string> {
   const groupOf = new Map<string, string>();
-  for (const record of lines) if (typeof record.fields.GROUP === "string") for (const option of optionList(record.fields)) groupOf.set(option, record.fields.GROUP);
+  for (const { fields } of lines) {
+    if (fields.GROUP === undefined) continue;
+    const groups = [fields.GROUP].flat();
+    for (const [index, option] of optionList(fields).entries()) if (typeof groups[index] === "string" && groups[index]) groupOf.set(option, groups[index]);
+  }
   return groupOf;
 }
 

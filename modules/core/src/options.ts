@@ -48,14 +48,16 @@ export function optionSetup(document: PlanDocument): OptionSetup {
   const order: string[] = [];
   for (const definition of document.definitions) {
     for (const option of definition.options ?? []) if (!order.includes(option)) order.push(option);
-    if (definition.group === undefined) continue;
-    const option = definition.options![0]!;
-    const previous = groupName.get(option);
-    if (previous && previous.name !== definition.group) {
-      error(diagnostics, "OPTION_GROUP", `OPTION ${formatString(option)} is in GROUP ${formatString(previous.name)} on line ${previous.location.line}, so it cannot be in GROUP ${formatString(definition.group)} too. Give it one group, or name the option differently.`, definition.location);
-      continue;
+    for (const [index, name] of (definition.groups ?? (definition.group === undefined ? [] : [definition.group])).entries()) {
+      if (!name) continue;
+      const option = definition.options![index]!;
+      const previous = groupName.get(option);
+      if (previous && previous.name !== name) {
+        error(diagnostics, "OPTION_GROUP", `OPTION ${formatString(option)} is in GROUP ${formatString(previous.name)} on line ${previous.location.line}, so it cannot be in GROUP ${formatString(name)} too. Give it one group, or name the option differently.`, definition.location);
+        continue;
+      }
+      if (!previous) groupName.set(option, { name, location: definition.location });
     }
-    if (!previous) groupName.set(option, { name: definition.group, location: definition.location });
   }
 
   // An option in no group is a checkbox of its own.

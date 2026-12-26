@@ -49,7 +49,7 @@ test("OPTION is refused where it means nothing, and GROUP needs one OPTION", () 
     [plan("GROUP NAME=Use OPTION=Kid"), "OPTION_NOT_ALLOWED", /GROUP takes no OPTION/],
     [plan("GRID LINES_X=[5m] LINES_Y=[4m]", "GRIDLINE NAME=Bay X=2m OPTION=Big"), "OPTION_NOT_ALLOWED", /GRIDLINE takes no OPTION: every option shares the grid, named lines too/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm GROUP=Use"), "MISSING_PARAMETER", /GROUP=Use names the group of the line's option: write OPTION=name with it/],
-    [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=[Kid,Study] GROUP=Use"), "INVALID_PARAMETER", /GROUP goes with a single OPTION/],
+    [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=[Kid,Study] GROUP=Use"), "INVALID_PARAMETER", /GROUP names the group of each option in OPTION, in their order/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=[Kid,Kid]"), "INVALID_PARAMETER", /names Kid twice/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm OPTION=Kid OPTION=Study"), "DUPLICATE_PARAMETER", /Duplicate parameter OPTION/],
     [room("BED WALL=Bed_TOP OFFSET=1m WIDTH=900mm INFER DEPTH=2000mm OPTION=Kid"), "UNKNOWN_PARAMETER", /OPTION goes before INFER/],
@@ -230,4 +230,21 @@ test("the CLI picks options with --option and clears a checkbox with --no-option
   };
   assert.deepEqual(fails("check", file, "--option", "Nowhere"), { status: 2, stderr: "plandl: --option needs one of the plan's options: Couple, Kid, Guest, Porch, Back_terrace, Porch_roof.\n" });
   assert.match(fails("check", file, "--no-option", "Kid").stderr, /Kid is one of group Bedroom's radio buttons/);
+});
+
+test("an option that only keys with two pairs name keeps its group", () => {
+  const building = (group) => JSON.stringify({ version: "1.0", "plan:House": {
+    grid: { lines_x: [4000], lines_y: [2000, 6000] },
+    ...group,
+    "room:Living": { x: [0, 1], y: [1, 2], door: { wall: "bottom", offset: 2000, width: 1000 } },
+    "terrace:Porch:Outside:Porch": { x: [0, 1], y: [0, 1] },
+    "roof:1:Outside:Porch:Outside:Porch_roof": { over: "Porch" }
+  } });
+  const { document, diagnostics } = parseAny(building({ "group:Outside": { pick: "any", default: ["Porch", "Porch_roof"] } }));
+  assert.deepEqual(errors({ diagnostics }), []);
+  const setup = optionSetup(document);
+  assert.deepEqual(setup.diagnostics, []);
+  assert.deepEqual(setup.groups.map(({ name, pick, options, defaults }) => ({ name, pick, options, defaults })), [
+    { name: "Outside", pick: "ANY", options: ["Porch", "Porch_roof"], defaults: ["Porch", "Porch_roof"] }
+  ]);
 });
