@@ -98,3 +98,23 @@ test("one door written in both of its rooms at the same place is written twice",
   assert.equal(issue.location.pointer, "/plan:House/room:Hall/door:Study");
   assert.deepEqual(issues(plan({}), "OPENINGS_OVERLAP"), [], "the same door written once");
 });
+
+test("between a hall and a room with a kitchen merged into it, a door stands in the room's own wall where it fits", () => {
+  const open = (between, at, width = 1000) => house({
+    grid: { lines_x: [4000, 7000], lines_y: [2000, 6000] },
+    "room:Hall": { x: [0, 2], y: [1, 2], door: { wall: "top", offset: 300, width: 900 } },
+    "room:Living": { x: [0, 1], y: [0, 1], merge: ["Kitchen"] },
+    "room:Kitchen": { x: [1, 2], y: [0, 1] },
+    "opening:1": { between, at, width }
+  });
+  const stands = (plan) => {
+    const { start, end } = plan.openings.find((opening) => opening.type === "OPENING" && !opening.inferred);
+    return [start, end].sort((a, b) => a.x - b.x).map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`).join(" ");
+  };
+  for (const pair of [["Hall", "Living"], ["Living", "Hall"]]) {
+    assert.equal(stands(open(pair, "end")), "2900,2000 3900,2000");
+    assert.equal(stands(open(pair, "start")), "150,2000 1150,2000");
+  }
+  // The kitchen's own wall is named by its own name.
+  for (const pair of [["Hall", "Kitchen"], ["Kitchen", "Hall"]]) assert.equal(stands(open(pair, "end")), "5850,2000 6850,2000");
+});

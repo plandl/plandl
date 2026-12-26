@@ -184,7 +184,7 @@ get_plandl_spec and its section.
 - syntax (5.7 KB): keys, nesting, values, every object and its parameters (in the core)
 - grid (3.0 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
 - walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
-- doors-windows (7.5 KB): doors of each type, openings, glass doors, windows, curtains
+- doors-windows (7.4 KB): doors of each type, openings, glass doors, windows, curtains
 - furniture (15.9 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.3 KB): default walls; each furniture kind's standard depth and typical widths

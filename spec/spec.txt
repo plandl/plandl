@@ -124,7 +124,8 @@ COMPOUND SPACES (MERGE)
 - A merged member keeps its own walls ("wall":"top" in Nook, Nook.top) and can have its own type (an open kitchen in a
   living room).
 - A side of the parent ("wall":"left" in Living) is its members' walls on that side, laid end to end from the lowest
-  or leftmost, and "offset" runs on from each to the next. In the member it counts from its own corner. A window, a door or an opening lies in the wall of one member, never across two.
+  or leftmost, and "offset" runs on from each to the next. In the member it counts from its own corner. A window, a door or an opening lies in the wall of one member:
+  a "between" keeps to the named room's own part of the shared wall if it fits.
 
 DIAGONAL WALLS (HALF)
 - "half":"bottom_left" on a room keeps one triangle of its x/y rectangle: the one with its right angle at that
@@ -310,7 +311,7 @@ DOORS, OPENINGS, AND WINDOWS
   half the door each way, with no "slide":
     "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":800,"type":"pocket","slide":"end"},
     "door:Hall-Living":{"between":["Hall","Living"],"width":1600,"at":"center","type":"sliding","leaves":2}
-- Doors and openings are what connect rooms. Windows go in outer walls: walls to "outside" or to a terrace.
+- Windows go in outer walls: walls to "outside" or to a terrace.
 - "glass":true on a door makes its leaves glass, a frame round a pane: an inner door, an entrance, a patio door, of
   any type. In an outer wall it lets in daylight, so it serves a room as a window does.
 - A window never opens. What opens is a door. "tall":true takes a window's glass down to the floor,

@@ -2275,7 +2275,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "INVALID_BETWEEN", `${from} and ${into} are merged into one space, so there is no wall between them.`, definition.location);
       return undefined;
     }
-    interface Run { vertical: boolean; fixed: number; side: WallSide; start: number; end: number }
+    interface Run { vertical: boolean; fixed: number; side: WallSide; start: number; end: number; /** Of the two spaces named themselves, not of rooms merged into them. */ own?: boolean }
     const pieces: Run[] = [];
     // Walls with steps behind them: an OPENING may take one away, but it is no way through.
     const closed: Run[] = [];
@@ -2306,7 +2306,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         : Math.abs(member.bounds.minY - fixed) <= EPSILON ? "BOTTOM" : "TOP";
       const a = vertical ? wall.start.y : wall.start.x;
       const b = vertical ? wall.end.y : wall.end.x;
-      (steps ? closed : pieces).push({ vertical, fixed, side, start: Math.min(a, b), end: Math.max(a, b) });
+      (steps ? closed : pieces).push({ vertical, fixed, side, start: Math.min(a, b), end: Math.max(a, b), own: own[0] === into && (from === OUTSIDE || others[0] === from) });
     }
     if (pieces.length === 0 && !diagonal && underFlight && definition.openingType === "OPENING" && intoRoom.type === "STAIR") {
       // Inside its rectangle a stair has no side to measure along: the opening is measured on the room's.
@@ -2341,18 +2341,20 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       return undefined;
     }
     pieces.sort((a, b) => Number(a.vertical) - Number(b.vertical) || a.fixed - b.fixed || a.side.localeCompare(b.side) || a.start - b.start);
-    const runs: Run[] = [];
-    for (const piece of pieces) {
-      const last = runs[runs.length - 1];
-      if (last && last.vertical === piece.vertical && Math.abs(last.fixed - piece.fixed) <= EPSILON && last.side === piece.side
-        && Math.abs(last.end - piece.start) <= EPSILON) {
-        last.end = piece.end;
-      } else {
-        runs.push({ ...piece });
-      }
-    }
     // By where they lie, whichever of the two is named first.
-    runs.sort((a, b) => Number(a.vertical) - Number(b.vertical) || a.fixed - b.fixed || a.start - b.start);
+    const runsOf = (pieces: readonly Run[]): Run[] => {
+      const runs: Run[] = [];
+      for (const piece of pieces) {
+        const last = runs[runs.length - 1];
+        if (last && last.vertical === piece.vertical && Math.abs(last.fixed - piece.fixed) <= EPSILON && last.side === piece.side
+          && Math.abs(last.end - piece.start) <= EPSILON) {
+          last.end = piece.end;
+        } else {
+          runs.push({ ...piece });
+        }
+      }
+      return runs.sort((a, b) => Number(a.vertical) - Number(b.vertical) || a.fixed - b.fixed || a.start - b.start);
+    };
     // The stretches the two share: free on the inner face of the room it swings into and on the wall's other face, where
     // a wall may end sooner or a corner stand further in, so the order of the two names says nothing about where it is.
     // A stretch runs on past the line where two merged rooms meet, but the door or opening lies in the wall of one: its
@@ -2370,7 +2372,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       else all.push([start, end]);
       return all;
     }, []);
-    const shared: Shared[] = runs.flatMap((run) => {
+    const sharedOn = (runs: readonly Run[]): Shared[] => runs.flatMap((run) => {
       const intoPieces = piecesOn(into, run.side, run.fixed);
       const fromPieces = fromMembers ? piecesOn(from, opposite(run.side), run.fixed) : [];
       return joined(intoPieces).flatMap(([start, end]): Shared[] => {
@@ -2398,17 +2400,22 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       : stretch.into.some(fits) ? { spots: stretch.into.filter(fits) }
         : { spots: stretch.from.filter(fits), across: true };
     // The longest it fits on.
-    const best = shared.reduce<Shared | undefined>((most, stretch) => {
+    const longestOf = (shared: readonly Shared[]): Shared | undefined => shared.reduce<Shared | undefined>((most, stretch) => {
       const [here, there] = [spotsOf(stretch).spots.length > 0, most !== undefined && spotsOf(most).spots.length > 0];
       return !most || (here && !there) || (here === there && stretch.high - stretch.low > most.high - most.low + EPSILON) ? stretch : most;
     }, undefined);
+    const whole = longestOf(sharedOn(runsOf(pieces)));
+    // Of that, the part that is the named rooms' own, where it fits: BETWEEN=[Hall,Living] is not the kitchen's wall while
+    // Living, which merges Kitchen, has room for it.
+    const best = longestOf(whole ? sharedOn(runsOf(pieces.filter((piece) => piece.own)))
+      .filter(({ run, low, high, spots }) => run.fixed === whole.run.fixed && run.side === whole.run.side && low >= whole.low - EPSILON && high <= whole.high + EPSILON && spots.some(fits)) : []) ?? whole;
     // A diagonal is one stretch, used when it is longer than the longest straight one: the part free on both its faces.
     if (diagonal) {
       const other = [...fromMembers ?? []].map((name) => spaceByName.get(name)!).filter((member) => member.half && member.x.join() === diagonal!.room.x.join() && member.y.join() === diagonal!.room.y.join()).map(diagonalFace).find((found) => found !== undefined);
       const along = (point: Point): number => (point.x - diagonal!.start.x) * diagonal!.along.x + (point.y - diagonal!.start.y) * diagonal!.along.y;
       const from = other ? Math.max(0, along(other.start)) : 0;
       const clear = (other ? Math.min(diagonal.length, along(other.start) + other.length) : diagonal.length) - from;
-      if (clear > (best ? best.high - best.low : 0) + EPSILON) {
+      if (clear > (whole ? whole.high - whole.low : 0) + EPSILON) {
         if (clear + EPSILON < width) {
           report(diagnostics, "BETWEEN_TOO_NARROW", `The wall shared by ${first} and ${second} has ${Math.round(clear)}mm clear, but the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`, definition.location);
           return undefined;
@@ -2427,12 +2434,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const { spots, across } = best ? spotsOf(best) : { spots: [] };
     if (!best || spots.length === 0) {
       const longest = Math.max(0, ...(best?.spots ?? []).map(({ start, end }) => end - start));
-      const whole = best ? best.high - best.low : 0;
-      const merged = best && whole + EPSILON >= width ? [...new Set([into, from].flatMap((name) => descendants(name).length > 1 ? [name] : []))] : [];
+      const length = best ? best.high - best.low : 0;
+      const merged = best && length + EPSILON >= width ? [...new Set([into, from].flatMap((name) => descendants(name).length > 1 ? [name] : []))] : [];
       report(
         diagnostics,
         "BETWEEN_TOO_NARROW",
-        `The wall shared by ${first} and ${second} has ${Math.round(longest)}mm clear${merged.length > 0 ? ` in the wall of one room: its ${Math.round(whole)}mm are the walls of rooms merged into ${merged.join(" and ")}, and a ${definition.openingType.toLowerCase()} lies in one of them` : ""}, ${merged.length > 0 ? "and" : "but"} the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`,
+        `The wall shared by ${first} and ${second} has ${Math.round(longest)}mm clear${merged.length > 0 ? ` in the wall of one room: its ${Math.round(length)}mm are the walls of rooms merged into ${merged.join(" and ")}, and a ${definition.openingType.toLowerCase()} lies in one of them` : ""}, ${merged.length > 0 ? "and" : "but"} the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`,
         definition.location
       );
       return undefined;
