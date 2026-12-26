@@ -546,6 +546,8 @@ export interface OpeningDefinition extends DefinitionBase {
   ceiling?: boolean;
   /** DOOR GLASS=TRUE: its leaves are glass. */
   glass?: boolean;
+  /** DOOR ENTRANCE=TRUE: the main entrance. */
+  entrance?: boolean;
   /**
    * A DOOR has one leaf unless LEAVES=2. Only what was written.
    */
@@ -1227,6 +1229,8 @@ export interface ResolvedOpening {
   ceiling?: true;
   /** DOOR GLASS=TRUE: its leaves are glass. In a wall to the outside or a terrace it lets in daylight. */
   glass?: true;
+  /** DOOR ENTRANCE=TRUE: the building's main entrance, which a plot's paths lead to and routes through the house start at. */
+  entrance?: true;
   /**
    * 2 for a double door (DOOR LEAVES=2); omitted for a door of one leaf.
    */

@@ -271,7 +271,7 @@ In a room, terrace, stair or void, on its walls:
 "<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
 "partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   (in a room)
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
-"opening"?:"inward|outward","glass"?:true. Some furniture takes more:
+"opening"?:"inward|outward","glass"?:true,"entrance"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
@@ -506,9 +506,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   an inner wall belongs to both rooms: write it in one, never in both.
 - A door's "width" is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
   leaf is "width" - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: usually an 826mm leaf in about 926mm.
-- "leaves":2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide and
-  sweeping its own, smaller quarter circle. A pair takes no "hinge". Pairs are 1.2-1.7m wide.
-- A door swings on hinges ("type":"hinged", the default), unless "type" says otherwise.
+- "leaves":2 is a double door: a pair of leaves, one hinged on each jamb, each half as wide and sweeping its own,
+  smaller quarter circle. A pair takes no "hinge". Pairs are 1.2-1.7m wide.
+- A door is "type":"hinged" by default.
 - "type":"sliding" hangs on the face of the wall and slides along it; "type":"pocket" slides into the wall. Neither
   swings, so they take no "hinge" and sweep no floor, but they need free wall beside the opening as long as the leaf
   is wide, and the leaf is as wide as the opening ("width"). "slide":"start" or "end" is the end of the wall it slides
@@ -519,8 +519,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "door:Hall-Pantry":{"between":["Hall","Pantry"],"width":800,"type":"pocket","slide":"end"},
     "door:Hall-Living":{"between":["Hall","Living"],"width":1600,"at":"center","type":"sliding","leaves":2}
 - Windows go in outer walls: walls to "outside" or to a terrace.
-- "glass":true on a door makes its leaves glass, a frame round a pane: an inner door, an entrance, a patio door, of
-  any type. In an outer wall it lets in daylight, so it serves a room as a window does.
+- "entrance":true on a door marks the main entrance, one in a building, to "outside" or an open terrace. Write it when
+  several doors lead out.
+- "glass":true makes a door of any type glass, a frame round a pane. In an outer wall it serves a room as a window does.
 - A window never opens. What opens is a door. "tall":true takes a window's glass down to the floor,
   with no sill; its head stays level with the doors'. "tall":"ceiling" takes it from the floor up to the ceiling.
 - A door that lies wholly inside a window on the same wall is set into it: the glass goes on beside the door, and
@@ -991,10 +992,10 @@ opening "between" two spaces written in a room (DOOR_IN_ROOM, which says where i
 a second one with no plot to build it on (SEVERAL_PLANS), a second plot (SEVERAL_PLOTS), and an option key that
 names an option's group wrongly (OPTION_GROUP). Then the plan: a "version" this compiler does not read, unknown names
 and walls, the grid, overlapping spaces, rooms with no interior, furniture and openings that do not fit their wall or
-room, and "between" spaces that share no wall or too little wall. With storeys also: spaces outside the storeys,
-names reused across storeys, a door "between" spaces on another storey, a stair on the top storey, a void on the
-first storey, and rooms in the cells of a stair arriving from below or under one where it is too
-low. Stairs and voids need storeys.`,
+room, "between" spaces that share no wall or too little wall, and a second door marked "entrance":true
+(SEVERAL_ENTRANCES). With storeys also: spaces outside the storeys, names reused across storeys, a door "between"
+spaces on another storey, a stair on the top storey, a void on the first storey, and rooms in the cells of a stair
+arriving from below or under one where it is too low. Stairs and voids need storeys.`,
 
   warnings: `WARNINGS AND ADVICE
 Warnings leave the plan valid but mark what an architect would redline; advice, marked so, is a matter of judgement,
@@ -1233,16 +1234,17 @@ WALLS AND OFFSETS
 
 DOORS, OPENINGS AND WINDOWS
 - "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}, in the plan, goes in the wall the two share
-  and swings into the second, so list the hall first. "at":"start" (the default, 100mm from the low end of the
-  shared wall), "center" or "end" places it. An opening is a doorway with no door.
+  and swings into the second, so list the hall first. "at":"start" (default, 100mm from the wall's low
+  end), "center" or "end" places it. An opening has no door.
 - "outside" is the exterior: {"between":["outside","Hall"],"side":"bottom"...} is an entrance. "side" picks the
   second space's wall when the two share more than one. Every room needs a door or opening, the plan an entrance.
+  Mark the main one of several "entrance":true.
 - A door's "width" is the opening in the wall: its leaf is "width" - ${2 * DOOR_FRAME}mm and sweeps a quarter circle that wide,
   which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
   "type":"sliding" slides along the wall, "pocket" into it.
 - "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
-  never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
-  window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
+  never between rooms. It never opens. "glass":true makes a door glass, a window in an
+  outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
   "ceiling" to the ceiling too.
 
 FURNITURE

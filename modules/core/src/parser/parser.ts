@@ -172,7 +172,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "COLUMN") return { explicit: ["X", "Y", "WIDTH", "DEPTH", "SHAPE"], inferred: ["WIDTH", "DEPTH"] };
   if (command === "WINDOW") return { explicit: ["WALL", "OFFSET", "WIDTH", "TALL", "CURTAINS", "CLEARANCE"], inferred: [] };
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
-  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
+  if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "ENTRANCE", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
@@ -679,6 +679,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
               ? cannotTurn(keyword as FurnitureType)
             : keyword === "TERRACE" && field === "ROOF"
               ? "A TERRACE takes no ROOF parameter: cover it with a ROOF of its own, whose OVER is the terrace's name, which is a lean-to against the house unless it says TYPE=FLAT, HIP or GABLE."
+              : keyword === "OPENING" && field === "ENTRANCE"
+                  ? "The main entrance is a DOOR: write ENTRANCE=TRUE on a DOOR to the outside or to a terrace, not on an OPENING."
               : keyword === "WINDOW" && field === "GLASS"
                   ? "A WINDOW is glass already, so it takes no GLASS. GLASS=TRUE goes on a DOOR, which may stand inside the window's OFFSET and WIDTH."
                   : keyword === "DOOR" && field === "CURTAINS"
@@ -1117,6 +1119,9 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     // GLASS=TRUE: a door whose leaves are glass.
     const glass = stringValue(fields.GLASS);
     if (fields.GLASS !== undefined && glass !== "TRUE" && glass !== "FALSE") invalid("GLASS", "TRUE or FALSE: TRUE makes the door's leaves glass");
+    // ENTRANCE=TRUE: the main entrance of a building with more than one door outside.
+    const entrance = stringValue(fields.ENTRANCE);
+    if (fields.ENTRANCE !== undefined && entrance !== "TRUE" && entrance !== "FALSE") invalid("ENTRANCE", "TRUE or FALSE: TRUE marks the building's main entrance");
     const leaves = scalar(fields.LEAVES);
     if (fields.LEAVES !== undefined && (!leaves || leaves.unit !== undefined || (leaves.value !== 1 && leaves.value !== 2))) {
       invalid("LEAVES", "1 or 2: LEAVES=2 is a double door, a pair of leaves meeting in the middle; one leaf is the default");
@@ -1138,6 +1143,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (glass === "TRUE" && special && !sliding) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} is a garage door, whose panels are not glass, so it takes no GLASS. Remove GLASS, or write TYPE=HINGED or TYPE=SLIDING for a glass door.`, keywordToken);
     const written = (names: string[]): string => names.filter((field) => fields[field] !== undefined).join(" and ");
     if (special && !sliding) {
+      if (entrance === "TRUE") parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} is a garage door, for cars, so it is no main entrance. Remove ENTRANCE and write it on the door people come in by.`, keywordToken);
       const extra = written(["HINGE", "OPENING", "SLIDE", "LEAVES"]);
       if (extra) parser.error("CONFLICTING_PARAMETERS", `DOOR TYPE=${doorType} opens overhead and has no leaf to swing, so it takes no ${extra}. Remove ${extra}, or write TYPE=HINGED for a swinging door.`, keywordToken);
     } else if (sliding) {
@@ -1169,6 +1175,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       ...(tall === "TRUE" || tall === "CEILING" ? { tall: true } : {}),
       ...(tall === "CEILING" ? { ceiling: true } : {}),
       ...(glass === "TRUE" ? { glass: true } : {}),
+      ...(entrance === "TRUE" ? { entrance: true } : {}),
       ...(leaves && (leaves.value === 1 || leaves.value === 2) ? { leaves: leaves.value as 1 | 2 } : {}),
       ...(special ? { doorType: doorType as OpeningDefinition["doorType"] } : {}),
       ...(slide === "START" || slide === "END" ? { slide } : {}),

@@ -98,6 +98,11 @@ function draftName(key: string, value: unknown, fields: readonly string[]): stri
   return "";
 }
 
+/** What people call a building's main entrance, marked on its door. */
+const ENTRANCE_NAMES = new Set(["main", "main_entrance", "main_door", "front", "front_door", "front_entrance", "is_entrance", "is_main", "is_main_entrance", "primary", "entry"]);
+const entranceName = (kind: string, holder: string): string =>
+  /^door(:|$)/.test(holder) && ENTRANCE_NAMES.has(kind) ? ' The main entrance is marked on its door: "entrance":true.' : "";
+
 /** How a terrace's steps and railings are written, for another word or another place. */
 function edgePartName(kind: string, holder: string, held: readonly string[]): string {
   const inTerrace = held.includes("railing");
@@ -248,7 +253,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
           : key === "north" ? ' North is the land\'s: write it on the plot, "plot:Lot":{"north":30}. A plan has none of its own; it turns with the building built to it.' : "";
         const takes = [fields.join(", "), held.length > 0 ? `the kinds ${held.map((one) => one.kind).join(", ")}` : ""].filter(Boolean).join(", and ");
         const place = (PLOT_COMMANDS as readonly string[]).includes(kind.toUpperCase()) && at.startsWith("/plan:") ? kind === "plot" ? ' A plot stands at the top of the file, beside the plan, and the plan is built on it with a "building:…".' : ' It belongs on the plot, a "plot:Lot" at the top of the file beside the plan.' : "";
-        errors.push({ pointer: here, message: `${key} is not allowed here.${named || draftName(key, child, fields) || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || plotRoofName(kind, child, at) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
+        errors.push({ pointer: here, message: `${key} is not allowed here.${named || draftName(key, child, fields) || entranceName(kind, at.split("/").at(-1)!) || edgePartName(kind, at.split("/").at(-1)!, held.map((one) => one.kind)) || partitionName(kind, held.map((one) => one.kind)) || bedroomName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || plantName(kind, at.split("/").at(-1)!, fields, held.map((one) => one.kind)) || gardenPlantName(key, at, held.map((one) => one.kind)) || plotRoofName(kind, child, at) || place || didYouMean(kind, [...fields, ...held.map((one) => one.kind)])} ${at || "The file"} takes ${takes}.` });
       }
     }
   };

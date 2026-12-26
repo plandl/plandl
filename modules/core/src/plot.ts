@@ -243,7 +243,7 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
 
 /**
  * The front door of a building plugged into a socket, in the plot's coordinates: of the doors from a room of its first
- * storey to the outside or to a terrace, a hall's first and a garage's last; of those as fitting, the one on the side
+ * storey to the outside or to a terrace, the one marked ENTRANCE=TRUE; without a mark, a hall's first and a garage's last; of those as fitting, the one on the side
  * ENTRANCE names, then one to the outside before one to a terrace, then the widest, then the lowest and leftmost,
  * whatever order they are written in. `point` is where the way in meets the open ground: the outer face of its wall, the edge of the terrace it
  * opens onto, or the foot of the steps up to it. Undefined for a building without one.
@@ -269,7 +269,7 @@ function frontDoor(plan: ResolvedPlan, offset: Point, ground: readonly Point[][]
     const side = sideOf(out);
     const middle = { x: (opening.start.x + opening.end.x) / 2 + offset.x, y: (opening.start.y + opening.end.y) / 2 + offset.y };
     // Each counts for more than all that follow it.
-    const rank = (opening.overhead || indoor.roomType === "GARAGE" ? -16 : 0) + (opening.type === "OPENING" ? -8 : 0)
+    const rank = (opening.entrance ? 32 : 0) + (opening.overhead || indoor.roomType === "GARAGE" ? -16 : 0) + (opening.type === "OPENING" ? -8 : 0)
       + (indoor.roomType === "CIRCULATION" ? 4 : 0) + (side === preferred ? 2 : 0) + (outdoor === "OUTSIDE" ? 1 : 0);
     found.push({ side, middle, rank, opening, ...(outdoor === "OUTSIDE" ? {} : { terrace: outdoor }) });
   });

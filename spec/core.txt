@@ -35,7 +35,7 @@ In a room, terrace, stair or void, on its walls:
 "<furniture>:<n>":{"wall":side,"offset":length,"padding"?:length,"width":length,"depth"?:length,"rotate"?:degrees}
 "partition:<n>":{"wall":side,"offset":length,"padding"?:length,"width"|"depth":length,"type"?:"glass|slats","height"?:length}   (in a room)
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"hinged|sliding|pocket","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
-"opening"?:"inward|outward","glass"?:true. Some furniture takes more:
+"opening"?:"inward|outward","glass"?:true,"entrance"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
@@ -71,16 +71,17 @@ WALLS AND OFFSETS
 
 DOORS, OPENINGS AND WINDOWS
 - "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800}, in the plan, goes in the wall the two share
-  and swings into the second, so list the hall first. "at":"start" (the default, 100mm from the low end of the
-  shared wall), "center" or "end" places it. An opening is a doorway with no door.
+  and swings into the second, so list the hall first. "at":"start" (default, 100mm from the wall's low
+  end), "center" or "end" places it. An opening has no door.
 - "outside" is the exterior: {"between":["outside","Hall"],"side":"bottom"...} is an entrance. "side" picks the
   second space's wall when the two share more than one. Every room needs a door or opening, the plan an entrance.
+  Mark the main one of several "entrance":true.
 - A door's "width" is the opening in the wall: its leaf is "width" - 100mm and sweeps a quarter circle that wide,
   which furniture must keep out of. Entrances are 900-1000mm, room doors 800-900mm. "leaves":2 is a double door;
   "type":"sliding" slides along the wall, "pocket" into it.
 - "window":{"wall":"top","offset":1500,"width":2000} in a room goes in an outer wall (to "outside" or a terrace),
-  never between rooms. It is fixed glass: what opens is a door. "glass":true makes a door glass, which serves as a
-  window in an outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
+  never between rooms. It never opens. "glass":true makes a door glass, a window in an
+  outer wall. A door inside a window is set into it. "tall":true takes a window down to the floor,
   "ceiling" to the ceiling too.
 
 FURNITURE
@@ -197,11 +198,11 @@ get_plandl_spec and its section.
 - fireplaces-chimneys (add-on, 6.2 KB): fireplaces, stoves, chimneys and vent channels
 - indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
 - gardens (add-on, 14.7 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
-- sites (add-on, 10.0 KB): buildings on a plot, each built to a plan; carports, pools
+- sites (add-on, 10.1 KB): buildings on a plot, each built to a plan; carports, pools
 - options (add-on, 5.3 KB): alternatives a reader picks
 - workflow (1.1 KB): the steps from a brief to a checked plan (in the core)
 - changes (1.9 KB): a JSON Merge Patch of what changes
 - commands (3.5 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
-- checks (12.9 KB): every error, warning and advice by its code, but the add-ons'
+- checks (13.1 KB): every error, warning and advice by its code, but the add-ons'
 - sources (5.8 KB): the standards behind the sizes and rules

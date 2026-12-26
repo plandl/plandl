@@ -147,6 +147,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     main: "no door or opening leads outside; one onto a courtyard the house closes in does not",
     terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it"
   },
+  ENTRANCE_NOT_OUTSIDE: "a door with \"entrance\":true does not lead out of the ground storey, to the outside or an open terrace",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom; a bedroom or an office may be entered through its walk-in wardrobe",
   PRIVATE_THROUGH_DAY_ROOM: "the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room",
@@ -1202,6 +1203,15 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       gridLocation
     );
   }
+  const main = plan.openings.find((opening) => opening.entrance && !opening.inferred);
+  if (main && !waysIn(plan, index).some(({ marked }) => marked)) {
+    warn(
+      plan,
+      "ENTRANCE_NOT_OUTSIDE",
+      `The door on ${main.wall} is marked as the main entrance, but nobody comes in by it: it does not lead ${plan.storeys ? "out of the ground storey, " : ""}to the outside or to an open terrace. Write ENTRANCE=TRUE on a door that does, and remove it here.`,
+      main.location
+    );
+  }
   // A storey with no reachable space at all gets one warning instead of one per room.
   const cutOff = new Set<string>();
   if (hasEntrance) {
@@ -1244,25 +1254,34 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
 }
 
 /**
- * The room the front door opens into: a door from the outside, or from an open terrace on the ground, into a hall,
- * else into any room but a garage; a door before an opening, the outside before a terrace, then source order. A door
- * from an enclosed courtyard is no front door.
+ * The room the front door opens into: a door from the outside, or from an open terrace on the ground, the one marked
+ * ENTRANCE=TRUE; without a mark into a hall, else into any room but a garage; a door before an opening, the outside
+ * before a terrace, then source order. A door from an enclosed courtyard is no front door.
  */
 function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined {
+  return waysIn(plan, index).sort((a, b) => a.rank - b.rank)[0]?.room;
+}
+
+/** The doors and openings mainEntrance chooses from, the lowest rank first. */
+function waysIn(plan: ResolvedPlan, index: SpaceIndex): Array<{ room: string; rank: number; marked: boolean }> {
+  const marks = new Set(plan.openings.filter((opening) => opening.entrance).map((opening) => opening.location.line));
   const firstStorey = groundStorey(plan)?.name;
   const courtyards = enclosedCourtyards(plan);
-  const outdoors = (name: string): boolean => name === OUTSIDE
-    || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && index.root(name)?.terraceType !== "CARPORT");
+  const outdoors = (name: string, marked: boolean): boolean => name === OUTSIDE
+    || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && (marked || index.root(name)?.terraceType !== "CARPORT"));
   const closed = (name: string): boolean => courtyards.has(index.root(name)?.name ?? name);
-  const doors = plan.connections.flatMap((connection) => {
+  return plan.connections.flatMap((connection): Array<{ room: string; rank: number; marked: boolean }> => {
     const [a, b] = connection.rooms;
-    const inside = outdoors(a) && !outdoors(b) ? b : outdoors(b) && !outdoors(a) ? a : undefined;
+    const marked = marks.has(connection.location.line);
+    const inside = outdoors(a, marked) && !outdoors(b, marked) ? b : outdoors(b, marked) && !outdoors(a, marked) ? a : undefined;
     const root = inside === undefined || closed(a) || closed(b) ? undefined : index.root(inside);
-    if (!root || root.type !== "ROOM" || index.typeOf(root.name) === "GARAGE") return [];
+    if (!root || root.type !== "ROOM") return [];
+    // Upstairs a door outside is over a drop, or onto a balcony.
+    if (marked) return root.storey === firstStorey ? [{ room: root.name, rank: -1, marked }] : [];
+    if (index.typeOf(root.name) === "GARAGE") return [];
     const rank = (index.typeOf(root.name) === "CIRCULATION" ? 0 : 4) + (connection.rooms.includes(OUTSIDE) ? 0 : 2) + (connection.type === "DOOR" ? 0 : 1);
-    return [{ room: root.name, rank }];
+    return [{ room: root.name, rank, marked }];
   });
-  return doors.sort((a, b) => a.rank - b.rank)[0]?.room;
 }
 
 /**

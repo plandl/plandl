@@ -556,7 +556,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   found for it; with "plan" they may be left out, and with only them it reserves the ground before a plan is chosen. With its
   plan, the building takes the plan's size, its outer walls and terraces, and its front door. A "width" and "depth" that
   are not the plan's are BUILDING_SIZE_MISMATCH. Where its "hash" is not found (PLAN_NOT_FOUND), it stands with them.
-- A building's front door is one of the ground storey's doors to the outside or to an open terrace. A hall's comes
+- A building's front door is the one its plan marks with "entrance":true, whatever side its own "entrance" names. In a
+  plan without a mark it is one of the ground storey's doors to the outside or to an open terrace. A hall's comes
   first and a garage's last, a doorless opening only before a garage's. Of those as fitting it is the one on the side
   "entrance" names, then one to the outside before one to a terrace, then the widest, then the lowest and leftmost.
   Until a building has a plan, its way in is on the side "entrance" ("bottom" by default), "entrance_offset" along it

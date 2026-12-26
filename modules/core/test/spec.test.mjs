@@ -34,7 +34,7 @@ const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
 // parameter or type is missing from the main specification until it is written there or added to the add-ons (and,
 // for a kind or a parameter, here). A plot's buildings are "building:<name>"; every file has its "plan:<name>".
 const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", "STEPS", "RAILING", ...ADDON_FURNITURE];
-const ADDON_PARAMETERS = ["ANCHOR", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE", "ENTRANCE_OFFSET", "FLOWERS", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "STEPS", "SURROUND", "TREADS", "TO", "PICK", "MIRROR"];
+const ADDON_PARAMETERS = ["ANCHOR", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE_OFFSET", "FLOWERS", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "STEPS", "SURROUND", "TREADS", "TO", "PICK", "MIRROR"];
 const ADDON_TYPES = [...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES];
 // The compiler's parameters a plan does not write as parameters: a name and its options are in the key, a fence is an
 // object of its own, and a basement is a storey with a "level" below 0.

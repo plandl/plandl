@@ -23,16 +23,17 @@ opening "between" two spaces written in a room (DOOR_IN_ROOM, which says where i
 a second one with no plot to build it on (SEVERAL_PLANS), a second plot (SEVERAL_PLOTS), and an option key that
 names an option's group wrongly (OPTION_GROUP). Then the plan: a "version" this compiler does not read, unknown names
 and walls, the grid, overlapping spaces, rooms with no interior, furniture and openings that do not fit their wall or
-room, and "between" spaces that share no wall or too little wall. With storeys also: spaces outside the storeys,
-names reused across storeys, a door "between" spaces on another storey, a stair on the top storey, a void on the
-first storey, and rooms in the cells of a stair arriving from below or under one where it is too
-low. Stairs and voids need storeys.
+room, "between" spaces that share no wall or too little wall, and a second door marked "entrance":true
+(SEVERAL_ENTRANCES). With storeys also: spaces outside the storeys, names reused across storeys, a door "between"
+spaces on another storey, a stair on the top storey, a void on the first storey, and rooms in the cells of a stair
+arriving from below or under one where it is too low. Stairs and voids need storeys.
 
 WARNINGS AND ADVICE
 Warnings leave the plan valid but mark what an architect would redline; advice, marked so, is a matter of judgement,
 which check --strict never fails on:
   MISSING_VERSION         the plan has no "version", so it is read as PlanDL 1.0
   NO_ENTRANCE             no door or opening leads outside; one onto a courtyard the house closes in does not
+  ENTRANCE_NOT_OUTSIDE    a door with "entrance":true does not lead out of the ground storey, to the outside or an open terrace
   UNREACHABLE_ROOM        a room has no door, or cannot be reached from an entrance
   ACCESS_THROUGH_ROOM     a typed room is entered only through a bathroom, WC, kitchen or bedroom; a bedroom or an office may be entered through its walk-in wardrobe
   PRIVATE_THROUGH_DAY_ROOM (advice) the stair, or a bedroom or bathroom while other bedrooms have a hall, is entered only through a living, dining or kitchen room

@@ -216,7 +216,8 @@ middle; its corners swing out, so an armchair at 45 needs `"padding":180`), floo
 windows (`"tall":true`, or `"tall":"ceiling"` up to the ceiling; nothing may stand in front), glass doors
 (`"glass":true`, which count as a window in an outer wall; a window never opens, so French windows are a door with
 `"leaves":2,"glass":true`), a door set into a window (a door whose offset and width lie inside a window on the same
-wall: a glass entrance, a balcony door), double doors (`"leaves":2`), sliding and pocket doors
+wall: a glass entrance, a balcony door), double doors (`"leaves":2`), the main entrance of several outside doors
+(`"entrance":true` on it), sliding and pocket doors
 (`"type":"sliding|pocket","slide":"start|end"`, no swing, but free wall as wide as the door on that side, and a pocket
 only in an inner wall that is not bearing), curtains (a window with `"curtains":true`, which keep the floor under them
 clear), counter stools at a kitchen island (`"stools":"front|back"`, `"seats":n`), coat `hooks` over a `shoe_bench`

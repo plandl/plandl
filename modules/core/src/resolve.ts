@@ -2583,6 +2583,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.tall && definition.openingType === "WINDOW" ? { tall: true as const } : {}),
       ...(definition.ceiling && definition.openingType === "WINDOW" ? { ceiling: true as const } : {}),
       ...(definition.glass && definition.openingType === "DOOR" ? { glass: true as const } : {}),
+      ...(definition.entrance && definition.openingType === "DOOR" ? { entrance: true as const } : {}),
       start: points.start,
       end: points.end,
       wallThickness: 0,
@@ -2694,6 +2695,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   }
   plan.openings = [...uniqueOpenings.values()];
   setDoorsInWindows(plan.openings);
+
+  // A building has one main entrance.
+  const [mainDoor, ...moreMain] = plan.openings.filter((opening) => opening.entrance && !opening.inferred);
+  for (const door of moreMain) {
+    report(diagnostics, "SEVERAL_ENTRANCES", `The DOOR on ${door.wall} is a second main entrance: the one on ${mainDoor!.wall} at OFFSET ${Math.round(mainDoor!.offset)}mm is marked too. A building has one: leave ENTRANCE=TRUE on the door people come in by, and remove it from the other.`, door.location);
+  }
 
   // A SLIDING or POCKET door without SLIDE slides toward the end with more free wall beside it; START when they tie.
   const unsaid = new Set(document.definitions.filter((definition) => definition.kind === "opening" && definition.doorType && !definition.slide).map((definition) => definition.location.line));
