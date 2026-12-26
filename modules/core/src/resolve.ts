@@ -55,7 +55,7 @@ import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
 import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
 import { COLUMN_SIZE, columnOutline } from "./column.js";
-import { RAILING_HEIGHT } from "./heights.js";
+import { RAILING_HEIGHT, SLAB_THICKNESS } from "./heights.js";
 import { carriesRoof, partitionThickness } from "./partition.js";
 import { boxIn, insetFacing, worktopUnit } from "./worktop.js";
 import type { WorktopInset } from "./worktop.js";
@@ -68,7 +68,8 @@ import { OUTSIDE } from "./types.js";
 import { SPEC_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { addGridLines, findLine, lineLabel, lineNames, rangeLabel } from "./gridlines.js";
-import { defaultPitch } from "./roofs.js";
+import { defaultPitch, terraceRoofHeight, terraceRoofShapes } from "./roofs.js";
+import type { TerraceRoofShape } from "./roofs.js";
 import type { GableWall, GarageDoorType, OutlineEdge, ResolvedOutline, ResolvedRoof, ResolvedTerraceRoof, RoofDefinition, RoofType } from "./types.js";
 import type {
   Definition,
@@ -117,12 +118,13 @@ import { outlineHolds, outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
 import { area as polygonArea } from "./polygons.js";
+import { insidePolygon } from "./route.js";
 import { recordOuterBounds } from "./compose.js";
 import { resolvePlot } from "./plot.js";
 import type { ResolveOptions } from "./compose.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
 import { resolveBasements } from "./basements.js";
-import { groundStorey } from "./storeys.js";
+import { allSpaces, groundStorey } from "./storeys.js";
 
 const EPSILON = 1e-7;
 
@@ -470,6 +472,9 @@ interface LayoutContext {
   stairs?: StairPart[];
   /** Where the storey is; on the ground without it. */
   level?: StepsLevel;
+  /** The storey's height, and the layout of the one above it. */
+  height?: number;
+  above?: ResolvedPlan;
 }
 
 const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined && room.type !== "TERRACE";
@@ -1311,6 +1316,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   }
   // A carport's roof, and a covered terrace's, stands on the plan's columns along its open edges, and on posts of its own.
   const framed: Array<FramedRoof & { root: ResolvedRoom }> = [];
+  const houseType = houseRoof?.type ?? "HIP";
+  const house = {
+    type: houseType,
+    pitch: houseType === "FLAT" ? 0 : houseRoof?.pitch?.value ?? defaultPitch(houseType),
+    overhang: houseRoof?.overhang ? length(houseRoof.overhang, "ROOF OVERHANG", [], true) : houseType === "FLAT" ? 0 : ROOF_OVERHANG
+  };
   const standing = columns.map((column) => ({ column, reach: { x: outsideOf("X", column.x), y: outsideOf("Y", column.y) } }));
   for (const root of spaces) {
     if (root.type !== "TERRACE" || root.compound !== root.name) continue;
@@ -1321,16 +1332,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const members = spaces.filter((space) => space.compound === root.name);
     const spacing = carport ? CARPORT_POST_SPACING : TERRACE_POST_SPACING;
     // Its posts are set below, with those of every other roof (frameRoofs).
-    framed.push({ root, members, spacing, joined: joins });
+    let shapes: TerraceRoofShape[] | undefined;
+    const heightOver = (post: readonly Point[]): number => {
+      const top = context.height ?? DEFAULT_STOREY_HEIGHT;
+      // Under the house's own roof it stands up to the ceiling.
+      if (joins) return top - SLAB_THICKNESS;
+      shapes ??= terraceRoofShapes(root, members, { index: 0, floor: 0, top, above: context.above ? allSpaces(context.above) : [], house, outer: defaults.outerThickness });
+      const middle = { x: (post[0]!.x + post[2]!.x) / 2, y: (post[0]!.y + post[2]!.y) / 2 };
+      const shape = shapes.find(({ rings }) => insidePolygon(middle, rings[0]!)) ?? shapes[0];
+      return shape ? terraceRoofHeight(shape, middle) : 0;
+    };
+    framed.push({ root, members, spacing, joined: joins, ...(carport ? {} : { heightOver }) });
     if (carport) root.carport = { posts: [], entry: 0 };
     if (joins) {
-      const type = houseRoof!.type ?? "HIP";
       root.roof = {
         joined: true,
-        type,
-        pitch: type === "FLAT" ? 0 : houseRoof!.pitch?.value ?? defaultPitch(type),
-        overhang: houseRoof!.overhang ? length(houseRoof!.overhang, "ROOF OVERHANG", [], true) : type === "FLAT" ? 0 : ROOF_OVERHANG,
-        ...(type === "SHED" ? { down: houseRoof!.down ?? "BOTTOM" } : {}),
+        ...house,
+        ...(houseType === "SHED" ? { down: houseRoof!.down ?? "BOTTOM" } : {}),
         posts: [],
         location: houseRoof!.location
       };
@@ -1355,7 +1373,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     if (cover) roof.location = cover.definition.location;
     root.roof = roof;
   }
-  // Every roof on posts framed at once: where two meet at a small step they share a post.
+  // Every roof on posts framed at once: where two meet at a small step, or in line, they share a post.
   const frameRoofs = (steps: readonly ResolvedSteps[] = [], walls: readonly (readonly Point[])[] = []): void => carportFrames(framed, standing, steps, walls).forEach((frame, index) => {
     const { root } = framed[index]!;
     if (root.carport) root.carport = frame;
@@ -3005,7 +3023,12 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
   }
 
   const seen = new Set(diagnostics.map((diagnostic) => diagnosticKey(diagnostic)));
-  const layouts = storeyNames.map((storey, index) => {
+  // From the top down, as the roofs over a storey's terraces come down under what stands above them; the problems are
+  // still told from the bottom up.
+  const layouts: ResolvedPlan[] = [];
+  const problems: Diagnostic[][] = [];
+  for (let index = storeyNames.length - 1; index >= 0; index -= 1) {
+    const storey = storeyNames[index]!;
     const subset: PlanDocument = {
       definitions: document.definitions.filter((definition) =>
         definition.kind === "grid" || definition.kind === "gridline" || definition.kind === "default" || definition.kind === "bearing" || storeyOf.get(definition) === index)
@@ -3013,7 +3036,11 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     const elsewhere = new Map([...nameStorey].filter(([, owner]) => owner !== storey));
     for (const part of parts[index]!) elsewhere.delete(part.definition.name);
     const local: Diagnostic[] = [];
-    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, level: index === groundIndex ? "GROUND" : index > groundIndex ? "ABOVE" : "BELOW" });
+    const layout = resolveLayout(subset, local, { storey, elsewhere, stairs: parts[index]!, level: index === groundIndex ? "GROUND" : index > groundIndex ? "ABOVE" : "BELOW", height: heights[index]!, ...(layouts[index + 1] ? { above: layouts[index + 1]! } : {}) });
+    layouts[index] = layout;
+    problems[index] = local;
+  }
+  for (const local of problems) {
     // GRID, DEFAULT and BEARING are resolved once per storey: report each of their problems once.
     for (const diagnostic of local) {
       const key = diagnosticKey(diagnostic);
@@ -3021,8 +3048,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
       seen.add(key);
       diagnostics.push(diagnostic);
     }
-    return layout;
-  });
+  }
 
   const first = layouts[0]!;
   const plan: ResolvedPlan = {

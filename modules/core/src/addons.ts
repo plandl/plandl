@@ -212,7 +212,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a column on its grid line rests on its
   columns, however far apart, and gets a post only at an end with neither a column nor a wall. A solid "partition"
   along the edge or ending at it carries the roof too (OUTSIDE STEPS, RAILINGS AND WALLS). A small step
-  in the edge, under ${2 * CARPORT_POST}mm, as where two terraces with roofs meet, has one post, or none beside a column. A corner of
+  in the edge, under ${2 * CARPORT_POST}mm, has one post, or none beside a column. So has the place where two terraces with
+  roofs meet, in line or at such a step: they share it (a carport keeps its own). A corner of
   the pavilion on a column, and no post:
     "bearing":{"y":[0]},
     "column":{"x":4,"y":0}

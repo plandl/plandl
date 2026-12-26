@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { orientSource } from "@plandl/core/internal";
-import { resolvePlan, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core/internal";
+import { resolvePlan, terraceRoofHeight, terraceRoofs, TERRACE_POST_SPACING, TERRACE_ROOF_HEIGHT, TERRACE_ROOF_MIN_HEIGHT, CARPORT_HEIGHT } from "@plandl/core/internal";
 import { parseAny } from "./plans.mjs";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
@@ -383,6 +383,89 @@ test("a column beside a small step carries the roofs there, with no post", () =>
   const column = ["BEARING Y=[1]", "COLUMN X=1 Y=1"];
   assert.deepEqual(postsNear(plan(...STEPPED, "ROOF OVER=Veranda", "ROOF OVER=Deck", ...column), 3880, 2940), []);
   assert.deepEqual(postsNear(plan(...STEPPED, "ROOF OVER=Veranda", ...column), 3880, 2940), []);
+});
+
+// Two terraces side by side along the house, their lower edges in line at Y = 0.
+const IN_LINE = [
+  "DEFAULT INNER_THICKNESS=100mm BEARING_THICKNESS=100mm OUTER_THICKNESS=170mm",
+  "GRID LINES_X=[4m,8m] LINES_Y=[3m,7m]",
+  "TERRACE NAME=Porch X=[0,1] Y=[0,1]",
+  "TERRACE NAME=Deck X=[1,2] Y=[0,1]",
+  "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[1,2]",
+  "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m"
+];
+
+test("where two covered terraces meet in line, one post stands there", () => {
+  const roofs = ["ROOF OVER=Porch", "ROOF OVER=Deck"];
+  const source = plan(...IN_LINE, ...roofs);
+  assert.deepEqual(errors(source), []);
+  const near = postsNear(source, 4000, 0);
+  assert.equal(near.length, 1);
+  assert.equal(near[0][0], "Deck");
+  // Whichever is written first, and however the plan is turned.
+  assert.deepEqual(postsNear(plan(...IN_LINE.slice(0, 2), IN_LINE[3], IN_LINE[2], ...IN_LINE.slice(4), ...roofs.toReversed()), 4000, 0), near);
+  const count = (text) => resolve(text).terraces.flatMap((terrace) => terrace.roof?.posts ?? []).length;
+  assert.equal(count(source), 3);
+  for (const turns of [0, 1, 2, 3]) for (const mirror of [false, true]) assert.equal(count(orientSource(source, turns, mirror)), 3, `${turns} ${mirror}`);
+  // Along a side they share, longer than a span, the posts in the middle of it too.
+  assert.equal(count(source.replace("LINES_Y=[3m,7m]", "LINES_Y=[6m,10m]")), 6);
+  // With the Deck open to the sky, the Porch has its own.
+  assert.deepEqual(postsNear(plan(...IN_LINE, roofs[0]), 4000, 0).map(([name]) => name), ["Porch"]);
+});
+
+test("of two covered terraces in line, the post of the one that is higher there stays", () => {
+  const stays = (...lines) => postsNear(plan(...IN_LINE, ...lines), 4000, 0).map(([name]) => name);
+  // Falling to its far side, the Porch's roof is at its highest where it meets the Deck's.
+  assert.deepEqual(stays("ROOF OVER=Porch DOWN=LEFT", "ROOF OVER=Deck"), ["Porch"]);
+  assert.deepEqual(stays("ROOF OVER=Porch", "ROOF OVER=Deck DOWN=RIGHT"), ["Deck"]);
+  // Under the house's own roof it goes up to the ceiling.
+  assert.deepEqual(stays("ROOF COVERS=[Porch]", "ROOF OVER=Deck"), ["Porch"]);
+  // A lean-to comes down to pass under the house's eaves, but not where a storey stands above: then its eaves are over
+  // the flat roof beside it.
+  const storeys = (above) => plan(
+    ...IN_LINE.slice(0, 2), "STOREY NAME=Ground", ...IN_LINE.slice(2), "ROOF OVER=Porch TYPE=FLAT", "ROOF OVER=Deck DOWN=LEFT",
+    ...(above ? ["STAIR NAME=Stairs X=[0,1] Y=[1,2] UP=TOP", "STOREY NAME=Upper", "ROOM NAME=Bedroom TYPE=BEDROOM X=[0,2] Y=[1,2]"] : [])
+  );
+  assert.deepEqual(postsNear(storeys(false), 4000, 0).map(([name]) => name), ["Porch"]);
+  assert.deepEqual(postsNear(storeys(true), 4000, 0).map(([name]) => name), ["Deck"]);
+  // The one that stays is as high as either roof there, whichever way they fall.
+  for (const porch of ["", " DOWN=LEFT", " DOWN=RIGHT", " TYPE=FLAT", " TYPE=HIP"]) for (const deck of ["", " DOWN=LEFT", " DOWN=RIGHT", " TYPE=FLAT", " TYPE=GABLE"]) {
+    const resolved = resolve(plan(...IN_LINE, `ROOF OVER=Porch${porch}`, `ROOF OVER=Deck${deck}`));
+    const heights = Object.fromEntries(terraceRoofs(resolved).map((shape) => [shape.terrace.name, terraceRoofHeight(shape, { x: shape.terrace.name === "Porch" ? 3940 : 4060, y: -60 })]));
+    const [{ name }, ...more] = resolved.terraces.filter((terrace) => terrace.roof.posts.some(([low]) => Math.abs(low.x - 3940) < 100 && low.y < 200));
+    assert.equal(more.length, 0);
+    assert.ok(heights[name] >= Math.max(...Object.values(heights)) - 1, `${porch} ${deck}: ${name} ${JSON.stringify(heights)}`);
+  }
+});
+
+test("where two covered terraces meet in line, a post stays that a span needs: none grows past 4.5m", () => {
+  // Outside steps move the posts between the ends, so the last span is close to 4.5m.
+  const posts = (...steps) => resolve(plan(
+    IN_LINE[0], "GRID LINES_X=[8.8m,17.6m] LINES_Y=[3m,7m]", ...IN_LINE.slice(2), "ROOF OVER=Porch", "ROOF OVER=Deck", ...steps
+  )).terraces.map((terrace) => terrace.roof.posts.filter(([low]) => low.y < 0).map(([low, high]) => [low.x, high.x]).sort((a, b) => a[0] - b[0]));
+  const joint = (found) => found.map((own) => own.filter(([low]) => Math.abs(low - 8740) < 100));
+  assert.deepEqual(joint(posts()), [[], [[8800, 8920]]]);
+  // 4400mm to the Porch's post, 4520mm to the Deck's: the Porch's stays, and the Deck, with room to spare, rests on it.
+  const one = posts("STEPS WALL=Porch_BOTTOM OFFSET=4.4m WIDTH=1.5m");
+  assert.ok(one[0].some(([, high]) => high === 4280));
+  assert.deepEqual(joint(one), [[[8680, 8800]], []]);
+  // The Deck's next post is as far off: both stay.
+  const two = posts("STEPS WALL=Porch_BOTTOM OFFSET=4.4m WIDTH=1.5m", "STEPS WALL=Deck_BOTTOM OFFSET=3.55m WIDTH=1m");
+  assert.ok(two[1].some(([low]) => low === 13350));
+  assert.deepEqual(joint(two), [[[8680, 8800]], [[8800, 8920]]]);
+  for (const found of [posts(), one, two]) {
+    const along = found.flat().sort((a, b) => a[0] - b[0]);
+    assert.ok(Math.max(...along.slice(1).map(([low], k) => low - along[k][1])) <= 4500);
+  }
+});
+
+test("a column where two covered terraces meet in line carries both, with no post", () => {
+  assert.deepEqual(postsNear(plan(...IN_LINE, "ROOF OVER=Porch", "ROOF OVER=Deck", "BEARING Y=[0]", "COLUMN X=1 Y=0"), 4000, 0), []);
+});
+
+test("a carport keeps its own posts beside a covered terrace in line with it", () => {
+  const carport = [...IN_LINE.slice(0, 2), IN_LINE[2].replace("NAME=Porch", "NAME=Porch TYPE=CARPORT"), ...IN_LINE.slice(3)];
+  assert.deepEqual(postsNear(plan(...carport, "ROOF OVER=Deck"), 4000, 0).map(([name]) => name), ["Porch", "Deck"]);
 });
 
 test("a longer step keeps a post at each end", () => {

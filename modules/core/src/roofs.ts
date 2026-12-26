@@ -511,16 +511,49 @@ export function terraceRoofs(plan: ResolvedPlan): TerraceRoofShape[] {
     for (const root of storey.part.terraces) {
       if (!root.roof || root.roof.joined || root.compound !== root.name) continue;
       const members = storey.part.terraces.filter((space) => space.compound === root.name);
-      const pieces = members.flatMap((member) => member.outline?.pieces ?? []);
-      if (pieces.length === 0) continue;
-      const edges = members.flatMap((member) => (member.outline?.edges ?? []).filter((edge) => edge.beyond !== "MEMBER"));
-      for (const group of ringGroups(unionOutline(pieces))) {
-        const { rings, kinds } = groundKinds(group, edges);
-        shapes.push(fitTerraceRoof(plan, root, index, storey, above, rings, kinds));
-      }
+      shapes.push(...terraceRoofShapes(root, members, { index, floor: storey.floor, top: storey.top, above, house: roofOf(plan, storey.name), outer: plan.defaults.outerThickness }));
     }
   });
   return shapes;
+}
+
+/** The storey a terrace's roof stands on, for its heights: its levels, what stands over it, and its own roof. */
+export interface TerraceRoofStorey {
+  index: number;
+  floor: number;
+  top: number;
+  above: readonly ResolvedRoom[];
+  house: Pick<ResolvedRoof, "type" | "pitch" | "overhang">;
+  /** The outer walls' thickness, mm. */
+  outer: number;
+}
+
+/** The roof of one terrace compound, a shape for each separate piece of its ground. */
+export function terraceRoofShapes(root: ResolvedRoom, members: readonly ResolvedRoom[], storey: TerraceRoofStorey): TerraceRoofShape[] {
+  const pieces = members.flatMap((member) => member.outline?.pieces ?? []);
+  if (pieces.length === 0) return [];
+  const edges = members.flatMap((member) => (member.outline?.edges ?? []).filter((edge) => edge.beyond !== "MEMBER"));
+  return ringGroups(unionOutline(pieces)).map((group) => {
+    const { rings, kinds } = groundKinds(group, edges);
+    return fitTerraceRoof(root, storey, rings, kinds);
+  });
+}
+
+/** How high the underside of a terrace's roof is over a point near the edge of its ground, as over a post there, mm. */
+export function terraceRoofHeight(shape: TerraceRoofShape, at: Point): number {
+  if (shape.type === "FLAT") return shape.eaves;
+  const slopes = terraceRoofSlopes(shape.rings, shape.kinds, shape.type, shape.down);
+  // It rises from the nearest eave below the point.
+  const run = Math.min(...shape.rings.flatMap((ring, r) => ring.flatMap((a, i) => {
+    if (!slopes[r]![i]) return [];
+    const b = ring[(i + 1) % ring.length]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+    const along = (at.x - a.x) * ux + (at.y - a.y) * uy;
+    const inside = (at.y - a.y) * ux - (at.x - a.x) * uy;
+    return along > -1 && along < length + 1 && inside > -1 ? [inside] : [];
+  })));
+  return Number.isFinite(run) ? shape.eaves + run * Math.tan((shape.pitch * Math.PI) / 180) : shape.eaves;
 }
 
 /** Splits the ground's outline where what lies beyond it changes: a wall of the house (abut), or open (eave). */
@@ -618,11 +651,8 @@ function carportSlope(ground: Bounds, roof: ResolvedTerraceRoof, type: RoofType,
 }
 
 function fitTerraceRoof(
-  plan: ResolvedPlan,
   root: ResolvedRoom,
-  index: number,
-  storey: { name?: string; part: ResolvedPlan; floor: number; top: number },
-  above: readonly ResolvedRoom[],
+  storey: TerraceRoofStorey,
   rings: Point[][],
   kinds: RoofEdgeKind[][]
 ): TerraceRoofShape {
@@ -646,8 +676,8 @@ function fitTerraceRoof(
   // The highest the top may reach where the roof leans on the house: under the eaves of the house's roof, or under the
   // sills of the storey above where its wall stands on the wall the roof leans on.
   let limit: number | undefined;
-  const house = roofOf(plan, storey.name);
-  const reach = plan.defaults.outerThickness + 100;
+  const { above, house } = storey;
+  const reach = storey.outer + 100;
   rings.forEach((ring, r) => ring.forEach((a, i) => {
     if (kinds[r]![i] !== "abut") return;
     const b = ring[(i + 1) % ring.length]!;
@@ -692,7 +722,7 @@ function fitTerraceRoof(
   }
   return {
     terrace: root,
-    storey: index,
+    storey: storey.index,
     floor: storey.floor,
     rings,
     kinds,

@@ -104,6 +104,17 @@ function beside(a: readonly Point[], b: readonly Point[], gap: number = CARPORT_
   });
 }
 
+/** Two posts side by side: a face of one against a face of the other. */
+function touching(a: readonly Point[], b: readonly Point[]): boolean {
+  // Below 0, how far they overlap along the axis.
+  const gap = (axis: "x" | "y"): number => {
+    const [p, q] = [a.map((point) => point[axis]), b.map((point) => point[axis])];
+    return Math.max(Math.min(...p), Math.min(...q)) - Math.min(Math.max(...p), Math.max(...q));
+  };
+  const [x, y] = [gap("x"), gap("y")];
+  return Math.max(x, y) < 1 && Math.min(x, y) < -1;
+}
+
 /** The longest stretch of an open edge clear of what stands along it, a small step off its line at most, mm. */
 function clearSpan(run: Edge, standing: ReadonlyArray<readonly Point[]>): number {
   const along = standing.flatMap((body) => {
@@ -120,11 +131,15 @@ function clearSpan(run: Edge, standing: ReadonlyArray<readonly Point[]>): number
   return Math.max(longest, run.to - cursor);
 }
 
-/** A roof on posts to frame: its terrace's members, the longest span, and whether the storey's own roof covers it. */
+/**
+ * A roof on posts to frame: its terrace's members, the longest span, whether the storey's own roof covers it, and how
+ * high its underside is over a post, mm (none for a carport, which shares no post with a terrace in line with it).
+ */
 export interface FramedRoof {
   members: ResolvedRoom[];
   spacing: number;
   joined?: boolean;
+  heightOver?: (post: readonly Point[]) => number;
 }
 
 /**
@@ -141,6 +156,9 @@ function standsHigh({ members, joined }: FramedRoof): number {
  * post of its own there beside another: where two roofs meet the higher one's stays, which passes the lower one's edge
  * on its way up, or the other one's of two as high; and at two steps in a row its own next one does. A post stays all
  * the same where a span would be longer than `spacing` without it.
+ *
+ * Where two covered terraces meet in line, their edges running on with no step, each has a post at the end of its own,
+ * side by side. One is enough there too, again the one that reaches higher.
  */
 export function carportFrames(roofs: readonly FramedRoof[], columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = [], walls: readonly (readonly Point[])[] = []): ResolvedCarport[] {
   const frames = roofs.map((roof) => ({ ...frameOf(roof.members, roof.spacing, columns, ways, walls), high: standsHigh(roof), spacing: roof.spacing }));
@@ -162,6 +180,19 @@ export function carportFrames(roofs: readonly FramedRoof[], columns: FrameColumn
     for (const lower of frames.filter(({ high }) => high < frame.high)) for (const standing of lower.posts.filter(near)) drop(lower, standing);
     if (frames.some(({ high, posts }) => high >= frame.high && posts.some(near))) drop(frame, post);
   }
+  // Two in line: the posts that stand beside another roof's, the lowest first, then from the lower left.
+  const all = frames.flatMap((frame, index) => frame.posts.map((post) => ({ frame, post, heightOver: roofs[index]!.heightOver })));
+  const sideBySide = all.flatMap(({ frame, post, heightOver }) => {
+    const others = all.filter((other) => other.frame !== frame && other.heightOver && touching(other.post, post));
+    return heightOver && others.length > 0 ? [{ frame, post, others, height: Math.round(heightOver(post)) }] : [];
+  }).sort((p, q) => p.height - q.height || p.post[0]!.x - q.post[0]!.x || p.post[0]!.y - q.post[0]!.y);
+  const heights = new Map(sideBySide.map(({ post, height }) => [post, height]));
+  const share = ({ frame, post, others, height }: typeof sideBySide[number]): void => {
+    if (others.some((other) => other.frame.posts.includes(other.post) && heights.get(other.post)! >= height)) drop(frame, post);
+  };
+  sideBySide.forEach(share);
+  // Of two as high, the other one where a span needed the first.
+  sideBySide.toReversed().forEach(share);
   return frames.map(({ posts, entry }) => ({ posts, entry }));
 }
 
