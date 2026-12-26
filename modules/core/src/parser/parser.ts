@@ -1589,8 +1589,8 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     missing("TO");
     const from = stringValue(fields.FROM);
     const to = stringValue(fields.TO);
-    if (fields.FROM !== undefined && !from) invalid("FROM", "the NAME of a gate or a building, where the path starts");
-    if (fields.TO !== undefined && !to) invalid("TO", "the NAME of a building or a gate, where the path leads");
+    if (fields.FROM !== undefined && !from) invalid("FROM", "the NAME of a gate or a building, or a terrace of one, \"House.Deck\", where the path starts");
+    if (fields.TO !== undefined && !to) invalid("TO", "the NAME of a building or a gate, or a terrace of a building, \"House.Deck\", where the path leads");
     const width = scalar(fields.WIDTH);
     if (fields.WIDTH !== undefined && !width) invalid("WIDTH", "a length, such as WIDTH=1.2m");
     if (failed()) return null;

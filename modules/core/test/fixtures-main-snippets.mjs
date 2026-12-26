@@ -144,6 +144,12 @@ const plot = (members, more = {}) => ({
   "plan:House": house,
   ...more
 });
+/** The house with a deck along its top, and steps down from it. */
+const withDeck = {
+  ...house,
+  grid: { ...house.grid, lines_y: [...house.grid.lines_y, house.grid.lines_y.at(-1) + 3000] },
+  "terrace:Deck": { x: [0, 1], y: [house.grid.lines_y.length, house.grid.lines_y.length + 1], "steps:1": { wall: "top", offset: 500, width: 1500 }, "steps:2": { wall: "right", offset: 500, width: 1500 }, railing: {} }
+};
 const HASH = "CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W";
 
 export const ADDON_SNIPPETS = {
@@ -218,6 +224,10 @@ export const ADDON_SNIPPETS = {
   '"carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
   '"carport:Guests":{"width":3500,"depth":6000,"at":[15000,3000],"roof":{"type":"hip","pitch":30}}': (members) => plot({ ...members, "building:House": { plan: "House", at: [2000, 10000] } }),
   '"pool:Pool":{"width":8000,"depth":4000,"from":"House.top_left","at":[0,3000],"steps":"start"}': (members) => plot(members),
+  '"path:Walk":{"from":"Front","to":"House"},': (members) => plot(
+    { "gate:Front": { edge: 1, offset: 12000 }, "gate:Side": { edge: 2 }, "pool:Pool": { width: 6000, depth: 3000, from: "House.top_left", at: [0, 5000] }, ...members },
+    { "plan:House": withDeck }
+  ),
   '"group:Bedroom":{"label":"The bedroom","default":"Couple"},': (members) => plan({
     ...grid([4000, 6000], [4000]),
     ...members,

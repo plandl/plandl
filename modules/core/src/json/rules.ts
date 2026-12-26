@@ -39,12 +39,15 @@ function names(json: JsonObject, error: Report): void {
 /** Values that are text or a plan's id, not words of the language. */
 const TEXT_FIELDS = new Set(["note", "label", "version", "hash", "$schema"]);
 
+/** A path's end that is a terrace of a building, "House.Left": a terrace may be named Left, as no side is. */
+const isTerraceEnd = (value: string, at: string): boolean => /\/path(:[^/]*)?\/(from|to)$/.test(at) && value.split(".").length === 2 && isName(value.split(".")[1]!);
+
 /** The language's words are lowercase: "sliding", "outside", "Living.top". */
 function words(value: unknown, at: string, known: ReadonlySet<string>, error: Report, field = ""): void {
   if (Array.isArray(value)) value.forEach((entry, index) => words(entry, `${at}/${index}`, known, error, field));
   else if (isObject(value)) for (const [key, entry] of Object.entries(value)) {
     if (!TEXT_FIELDS.has(key)) words(entry, `${at}${pointer(key)}`, known, error, key);
-  } else if (typeof value === "string" && !known.has(value)) {
+  } else if (typeof value === "string" && !known.has(value) && !isTerraceEnd(value, at)) {
     const lower = lowercaseWord(field, value);
     if (lower !== undefined) error(at, "WORD_CASE", `"${field}" has ${JSON.stringify(value)}. The language's words are lowercase${lower.includes(".") ? ", a side after a dot" : ""}: write ${JSON.stringify(lower)}.`);
   }

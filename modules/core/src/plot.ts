@@ -12,6 +12,9 @@ import type { Box, RouteEnd } from "./route.js";
 import { unionOutline } from "./skeleton.js";
 import { groundStorey, storeyPlan } from "./storeys.js";
 import { enclosedCourtyards } from "./courtyards.js";
+import { selectionsFor } from "./options.js";
+import { without } from "./terrace-edges.js";
+import { terraceWays } from "./terrace-ways.js";
 import type {
   Corner,
   Diagnostic,
@@ -45,7 +48,7 @@ import { planIdSync } from "./plan-id.js";
 import { resolvePlan } from "./resolve.js";
 
 // A plot spec: the land, a polygon with a fence round it, gates in the fence, sockets the buildings plug into, paths
-// routed between gates and the sockets' entrances, and the plants and garden furniture. Buildings are plans of their
+// routed between gates, the sockets' entrances and their terraces, and the plants and garden furniture. Buildings are plans of their
 // own; a socket takes one by its hash (options.placed finds it) and takes its size and its front door from it, and the
 // sockets bound to it, the paths and what stands along them follow.
 
@@ -183,7 +186,7 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
  * storey to the outside or to a terrace, a hall's first, a garage's last; on the side ENTRANCE names, when two are as
  * fitting. Undefined for a building without one.
  */
-function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred: WallSide | undefined): { side: WallSide; point: Point } | undefined {
+function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred: WallSide | undefined): { side: WallSide; point: Point; terrace?: string } | undefined {
   const storey = groundStorey(plan);
   const part = storey ? storeyPlan(plan, storey.name) : plan;
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
@@ -241,7 +244,36 @@ function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred:
     x: side === "LEFT" ? Math.min(foot.x, bounds.minX) : side === "RIGHT" ? Math.max(foot.x, bounds.maxX) : foot.x,
     y: side === "BOTTOM" ? Math.min(foot.y, bounds.minY) : side === "TOP" ? Math.max(foot.y, bounds.maxY) : foot.y
   };
-  return { side, point };
+  return { side, point, ...(door.terrace === undefined ? {} : { terrace: door.terrace }) };
+}
+
+/** The end of a path: where it is routed from, and the foot it is paved on to when that is in a recess of the building. */
+interface PathEnd extends RouteEnd {
+  foot?: Point;
+}
+
+/** A path's end that is a terrace of a building, House.Deck, or one side of it, House.Deck.left. */
+interface TerraceRef {
+  building: string;
+  terrace: string;
+  side?: WallSide;
+}
+
+function terraceRef(name: string): TerraceRef | undefined {
+  const match = /^([^.]+)\.([^.]+?)(?:_(TOP|BOTTOM|LEFT|RIGHT))?$/.exec(name);
+  return match ? { building: match[1]!, terrace: match[2]!, ...(match[3] ? { side: match[3] as WallSide } : {}) } : undefined;
+}
+
+/** The building, carport, pool or gate a path's end is at: a terrace's building. */
+const endBase = (name: string): string => terraceRef(name)?.building ?? name;
+/** A path's end as a line writes it: a terrace's in quotes. */
+const endText = (name: string): string => (name.includes(".") ? `"${name}"` : name);
+
+const CLOCKWISE: readonly WallSide[] = ["TOP", "RIGHT", "BOTTOM", "LEFT"];
+/** The side a side of a placed plan is in the plan as written, before it was mirrored left to right and turned clockwise. */
+function writtenSide(side: WallSide, { rotate, mirror }: Pick<ResolvedPlacement, "rotate" | "mirror">): WallSide {
+  const turned = CLOCKWISE[(CLOCKWISE.indexOf(side) + 4 - rotate / 90) % 4]!;
+  return mirror && (turned === "LEFT" || turned === "RIGHT") ? OPPOSITE[turned] : turned;
 }
 
 /** Resolves a plot spec. */
@@ -441,6 +473,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const byName = new Map(socketDefinitions.map((definition) => [definition.name, definition]));
   const sockets = new Map<string, ResolvedSocket>();
   const placements: ResolvedPlacement[] = [];
+  /** The terrace a building's front door opens onto, by the building's name. */
+  const doorTerraces = new Map<string, string>();
   const failed = new Set<string>();
   const visiting = new Set<string>();
   const placeSocket = (definition: SocketDefinition): ResolvedSocket | undefined => {
@@ -592,6 +626,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     if (child && definition.socketType === "BUILDING") {
       const door = frontDoor(child, offset, socketBounds, definition.entrance);
       if (door) entrance = { side: door.side, point: door.point, door: true };
+      if (door?.terrace !== undefined) doorTerraces.set(definition.name, door.terrace);
     }
     if (!entrance) {
       const line = sideLine(socketBounds, written);
@@ -797,15 +832,58 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const gateEnd = (gate: ResolvedGate): RouteEnd => ({ point: { x: (gate.start.x + gate.end.x) / 2, y: (gate.start.y + gate.end.y) / 2 }, out: gate.inward });
   for (const gate of plot.gates) if (gate.name) ends.set(gate.name, () => gateEnd(gate));
   for (const socket of placed) ends.set(socket.name, () => ({ point: socket.entrance.point, out: SIDE_OUT[socket.entrance.side] }));
-  // A path as wide as a car's drive to a building with a garage in its basement is that garage's drive: it ends at the
-  // top of the ramp, the nearest to where it comes from when there are more. A narrower one leads to the front door.
-  const pathEnd = (name: string, width: number, other: string): (() => RouteEnd | undefined) | undefined => {
+  // The ways onto a building's terrace, for a path this wide: the middle of each flight of steps' foot, or of each free
+  // stretch of its edge that nothing on the plot stands before. The lowest and leftmost first, whatever order they are
+  // written in.
+  const terraceEnds = (ref: TerraceRef, width: number): PathEnd[] => {
+    const placement = placements.find((candidate) => candidate.name === ref.building);
+    if (!placement || !groundTerrace(placement.plan, ref.terrace)) return [];
+    const { offset } = placement;
+    return (terraceWays(placement.plan, ref.terrace, ref.side).ways ?? []).flatMap((way) => {
+      const flat = way.side === "BOTTOM" || way.side === "TOP";
+      const out = SIDE_OUT[way.side];
+      const [along, across] = flat ? [offset.x, offset.y] : [offset.y, offset.x];
+      const exit = way.exit + across;
+      const before = [exit, exit + (out.x + out.y) * width].sort((p, q) => p - q) as [number, number];
+      const taken = way.steps ? [] : obstacles().flatMap((box): Array<[number, number]> => {
+        const [low, high, near, far] = flat ? [box.minX, box.maxX, box.minY, box.maxY] : [box.minY, box.maxY, box.minX, box.maxX];
+        return near < before[1] - 1 && far > before[0] + 1 ? [[low, high]] : [];
+      });
+      const stretch = { side: way.side, fixed: exit, from: way.from + along, to: way.to + along, offset: 0, beyond: "OUTSIDE" as const };
+      return without(stretch, taken).filter(({ from, to }) => way.steps || to - from >= WALKWAY_MIN_WIDTH - EPSILON).map(({ from, to }): PathEnd => {
+        const at = (from + to) / 2;
+        const point = (line: number): Point => (flat ? { x: at, y: line } : { x: line, y: at });
+        return { point: point(exit), out, ...(Math.abs(way.exit - way.fixed) >= 1 ? { foot: point(way.fixed + across) } : {}) };
+      });
+    }).sort((p, q) => p.point.y - q.point.y || p.point.x - q.point.x);
+  };
+  // Where a path may end at a name: a gate, a way in, or any of a terrace's ways. A path as wide as a car's drive to a
+  // building with a garage in its basement is that garage's drive: it ends at the top of the ramp, the nearest to where
+  // it comes from when there are more. A narrower one leads to the front door.
+  const pathEnds = (name: string, width: number, other: string): PathEnd[] => {
+    const ref = terraceRef(name);
+    if (ref) return terraceEnds(ref, width);
     const socket = sockets.get(name);
-    if (!socket?.ramps || width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) return ends.get(name);
-    const start = ends.get(other)?.()?.point ?? socket.entrance.point;
+    if (!socket?.ramps || width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) return [ends.get(name)?.()].filter((end) => end !== undefined);
+    const otherRef = terraceRef(other);
+    const start = (otherRef ? terraceEnds(otherRef, width)[0] : ends.get(other)?.())?.point ?? socket.entrance.point;
     const near = (point: Point): number => Math.abs(point.x - start.x) + Math.abs(point.y - start.y);
     const ramp = [...socket.ramps].sort((a, b) => near(a.top) - near(b.top))[0]!;
-    return () => ({ point: ramp.top, out: SIDE_OUT[ramp.side] });
+    return [{ point: ramp.top, out: SIDE_OUT[ramp.side] }];
+  };
+  /** The cheapest route between any of the ends at one place and any at another; the first of those that cost the same. */
+  const routeBetween = (froms: readonly PathEnd[], tos: readonly PathEnd[], width: number): { from: PathEnd; to: PathEnd; route: Point[]; cost: number } | undefined => {
+    const extra = ({ point, foot }: PathEnd): number => (foot ? Math.hypot(foot.x - point.x, foot.y - point.y) : 0);
+    let best: ReturnType<typeof routeBetween>;
+    for (const from of froms) {
+      for (const to of tos) {
+        const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
+        if (!route) continue;
+        const cost = routeCost(route) + extra(from) + extra(to);
+        if (!best || cost < best.cost - EPSILON) best = { from, to, route, cost };
+      }
+    }
+    return best;
   };
   const pathWidth = (definition: PathDefinition): number => {
     const target = sockets.get(definition.to) ?? sockets.get(definition.from);
@@ -820,8 +898,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const own = pathDefinitions.filter((path) => (path.from === name) !== (path.to === name));
     const others = own.flatMap((path) => {
       const other = path.from === name ? path.to : path.from;
-      const end = pathEnd(other, pathWidth(path), name)?.();
-      return end ? [{ end, width: pathWidth(path) }] : [];
+      const ends = pathEnds(other, pathWidth(path), name);
+      return ends.length > 0 ? [{ ends, width: pathWidth(path) }] : [];
     });
     if (own.length === 0) {
       report(diagnostics, "GATE_NO_PATH", `${gateLabel(definition)} has no OFFSET, so it stands where its path meets the fence, but no PATH starts or ends at it. Lead one from it, PATH FROM=${name} TO=... to a building, or fix the gate along edge ${edge.index} with OFFSET.`, definition.location);
@@ -840,7 +918,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const clamped = Math.min(edge.length - width / 2, Math.max(width / 2, value));
       middles.add(Math.round(clamped / 10) * 10);
     };
-    for (const { end } of others) add(project(end.point));
+    for (const { ends } of others) for (const end of ends) add(project(end.point));
     for (const box of obstacles()) {
       for (const corner of boxPoints(box)) {
         for (const { width: pathWide } of others) {
@@ -856,9 +934,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       if (plot.gates.some((gate) => gate.edge === edge.index && Math.min(gate.offset + gate.width, offset + width) - Math.max(gate.offset, offset) > EPSILON)) continue;
       const point = { x: edge.start.x + along.x * middle, y: edge.start.y + along.y * middle };
       let cost = 0;
-      for (const { end, width: pathWide } of others) {
-        const route = routePath({ from: { point, out: edge.inward }, to: end, width: pathWide, obstacles: obstacles(), polygon: points });
-        cost += route ? routeCost(route) : Infinity;
+      for (const { ends, width: pathWide } of others) {
+        cost += routeBetween([{ point, out: edge.inward }], ends, pathWide)?.cost ?? Infinity;
         if (cost === Infinity) break;
       }
       if (!best || cost < best.cost - EPSILON) best = { middle, cost };
@@ -872,16 +949,22 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
   buildFence();
   const paths: ResolvedPath[] = [];
+  /** The paths' paving outside the buildings' ground, which the garden loses. */
+  const paving: Point[][] = [];
   for (const definition of pathDefinitions) {
     if (!claim(definition.name, "PATH", definition.location)) continue;
-    const label = `PATH${definition.name ? ` ${definition.name}` : ""} FROM=${definition.from} TO=${definition.to}`;
-    const missing = [definition.from, definition.to].filter((name) => !ends.has(name));
+    const label = `PATH${definition.name ? ` ${definition.name}` : ""} FROM=${endText(definition.from)} TO=${endText(definition.to)}`;
+    // A name that is no end, or a terrace no path reaches; a building that failed has its own error.
+    const missing = [definition.from, definition.to].filter((name) => !ends.has(endBase(name)));
     if (missing.length > 0) {
       const known = [...ends.keys()];
       const unknownName = missing[0]!;
-      const knownElsewhere = byName.has(unknownName) || plot.gates.some((gate) => gate.name === unknownName);
-      if (!knownElsewhere || !failed.has(unknownName)) {
-        report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${unknownName} is no named gate, building, carport or pool. A path runs from a gate (GATE NAME=...) or a building's entrance to another.${didYouMean(unknownName, known)}`, definition.location);
+      const base = endBase(unknownName);
+      const side = /^(.+)_(TOP|BOTTOM|LEFT|RIGHT|TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT)$/.exec(unknownName)?.[1];
+      const knownElsewhere = byName.has(base) || plot.gates.some((gate) => gate.name === base);
+      if (!knownElsewhere || !failed.has(base)) {
+        const hint = side !== undefined && ends.has(side) ? ` A path ends at the way in, not at a side: write ${side}${placements.some(({ name, plan: child }) => name === side && child.terraces.length > 0) ? `, or one of its terraces, ${side}.${placements.find(({ name }) => name === side)!.plan.terraces[0]!.name}` : ""}.` : didYouMean(base, known);
+        report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${base} is no named gate, building, carport or pool. A path runs from a gate (GATE NAME=...), a building's entrance or its terrace to another.${hint}`, definition.location);
       }
       continue;
     }
@@ -889,25 +972,44 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at ${definition.from}. Lead it from a gate to a building, or from one building to another.`, definition.location);
       continue;
     }
-    const width = definition.width ? length(definition.width, "PATH WIDTH", diagnostics) : pathWidth(definition);
-    if (width <= 0) continue;
-    const from = pathEnd(definition.from, width, definition.to)!()!;
-    const to = pathEnd(definition.to, width, definition.from)!()!;
-    const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
-    if (!route) {
-      if (width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH && (badRamps.has(definition.from) || badRamps.has(definition.to))) continue;
-      if (badSteps.has(definition.from) || badSteps.has(definition.to)) continue;
-      report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(from.point)} to ${pointText(to.point)}: buildings, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
+    const refused = [definition.from, definition.to].map((name) => terraceProblem(name)).find((problem) => problem !== undefined);
+    if (refused) {
+      report(diagnostics, refused.code, `${label}: ${refused.message}`, definition.location);
       continue;
     }
+    const width = definition.width ? length(definition.width, "PATH WIDTH", diagnostics) : pathWidth(definition);
+    if (width <= 0) continue;
+    const froms = pathEnds(definition.from, width, definition.to);
+    const tos = pathEnds(definition.to, width, definition.from);
+    const foot = (end: PathEnd): Point => end.foot ?? end.point;
+    // Round one building, from its front door to a terrace: the two may be the same steps.
+    if (endBase(definition.from) === endBase(definition.to) && froms.length > 0 && tos.every((to) => froms.every((from) => Math.hypot(foot(from).x - foot(to).x, foot(from).y - foot(to).y) < width))) {
+      report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at the same place, ${pointText(foot(froms[0]!))}. Lead it to another terrace or building, or remove it.`, definition.location);
+      continue;
+    }
+    const found = routeBetween(froms, tos, width);
+    if (!found) {
+      if (width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH && (badRamps.has(definition.from) || badRamps.has(definition.to))) continue;
+      if (badSteps.has(endBase(definition.from)) || badSteps.has(endBase(definition.to))) continue;
+      const covered = [{ name: definition.from, at: froms }, { name: definition.to, at: tos }].find(({ at }) => at.length === 0);
+      if (covered) report(diagnostics, "PATH_NO_ROUTE", `${label}: what stands on the plot leaves no ${metres(WALKWAY_MIN_WIDTH)} of the free edge of ${covered.name} open. Move the pool, building or plants before it, or give the terrace steps on another side.`, definition.location);
+      else report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(froms[0]!.point)} to ${pointText(tos[0]!.point)}: buildings, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
+      continue;
+    }
+    // Paved on to the steps where they are in a recess of the building, straight on from the edge of its ground.
+    const { route } = found;
+    const line = [...route];
+    if (found.from.foot) line[0] = found.from.foot;
+    if (found.to.foot) line[line.length - 1] = found.to.foot;
+    paving.push(...pathPolygons(route, width));
     const path: ResolvedPath = {
       ...(definition.name ? { name: definition.name } : {}),
       from: definition.from,
       to: definition.to,
       width,
-      points: route,
-      polygons: pathPolygons(route, width),
-      length: lineLength(route),
+      points: line,
+      polygons: pathPolygons(line, width),
+      length: lineLength(line),
       location: definition.location
     };
     paths.push(path);
@@ -916,6 +1018,36 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   if (paths.length > 0) plan.paths = paths;
   for (const definition of lands) if (pathFirst(definition)) placeLand(definition);
   plan.furniture = furniture.map((entry) => entry.item);
+
+  /** Why no path ends at a name that is a terrace of a building; undefined where one does, or the name is no terrace. */
+  function terraceProblem(name: string): { code: string; message: string } | undefined {
+    const ref = terraceRef(name);
+    if (!ref) return undefined;
+    const { building, terrace, side } = ref;
+    const unknown = (message: string): { code: string; message: string } => ({ code: "UNKNOWN_PATH_END", message });
+    const socket = sockets.get(building);
+    if (socket?.type !== "BUILDING") return unknown(`${building} is a ${socket ? socket.type.toLowerCase() : "gate"} and has no terraces to name. Write ${building} alone.`);
+    const placement = placements.find((candidate) => candidate.name === building);
+    if (!placement) return unknown(`${building} has no plan yet, so it has no terrace ${terrace}. Give it a PLAN, or lead the path to ${building}, its entrance.`);
+    const child = placement.plan;
+    const written = (placed: WallSide): WallSide => writtenSide(placed, placement);
+    const reached = groundTerraces(child).filter((candidate) => terraceWays(child, candidate.name).ways).map((candidate) => `${building}.${candidate.name}`).filter((candidate) => candidate !== `${building}.${terrace}`);
+    const others = reached.length > 0 ? `A path reaches ${reached.join(", ")} and ${building}, its front door.` : `Or lead the path to ${building}, its front door.`;
+    if (!groundTerrace(child, terrace)) {
+      const above = child.terraces.find((candidate) => candidate.name === terrace);
+      const storey = child.storeys?.find((candidate) => candidate.name === above?.storey);
+      if (storey) return { code: "PATH_NO_ROUTE", message: `${terrace} is on the storey ${storey.name} of ${building}, ${metres(Math.abs(storey.elevation))} ${storey.elevation > 0 ? "above" : "below"} the ground, and a path stays on the ground. ${others}` };
+      const space = [...child.rooms, ...child.stairs, ...child.voids].find((candidate) => candidate.name === terrace);
+      const option = selectionsFor(child, document).find(({ plan: picked }) => picked.terraces.some((candidate) => candidate.name === terrace))?.picked;
+      const why = space ? `${terrace} is a ${space.type.toLowerCase()} of ${building}, not a terrace`
+        : option ? `${building} has the terrace ${terrace} only with ${option.length > 1 ? "options" : "option"} ${option.join(", ")} picked, and a building takes its plan with the plan's own defaults`
+          : `${building} has no terrace ${terrace}`;
+      return unknown(`${why}.${space || option ? "" : didYouMean(terrace, groundTerraces(child).map((candidate) => candidate.name))} ${reached.length > 0 ? others : `It has no terrace a path reaches: lead the path to ${building}, its front door.`}`);
+    }
+    const access = terraceWays(child, terrace, side, written);
+    if (access.ways) return undefined;
+    return { code: "PATH_NO_ROUTE", message: `no path reaches ${building}.${terrace}: ${access.why}.${access.fix ? ` ${access.fix}.` : ""} ${others}` };
+  }
 
   function placeLand(definition: LandDefinition): void {
     const type = definition.furnitureType;
@@ -1035,13 +1167,21 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
 
   // The garden: the land the sockets, their surrounds and the paths leave.
-  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => boxPoints(ramp.ground))), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => boxPoints(steps.ground))), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paths.flatMap((path) => clipToPlot(path.polygons))];
+  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => boxPoints(ramp.ground))), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => boxPoints(steps.ground))), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...clipToPlot(paving)];
   const covered = paved.length === 0 ? 0 : unionOutline(paved).reduce((sum, ring) => sum + signedArea(ring), 0);
   plot.gardenArea = Math.max(0, plot.area - covered);
 
-  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })));
+  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })), doorTerraces);
   return plan;
 }
+
+/** The terraces of a building's ground storey. */
+function groundTerraces(plan: ResolvedPlan): ResolvedPlan["terraces"] {
+  const ground = groundStorey(plan)?.name;
+  return plan.terraces.filter((terrace) => terrace.storey === ground);
+}
+
+const groundTerrace = (plan: ResolvedPlan, name: string): boolean => groundTerraces(plan).some((terrace) => terrace.name === name);
 
 function firstOf(diagnostics: Diagnostic[]): string {
   const first = [...diagnostics].sort((a, b) => (a.location?.line ?? 0) - (b.location?.line ?? 0))[0]!;
@@ -1053,7 +1193,7 @@ function netArea(plan: ResolvedPlan): number {
 }
 
 /** The warnings of a plot spec: gates, paths to every building, drives, and what stands on the paths. */
-function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>): void {
+function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>, doorTerraces: ReadonlyMap<string, string>): void {
   const plot = plan.plot!;
   const diagnostics = plan.diagnostics;
   const sockets = plan.sockets ?? [];
@@ -1079,7 +1219,9 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
   while (queue.length > 0) {
     const name = queue.shift()!;
     for (const path of paths) {
-      const other = path.from === name ? path.to : path.to === name ? path.from : undefined;
+      // A terrace is its building: one walks in at the front door and out at the back.
+      const [from, to] = [endBase(path.from), endBase(path.to)];
+      const other = from === name ? to : to === name ? from : undefined;
       if (other && !reached.has(other)) {
         reached.add(other);
         queue.push(other);
@@ -1096,6 +1238,17 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
       `No path leads from a gate to ${socket.type} ${socket.name}'s ${socket.type === "CARPORT" ? "way in" : "entrance"}, so ${socket.type === "CARPORT" ? "no car can drive in" : "people walk over the garden to reach it"}. Add PATH FROM=${gateName} TO=${socket.name}${socket.type === "CARPORT" ? ` WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}` : ""}${gate.name ? "" : ", and give the gate on line " + gate.location.line + " NAME=Front"}.`,
       socket.location
     );
+  }
+
+  // Paths that lead to a building's terraces alone leave its front door without one, unless it opens onto one of those.
+  for (const socket of sockets) {
+    if (!reached.has(socket.name) || !socket.entrance.door) continue;
+    const child = plan.plans?.find((placement) => placement.name === socket.name)?.plan;
+    const compound = (terrace: string | undefined): string | undefined => child?.terraces.find((candidate) => candidate.name === terrace)?.compound;
+    const at = paths.flatMap((path) => [path.from, path.to]).filter((name) => endBase(name) === socket.name);
+    if (at.length === 0 || at.some((name) => name === socket.name || (doorTerraces.has(socket.name) && compound(terraceRef(name)!.terrace) === compound(doorTerraces.get(socket.name))))) continue;
+    const gate = gates.find((candidate) => candidate.name)?.name ?? "Front";
+    warn(diagnostics, "BUILDING_NO_PATH", `The paths to ${socket.type} ${socket.name} lead to its terrace${new Set(at).size > 1 ? "s" : ""} ${[...new Set(at)].join(", ")}, and none to its front door. Add PATH FROM=${gate} TO=${socket.name}.`, socket.location);
   }
 
   // A garage in a basement needs a drive to its ramp, and the front door still a path of its own.

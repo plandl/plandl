@@ -114,7 +114,7 @@ import { carportFrame, carportFrames, carWays } from "./carport.js";
 import type { FramedRoof } from "./carport.js";
 import { doorSteps, openSides, terraceRailings, terraceSteps } from "./terrace-edges.js";
 import type { StepsLevel, TerraceEdge, TerraceSides } from "./terrace-edges.js";
-import { outlineHolds, outlines } from "./outline.js";
+import { edgeSide, outlineHolds, outlines } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
 import { area as polygonArea } from "./polygons.js";
@@ -2762,15 +2762,6 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
 function otherFace(opening: ResolvedOpening): Pick<ResolvedOpening, "slide"> {
   const slide = opening.slide;
   return slide?.face ? { slide: { ...slide, face: slide.face === "INWARD" ? "OUTWARD" : "INWARD" } } : {};
-}
-
-/** The side of a terrace compound's ground an edge of its outline is on, by the way the ground faces out across it. */
-function edgeSide(edge: OutlineEdge): WallSide {
-  // Outlines run anticlockwise, the ground on their left, so the outside is on the right.
-  const dx = edge.end.x - edge.start.x;
-  const dy = edge.end.y - edge.start.y;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "BOTTOM" : "TOP";
-  return dy > 0 ? "RIGHT" : "LEFT";
 }
 
 const OPPOSITE: Readonly<Record<WallSide, WallSide>> = { TOP: "BOTTOM", BOTTOM: "TOP", LEFT: "RIGHT", RIGHT: "LEFT" };

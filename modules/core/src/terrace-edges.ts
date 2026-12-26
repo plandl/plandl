@@ -52,7 +52,7 @@ export function outOf(side: WallSide): Point {
 }
 
 /** What is left of a stretch of a side once some spans along it are taken out. */
-const without = <Edge extends TerraceEdge>(edge: Edge, cuts: ReadonlyArray<readonly [number, number]>): Edge[] => cuts.reduce<Edge[]>((pieces, [low, high]) => pieces.flatMap((piece) => {
+export const without = <Edge extends TerraceEdge>(edge: Edge, cuts: ReadonlyArray<readonly [number, number]>): Edge[] => cuts.reduce<Edge[]>((pieces, [low, high]) => pieces.flatMap((piece) => {
   if (high <= piece.from + EPSILON || low >= piece.to - EPSILON) return [piece];
   return [{ ...piece, to: Math.min(piece.to, low) }, { ...piece, from: Math.max(piece.from, high), offset: piece.offset + Math.max(piece.from, high) - piece.from }].filter(({ from, to }) => to - from > EPSILON);
 }), [edge]);

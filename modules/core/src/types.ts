@@ -654,7 +654,8 @@ export interface SocketDefinition extends DefinitionBase {
 
 /**
  * PATH FROM=Front TO=House WIDTH=1.2m: a paved path, routed from a gate or a socket's entrance to another, round the
- * sockets and the trees; it follows the entrance wherever the socket's building puts it.
+ * sockets and the trees; it follows the entrance wherever the socket's building puts it. TO="House.Deck" is a terrace
+ * of the building, at the foot of its steps, and TO="House.Deck_LEFT" the steps on one side of it.
  */
 export interface PathDefinition extends DefinitionBase {
   kind: "path";
@@ -1428,6 +1429,7 @@ export interface ResolvedSocket {
 /** A PATH, routed: its middle line from end to end, and the paving along it. */
 export interface ResolvedPath {
   name?: string;
+  /** A gate or a socket by its name, or a terrace of a socket's building: House.Deck, House.Deck_LEFT. */
   from: string;
   to: string;
   width: number;

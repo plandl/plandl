@@ -286,8 +286,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   railings is closed like a courtyard. A wall keeps out of the clear floor of doors and furniture as in a room, and
   ${WINDOW_CLEARANCE}mm clear of a window outside it unless it is at most ${LOW_PARTITION}mm high and the window not "tall" (CLEARANCE_BLOCKED). It
   may run right across a terrace, and along the edge between two.
-- On a plot, the path to a building ends at the foot of the steps of its front door, or of that door's terrace. The
-  steps stay inside the fence and clear of the other buildings, trees and garden furniture.
+- On a plot, the path to a building ends at the foot of the steps of its front door, or of that door's terrace, and one
+  to "House.Deck" at the foot of that terrace's (PLOTS). The steps stay inside the fence and clear of the other
+  buildings, trees and garden furniture.
 - In 3D a house alone stands ${SLAB_THICKNESS}mm above its land, so ${OUTSIDE_TREADS} treads make ${OUTSIDE_TREADS + 1} rises of ${Math.round(SLAB_THICKNESS / (OUTSIDE_TREADS + 1))}mm. On a plot, a building with outside
   steps is raised as much above the lawn; the others are level with it.`,
     sources: [`Walls on a terrace: ${OUTSIDE_PARTITION_SOURCE}`]
@@ -401,7 +402,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
       "In the plot:",
       `"fence:<n>":{"edge":n,"type"?:"${choices(FENCE_TYPES)}","beyond"?:"${choices(BEYOND_TYPES)}"}`,
       `"gate:<name>":{"edge":n,"width"?:length,"offset"?:length}`,
-      `"path:<name>":{"from":gate|building,"to":gate|building,"width"?:length}`,
+      `"path:<name>":{"from":end,"to":end,"width"?:length}   (end: a gate, a building or its terrace, House.Deck)`,
       `"tree:<n>":{"at":[x,y],"width":length,"type"?:"${choices(TREE_TYPES)}"}   (round: no "depth")`,
       `"bush:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"type"?:"${choices(BUSH_TYPES)}"}`,
       `"flowers:<n>":{"at":[x,y] | "wall":where,"offset":length,"padding"?:length,"width":length,"depth"?:length}`,
@@ -438,14 +439,27 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   instead, that far along the edge from its first corner (GATE_OUTSIDE_FENCE past its end, GATE_OVERLAP on another
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
   the plot, two leaves above 1.5m.
-- A path is a paved path or drive from a gate or building to another, by name (UNKNOWN_PATH_END), "width" across (${1.2}m by
-  default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y round
-  the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
+- A path is a paved path or drive from a gate, building or terrace to another, by name (UNKNOWN_PATH_END), "width"
+  across (${1.2}m by default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y
+  round the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
   square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
   goes to the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
-  has nothing standing on it (PATH_BLOCKED). Every building, carport and pool is reached by paths from a gate
-  (BUILDING_NO_PATH). Names are unique across the plot, its gates, buildings, carports, pools and paths (DUPLICATE_NAME);
-  a path or gate may be numbered instead ("path:1"), or keyed bare when it is the plot's only one ("path").
+  has nothing standing on it (PATH_BLOCKED). Every building's front door, carport and pool is reached by paths from a
+  gate (BUILDING_NO_PATH). Names are unique across the plot, its gates, buildings, carports, pools and paths
+  (DUPLICATE_NAME); a path or gate may be numbered instead ("path:1"), or keyed bare when it is the plot's only one
+  ("path").
+- "House" is the building's front door. "House.Deck" is the terrace Deck of its plan, a back terrace or a porch: the path
+  ends at the foot of its "steps", in their middle. Of several flights it takes the one with the shortest way and few
+  turns; "House.Deck.left" is the steps on its left side, as the building stands on the plot, turned or mirrored. Of
+  merged terraces each name reaches its own steps, or any of them where it has none.
+    "path:Walk":{"from":"Front","to":"House"},
+    "path:Garden":{"from":"Side","to":"House.Deck"},
+    "path:Swim":{"from":"House.Deck","to":"Pool"}
+  Without steps a terrace is reached in the middle of a free edge, ${WALKWAY_MIN_WIDTH}mm of it or more without a railing, wall or post,
+  while its building is level with the lawn: one with outside steps anywhere stands ${SLAB_THICKNESS}mm above it, so there the
+  terrace needs steps of its own. No path reaches one on an upper storey, in a closed courtyard, or with a railing all
+  round and no steps (PATH_NO_ROUTE, which says what to change); a name that is no terrace of the building is
+  UNKNOWN_PATH_END, which lists those a path reaches.
 - A tree stands where it grows, "at" the middle of its trunk: a fixed point the buildings keep off (BUILDING_ON_TREE).
   "width" is how far its crown spreads; only its ${TREE_TRUNK}mm trunk stands on the ground.
 - A bush, flowers and garden furniture (${outdoorFurniture}) stand "at" a point, the middle of the piece, or along

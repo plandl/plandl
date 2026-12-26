@@ -1,4 +1,4 @@
-import type { OutlineBeyond, OutlineEdge, Point, ResolvedOutline } from "./types.js";
+import type { OutlineBeyond, OutlineEdge, Point, ResolvedOutline, WallSide } from "./types.js";
 
 // The ground a terrace or a carport covers. Each stands on grid cells, as a room does, and reaches past its grid lines
 // by the rule the outer walls follow: an outer wall stands on its line with its inner part inside (half
@@ -311,4 +311,13 @@ export function outlineHolds(outline: ResolvedOutline, point: Point, tolerance =
     const [low, , high] = piece as [Point, Point, Point, Point];
     return point.x > low.x - tolerance && point.x < high.x + tolerance && point.y > low.y - tolerance && point.y < high.y + tolerance;
   });
+}
+
+/** The side of a terrace compound's ground an edge of its outline is on, by the way the ground faces out across it. */
+export function edgeSide(edge: OutlineEdge): WallSide {
+  // Outlines run anticlockwise, the ground on their left, so the outside is on the right.
+  const dx = edge.end.x - edge.start.x;
+  const dy = edge.end.y - edge.start.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "BOTTOM" : "TOP";
+  return dy > 0 ? "RIGHT" : "LEFT";
 }
