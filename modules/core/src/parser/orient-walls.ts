@@ -1,6 +1,6 @@
 import { FIXED_FURNITURE, NIGHTSTAND_WIDTH, ROUND_PLANTS } from "../defaults.js";
 import { allSpaces } from "../storeys.js";
-import { placeOnWall, runOnFromWall, wallStretches } from "../stretches.js";
+import { placeOnWall, runOnFromWall, stretchOffsets, wallStretches } from "../stretches.js";
 import type { WallStretch } from "../stretches.js";
 import { turnVector } from "../turn.js";
 import type { Definition, FurnitureEnd, Point, ResolvedPlan, Scalar, WallSide } from "../types.js";
@@ -198,12 +198,12 @@ function writingsOn(wanted: Wanted, side: WallSide, slid = false): Writing[] {
   const from = side === piece.side ? {} : aboutFace(piece, side);
   const aim = side === piece.side ? wanted.place : placeFrom(side, piece, middle);
   const found: Writing[] = [];
-  let cursor = 0;
-  for (const stretch of stretchesOn(after, piece.room, side, piece.storey)) {
+  const stretches = stretchesOn(after, piece.room, side, piece.storey);
+  const offsets = stretchOffsets(stretches);
+  for (const [index, stretch] of stretches.entries()) {
     const low = slid ? Math.max(stretch.start, Math.min(aim.low, stretch.end - piece.width)) : aim.low;
-    const offset = cursor + low - stretch.start;
+    const offset = offsets[index]! + low - stretch.start;
     const padding = (aim.line - lineOf(stretch, piece.inLine)) * inward(side);
-    cursor += stretch.end - stretch.start;
     const same = Math.abs(padding - piece.padding) <= NEAR;
     // Only furniture and partitions stand off their wall.
     if (offset < -NEAR || !same && (piece.on !== "RUN_ON" || padding < -NEAR)) continue;

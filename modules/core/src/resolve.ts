@@ -46,7 +46,7 @@ import { applySelection, checkedSelections, defaultSelection, describePicked, ha
 import type { ResolvedSelection } from "./options.js";
 import { acrossWall, stackedCells, stackProblem, wallFrom, wallRooms } from "./stacked-stairs.js";
 import { describeFreeFloor, freeFloors, givenUp, layOutFlights, openingReaches, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
-import { placeOnWall, recordStretches, runOnFromWall } from "./stretches.js";
+import { placeOnWall, recordStretches, runOnFromWall, stretchOffsets } from "./stretches.js";
 import type { WallStretch } from "./stretches.js";
 import { claimOverStair, claimUnderStair, keptFloor } from "./under-stair.js";
 import { railedAcross } from "./open-edges.js";
@@ -1536,7 +1536,13 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     // Two stretches that start level come as they are read on the drawing: the upper, or the one further left, first.
     const across = side === "TOP" || side === "BOTTOM" ? -1 : 1;
-    return segments.sort((a, b) => a.start - b.start || across * (a.fixed - b.fixed));
+    segments.sort((a, b) => a.start - b.start || across * (a.fixed - b.fixed));
+    // A stair's side goes on past what a void or a room has taken from the middle of it: OFFSET counts from its corner.
+    for (const [index, segment] of segments.entries()) {
+      const before = segments[index - 1];
+      if (segment.room.type === "STAIR" && before?.room === segment.room && before.centerFixed === segment.centerFixed) segment.gap = segment.start - before.end;
+    }
+    return segments;
   };
 
   // Steps down from the terraces to the ground, and what may stand along their edges.
@@ -1554,8 +1560,9 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     edges: (name, side) => {
       const horizontal = side === "BOTTOM" || side === "TOP";
       const found: TerraceEdge[] = [];
-      let cursor = 0;
-      for (const segment of segmentsFor(descendants(name), side)) {
+      const segments = segmentsFor(descendants(name), side);
+      const offsets = stretchOffsets(segments);
+      for (const [index, segment] of segments.entries()) {
         const pieces = (segment.room.outline?.edges ?? []).filter((edge) => edge.beyond !== "MEMBER" && edgeSide(edge) === side).map((edge) => {
           const values = horizontal ? [edge.start.x, edge.end.x] : [edge.start.y, edge.end.y];
           return { fixed: horizontal ? edge.start.y : edge.start.x, from: Math.max(segment.start, Math.min(...values)), to: Math.min(segment.end, Math.max(...values)), beyond: edge.beyond };
@@ -1563,9 +1570,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         for (const piece of pieces) {
           const last = found.at(-1);
           if (last && last.beyond === piece.beyond && Math.abs(last.fixed - piece.fixed) <= EPSILON && Math.abs(last.to - piece.from) <= EPSILON) last.to = piece.to;
-          else found.push({ side, ...piece, offset: cursor + piece.from - segment.start });
+          else found.push({ side, ...piece, offset: offsets[index]! + piece.from - segment.start });
         }
-        cursor += segment.end - segment.start;
       }
       return found;
     },
@@ -2328,57 +2334,102 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         runs.push({ ...piece });
       }
     }
-    // Usable stretch of each run on the inner face of the room it swings into.
-    let best: { run: Run; low: number; high: number; offsetAtLow: number } | undefined;
-    for (const run of runs) {
-      const segments = segmentsFor(descendants(into), run.side);
-      let cursor = 0;
-      for (const segment of segments) {
-        const segmentLength = segment.end - segment.start;
-        if (Math.abs(segment.centerFixed - run.fixed) <= EPSILON) {
-          let low = Math.max(segment.start, run.start);
-          let high = Math.min(segment.end, run.end);
-          if (run.start > segment.start + EPSILON) low += defaults.innerThickness / 2;
-          if (run.end < segment.end - EPSILON) high -= defaults.innerThickness / 2;
-          if (high - low > EPSILON && (!best || high - low > best.high - best.low + EPSILON)) {
-            best = { run, low, high, offsetAtLow: cursor + low - segment.start };
-          }
+    // By where they lie, whichever of the two is named first.
+    runs.sort((a, b) => Number(a.vertical) - Number(b.vertical) || a.fixed - b.fixed || a.start - b.start);
+    // The stretches the two share: free on the inner face of the room it swings into and on the wall's other face, where
+    // a wall may end sooner or a corner stand further in, so the order of the two names says nothing about where it is.
+    // A stretch runs on past the line where two merged rooms meet, but the door or opening lies in the wall of one: its
+    // `spots` are the pieces of the stretch in the wall of one room on either face.
+    interface Piece { start: number; end: number; offset: number }
+    interface Shared { run: Run; low: number; high: number; spots: Piece[]; into: Piece[]; from: Piece[] }
+    const piecesOn = (name: string, side: WallSide, fixed: number): Piece[] => {
+      const segments = segmentsFor(descendants(name), side);
+      const offsets = stretchOffsets(segments);
+      return segments.flatMap(({ start, end, centerFixed }, index) => (Math.abs(centerFixed - fixed) <= EPSILON ? [{ start, end, offset: offsets[index]! }] : []));
+    };
+    const joined = (pieces: readonly Piece[]): Array<[number, number]> => pieces.reduce<Array<[number, number]>>((all, { start, end }) => {
+      const last = all.at(-1);
+      if (last && Math.abs(last[1] - start) <= EPSILON) last[1] = end;
+      else all.push([start, end]);
+      return all;
+    }, []);
+    const shared: Shared[] = runs.flatMap((run) => {
+      const intoPieces = piecesOn(into, run.side, run.fixed);
+      const fromPieces = fromMembers ? piecesOn(from, opposite(run.side), run.fixed) : [];
+      return joined(intoPieces).flatMap(([start, end]): Shared[] => {
+        const low = Math.max(start, run.start);
+        const high = Math.min(end, run.end);
+        // Toward the outside, or steps, which have no face to measure along: clear of the wall that ends the stretch.
+        const half = defaults.innerThickness / 2;
+        const faces: Array<[number, number]> = fromPieces.length > 0 ? joined(fromPieces) : [[run.start > start + EPSILON ? low + half : low, run.end < end - EPSILON ? high - half : high]];
+        return faces.flatMap(([faceLow, faceHigh]): Shared[] => {
+          const [from, to] = [Math.max(low, faceLow), Math.min(high, faceHigh)];
+          if (to - from <= EPSILON) return [];
+          const within = ({ start: a, end: b, offset }: Piece, start = from, end = to): Piece[] => {
+            const piece = { start: Math.max(a, start), end: Math.min(b, end), offset: offset + Math.max(a, start) - a };
+            return piece.end - piece.start > EPSILON ? [piece] : [];
+          };
+          const [inner, outer] = [intoPieces.flatMap((piece) => within(piece)), fromPieces.flatMap((piece) => within(piece))];
+          return [{ run, low: from, high: to, into: inner, from: outer, spots: outer.length > 0 ? inner.flatMap((piece) => outer.flatMap((other) => within(piece, other.start, other.end))) : inner }];
+        });
+      });
+    });
+    const fits = ({ start, end }: Pick<Piece, "start" | "end">): boolean => end - start + EPSILON >= width;
+    // An opening too wide for the wall of one room may still stand across the walls of two merged rooms, seen from the
+    // other side, which check warns about.
+    const spotsOf = (stretch: Shared): { spots: Piece[]; across?: true } => stretch.spots.some(fits) || definition.openingType !== "OPENING" ? { spots: stretch.spots.filter(fits) }
+      : stretch.into.some(fits) ? { spots: stretch.into.filter(fits) }
+        : { spots: stretch.from.filter(fits), across: true };
+    // The longest it fits on.
+    const best = shared.reduce<Shared | undefined>((most, stretch) => {
+      const [here, there] = [spotsOf(stretch).spots.length > 0, most !== undefined && spotsOf(most).spots.length > 0];
+      return !most || (here && !there) || (here === there && stretch.high - stretch.low > most.high - most.low + EPSILON) ? stretch : most;
+    }, undefined);
+    // A diagonal is one stretch, used when it is longer than the longest straight one: the part free on both its faces.
+    if (diagonal) {
+      const other = [...fromMembers ?? []].map((name) => spaceByName.get(name)!).filter((member) => member.half && member.x.join() === diagonal!.room.x.join() && member.y.join() === diagonal!.room.y.join()).map(diagonalFace).find((found) => found !== undefined);
+      const along = (point: Point): number => (point.x - diagonal!.start.x) * diagonal!.along.x + (point.y - diagonal!.start.y) * diagonal!.along.y;
+      const from = other ? Math.max(0, along(other.start)) : 0;
+      const clear = (other ? Math.min(diagonal.length, along(other.start) + other.length) : diagonal.length) - from;
+      if (clear > (best ? best.high - best.low : 0) + EPSILON) {
+        if (clear + EPSILON < width) {
+          report(diagnostics, "BETWEEN_TOO_NARROW", `The wall shared by ${first} and ${second} has ${Math.round(clear)}mm clear, but the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`, definition.location);
+          return undefined;
         }
-        cursor += segmentLength;
+        const at = definition.at ?? "START";
+        const margin = Math.min(100, (clear - width) / 2);
+        const offset = from + (at === "START" ? margin : at === "END" ? clear - margin - width : (clear - width) / 2);
+        const wall = `${diagonal.room.name}_DIAGONAL`;
+        if (definition.openingType !== "DOOR" || definition.doorType) return { wall, offset };
+        const start = { x: diagonal.start.x + diagonal.along.x * offset, y: diagonal.start.y + diagonal.along.y * offset };
+        const end = { x: start.x + diagonal.along.x * width, y: start.y + diagonal.along.y * width };
+        const leftAtEnd = leftAtEndOf({ side: "DIAGONAL", normal: diagonal.inward, start, end });
+        return { wall, offset, hinge: definition.hinge ?? ((at === "END") === leftAtEnd ? "LEFT" : "RIGHT"), swing: definition.swing ?? "INWARD" };
       }
     }
-    // A diagonal is one stretch, used when it is longer than the longest straight one.
-    if (diagonal && diagonal.length > (best ? best.high - best.low : 0) + EPSILON) {
-      if (diagonal.length + EPSILON < width) {
-        report(diagnostics, "BETWEEN_TOO_NARROW", `The wall shared by ${first} and ${second} has ${Math.round(diagonal.length)}mm clear, but the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`, definition.location);
-        return undefined;
-      }
-      const at = definition.at ?? "START";
-      const margin = Math.min(100, (diagonal.length - width) / 2);
-      const offset = at === "START" ? margin : at === "END" ? diagonal.length - margin - width : (diagonal.length - width) / 2;
-      const wall = `${diagonal.room.name}_DIAGONAL`;
-      if (definition.openingType !== "DOOR" || definition.doorType) return { wall, offset };
-      const start = { x: diagonal.start.x + diagonal.along.x * offset, y: diagonal.start.y + diagonal.along.y * offset };
-      const end = { x: start.x + diagonal.along.x * width, y: start.y + diagonal.along.y * width };
-      const leftAtEnd = leftAtEndOf({ side: "DIAGONAL", normal: diagonal.inward, start, end });
-      return { wall, offset, hinge: definition.hinge ?? ((at === "END") === leftAtEnd ? "LEFT" : "RIGHT"), swing: definition.swing ?? "INWARD" };
-    }
-    const available = best ? best.high - best.low : 0;
-    if (!best || available + EPSILON < width) {
+    const { spots, across } = best ? spotsOf(best) : { spots: [] };
+    if (!best || spots.length === 0) {
+      const longest = Math.max(0, ...(best?.spots ?? []).map(({ start, end }) => end - start));
+      const whole = best ? best.high - best.low : 0;
+      const merged = best && whole + EPSILON >= width ? [...new Set([into, from].flatMap((name) => descendants(name).length > 1 ? [name] : []))] : [];
       report(
         diagnostics,
         "BETWEEN_TOO_NARROW",
-        `The wall shared by ${first} and ${second} has ${Math.round(available)}mm clear, but the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`,
+        `The wall shared by ${first} and ${second} has ${Math.round(longest)}mm clear${merged.length > 0 ? ` in the wall of one room: its ${Math.round(whole)}mm are the walls of rooms merged into ${merged.join(" and ")}, and a ${definition.openingType.toLowerCase()} lies in one of them` : ""}, ${merged.length > 0 ? "and" : "but"} the ${definition.openingType.toLowerCase()} is ${Math.round(width)}mm wide.`,
         definition.location
       );
       return undefined;
     }
     const at = definition.at ?? "START";
-    const clearance = Math.min(100, (available - width) / 2);
-    const position = at === "START" ? best.low + clearance : at === "END" ? best.high - clearance - width : (best.low + best.high - width) / 2;
-    const offset = best.offsetAtLow + position - best.low;
+    const clearance = Math.min(100, (best.high - best.low - width) / 2);
+    const wanted = at === "START" ? best.low + clearance : at === "END" ? best.high - clearance - width : (best.low + best.high - width) / 2;
+    // There, or as near as the wall of one room allows.
+    const [{ offset }] = spots.map((spot) => {
+      const position = Math.min(spot.end - width, Math.max(spot.start, wanted));
+      return { position, offset: spot.offset + position - spot.start };
+    }).sort((a, b) => Math.abs(a.position - wanted) - Math.abs(b.position - wanted) || a.position - b.position) as [{ position: number; offset: number }];
     const side = best.run.side;
-    if (definition.openingType !== "DOOR" || definition.doorType) return { wall: `${into}_${side}`, offset };
+    if (definition.openingType !== "DOOR" || definition.doorType) return across ? { wall: `${from}_${opposite(side)}`, offset } : { wall: `${into}_${side}`, offset };
     const leftAtEnd = side === "BOTTOM" || side === "RIGHT";
     const hingeAtEnd = at === "END";
     return {
@@ -2462,10 +2513,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const placed = face ? { segment: undefined, localOffset: offset } : placeOnWall(segmentsOnWall, offset, width);
     if (!placed) {
       const usable = segmentsOnWall.map((segment) => Math.round(segment.end - segment.start));
+      const offsets = stretchOffsets(segmentsOnWall);
+      // What parts the wall there, and the nearest OFFSET on either side of it.
+      const rooms = [...new Set(segmentsOnWall.map(({ room }) => room.name))];
+      const parted = segmentsOnWall.some(({ gap }) => gap !== undefined)
+        ? ` Another space has taken the rest of that side.`
+        : rooms.length > 1 ? ` These are the walls of ${rooms.slice(0, -1).join(", ")} and ${rooms.at(-1)}, merged, one after another, and a ${definition.openingType.toLowerCase()} lies in the wall of one of them.` : "";
+      const spots = parted ? segmentsOnWall.flatMap((segment, index) => {
+        const [low, high] = [offsets[index]!, offsets[index]! + segment.end - segment.start - width];
+        return high >= low - EPSILON ? [Math.ceil(low - EPSILON), Math.floor(high + EPSILON)].map((at) => Math.max(low, Math.min(high, at))) : [];
+      }) : [];
+      const nearest = [Math.max(...spots.filter((at) => at <= offset)), Math.min(...spots.filter((at) => at > offset))].filter(Number.isFinite);
       report(
         diagnostics,
         "OPENING_OUTSIDE_WALL",
-        `${definition.openingType} does not fit on ${wallName} at OFFSET ${Math.round(offset)}mm with WIDTH ${Math.round(width)}mm. Usable wall lengths: ${usable.length > 0 ? usable.map((value) => `${value}mm`).join(" + ") : "none (no wall on that side)"}.`,
+        `${definition.openingType} does not fit on ${wallName} at OFFSET ${Math.round(offset)}mm with WIDTH ${Math.round(width)}mm. Usable wall lengths: ${usable.length === 0 ? "none (no wall on that side)" : parted && segmentsOnWall.some(({ gap }) => gap !== undefined) ? segmentsOnWall.map((segment, index) => `${usable[index]}mm from OFFSET ${Math.round(offsets[index]!)}mm`).join(" and ") : usable.map((value) => `${value}mm`).join(" + ")}.${parted}${nearest.length > 0 ? ` The nearest that fits: ${nearest.map((at) => `OFFSET=${Math.round(at * 10) / 10}mm`).join(" or ")}.` : parted ? ` Make WIDTH at most ${Math.max(...usable)}mm.` : ""}`,
         definition.location
       );
       continue;
@@ -2566,16 +2628,15 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const targetSegments = segmentsFor(descendants(otherName), otherSide as WallSide);
-    let cursor = 0;
+    const targetOffsets = stretchOffsets(targetSegments);
     let target: { segment: WallSegment; offset: number } | undefined;
     // The room's stretch on this wall, not another of its walls that runs past the same place.
     const line = side === "TOP" || side === "BOTTOM" ? opening.start.y : opening.start.x;
-    for (const segment of targetSegments) {
+    for (const [index, segment] of targetSegments.entries()) {
       if (alongStart >= segment.start - EPSILON && alongStart + width <= segment.end + EPSILON
         && (!target || Math.abs(segment.centerFixed - line) < Math.abs(target.segment.centerFixed - line) - EPSILON)) {
-        target = { segment, offset: cursor + alongStart - segment.start };
+        target = { segment, offset: targetOffsets[index]! + alongStart - segment.start };
       }
-      cursor += segment.end - segment.start;
     }
     if (!target) {
       report(diagnostics, "DOOR_COUNTERPART_FIT", `${wallName} does not fit the adjoining room ${otherName}.`, definition.location);
@@ -2697,7 +2758,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const own = (side: WallSide): WallSegment[] => segmentsFor(descendants(space.name), side);
     const stretches = { TOP: own("TOP"), BOTTOM: own("BOTTOM"), LEFT: own("LEFT"), RIGHT: own("RIGHT") };
     for (const side of ["TOP", "BOTTOM", "LEFT", "RIGHT"] as const) {
-      lengths[side] = stretches[side].reduce((sum, segment) => sum + segment.end - segment.start, 0);
+      lengths[side] = stretches[side].reduce((sum, segment) => sum + (segment.gap ?? 0) + segment.end - segment.start, 0);
     }
     recordStretches(space, stretches);
     const diagonals = descendants(space.name).filter((member) => member.half).map(diagonalFace).filter((found) => found !== undefined);

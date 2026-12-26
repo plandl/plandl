@@ -3950,6 +3950,18 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     if (!rehang || rehang.hingeGap < DOOR_CORNER_GAP) continue;
     warn(plan, "DOOR_HINGE_SIDE", `${capitalize(describeOpening(swing.opening))} has its handle ${mm(rehang.handleGap)} from the wall beside it, so when it stands open its leaf sticks out into ${index.label(swing.swingsInto)}, with a pocket behind it that nobody can use. Write HINGE=${rehang.hinge} to hang it from the side by that wall, where it folds back flat against it.`, swing.opening.location, { storey: swing.opening.storey, areas: [counterClockwise(swing.area)] });
   }
+  // The same door written in both of its rooms, or twice in one, at the very same place: one of the two says nothing.
+  const written = new Map<string, ResolvedOpening>();
+  for (const opening of plan.openings) {
+    if (opening.inferred) continue;
+    const before = written.get(placeOf(opening));
+    if (!before) written.set(placeOf(opening), opening);
+    else if (before.location.line !== opening.location.line) {
+      const what = opening.type === "WINDOW" || before.component === opening.component ? describeOpening(opening) : `the ${opening.type === "DOOR" ? "door" : "opening"} between ${index.label(before.component)} and ${index.label(opening.component)}`;
+      const why = opening.type !== "WINDOW" && before.component !== opening.component ? ` ${opening.type === "DOOR" ? "A door" : "An opening"} in the wall between two rooms belongs to both, so it is written in one of them.` : "";
+      warn(plan, "OPENINGS_OVERLAP", `${capitalize(what)} is written twice at the same place, here and on line ${before.location.line}.${why} Remove one of the two.`, opening.location, { ...openingPlace(opening, before), areas: [openingOutline(opening)] });
+    }
+  }
   for (let first = 0; first < openings.length; first += 1) {
     for (let second = first + 1; second < openings.length; second += 1) {
       const a = openings[first]!;

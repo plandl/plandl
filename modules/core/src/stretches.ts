@@ -15,15 +15,26 @@ export interface WallStretch {
   fixed: number;
   /** The grid line it stands on: where its doors and windows are. */
   centerFixed: number;
+  /** How much of the same wall before it another space has taken: a void over the middle of a stair's side. OFFSET counts it. */
+  gap?: number;
+}
+
+/** The OFFSET each stretch starts at: they are laid end to end, with what another space took of a stair's side between them. */
+export function stretchOffsets(stretches: readonly Pick<WallStretch, "start" | "end" | "gap">[]): number[] {
+  let cursor = 0;
+  return stretches.map(({ start, end, gap }) => {
+    const at = cursor + (gap ?? 0);
+    cursor = at + end - start;
+    return at;
+  });
 }
 
 /** The stretch that holds `width` from `offset`, and how far along it that starts. */
-export function placeOnWall<Stretch extends Pick<WallStretch, "start" | "end">>(stretches: readonly Stretch[], offset: number, width: number): { segment: Stretch; localOffset: number } | undefined {
-  let cursor = 0;
-  for (const segment of stretches) {
-    const length = segment.end - segment.start;
-    if (offset >= cursor - EPSILON && offset + width <= cursor + length + EPSILON) return { segment, localOffset: offset - cursor };
-    cursor += length;
+export function placeOnWall<Stretch extends Pick<WallStretch, "start" | "end" | "gap">>(stretches: readonly Stretch[], offset: number, width: number): { segment: Stretch; localOffset: number } | undefined {
+  const offsets = stretchOffsets(stretches);
+  for (const [index, segment] of stretches.entries()) {
+    const at = offsets[index]!;
+    if (offset >= at - EPSILON && offset + width <= at + segment.end - segment.start + EPSILON) return { segment, localOffset: offset - at };
   }
   return undefined;
 }
@@ -33,12 +44,11 @@ export function placeOnWall<Stretch extends Pick<WallStretch, "start" | "end">>(
  * stepping where one member meets the next), runs on past that stretch's end, across the gap; whether it then stands on
  * the floor is for the caller to check.
  */
-export function runOnFromWall<Stretch extends Pick<WallStretch, "start" | "end">>(stretches: readonly Stretch[], offset: number): { segment: Stretch; localOffset: number } | undefined {
-  let cursor = 0;
-  for (const [index, segment] of stretches.entries()) {
-    const length = segment.end - segment.start;
-    if (index + 1 < stretches.length && offset >= cursor - EPSILON && offset < cursor + length - EPSILON) return { segment, localOffset: offset - cursor };
-    cursor += length;
+export function runOnFromWall<Stretch extends Pick<WallStretch, "start" | "end" | "gap">>(stretches: readonly Stretch[], offset: number): { segment: Stretch; localOffset: number } | undefined {
+  const offsets = stretchOffsets(stretches);
+  for (const [index, segment] of stretches.slice(0, -1).entries()) {
+    const at = offsets[index]!;
+    if (offset >= at - EPSILON && offset < at + segment.end - segment.start - EPSILON) return { segment, localOffset: offset - at };
   }
   return undefined;
 }
