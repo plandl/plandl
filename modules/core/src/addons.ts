@@ -206,10 +206,16 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - "type":"shed" (the default) is a lean-to, one slope at ${ROOF_SHED_PITCH} degrees falling towards "down". Without "down" it falls
   away from the house: to the side opposite the one where most of the terrace meets the house wall, "bottom" if it
   meets none. A "down" whose side is all house wall is ROOF_DOWN_TO_WALL. "flat" is flat, with no parapet. "hip" and
-  "gable" (gables at the short ends) are at ${ROOF_PITCH} degrees. "pitch" and "overhang" as for the storey's roof; "overhang" is
+  "gable" are at ${ROOF_PITCH} degrees. "pitch" and "overhang" as for the storey's roof; "overhang" is
   how far the roof reaches past the terrace's ground, ${TERRACE_ROOF_OVERHANG}mm by default, or 0 where the terrace meets another
   covered terrace. "flat" takes no "pitch", "overhang" or "down"; "hip" and "gable" no "down"; none
   takes "gables".
+- A "gable" roof "over" a terrace against the house has its gable on the front, opposite the side where most of the
+  terrace meets the house wall, and its ridge runs straight out from that wall. In a corner of the house it is half a
+  gable, rising to the side wall. Between two house walls that face each other the ridge runs from wall to wall. Standing
+  free it has gables at its short ends. A terrace with one open side or none has no place for a gable
+  (ROOF_GABLE_NOT_EAVE): write "shed" or "flat". The wider the front, the flatter the roof is made to pass under the
+  house's eaves, so over a wide, shallow terrace write "shed".
 - Either roof covers the terrace's ground (see WALLS) and stands on ${CARPORT_POST}mm posts along its open edges, as a carport's: one at
   each end of an open edge, except where a wall of the house meets it and carries the roof, and more between them so no
   span is over ${TERRACE_POST_SPACING / 1000}m. Your own columns replace them: an open edge with a column on its grid line rests on its
@@ -227,7 +233,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - A roof "over" a terrace whose cells the storey above covers is ROOF_NOTHING_TO_COVER: that storey's floor is its
   roof.
 - Errors: a roof "over" or "covers" that names no terrace on its storey, two roofs over one terrace, a terrace in
-  "covers" apart from the rooms that roof covers, "covers" with "over", and a lean-to falling towards the house wall.
+  "covers" apart from the rooms that roof covers, "covers" with "over", a lean-to falling towards the house wall, and a
+  "gable" roof "over" a terrace with fewer than two open sides.
 - plandl orient turns "down". A carport's roof is written in the carport (see BUILDINGS, CARPORTS AND POOLS).`,
     sources: [`Covered terraces: ${TERRACE_ROOF_SOURCE}`]
   },

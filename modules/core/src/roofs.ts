@@ -672,11 +672,38 @@ export function shedEaves(rings: readonly (readonly Point[])[], kinds: readonly 
 }
 
 /**
- * Which edges of a terrace roof slope up from their eave: every open edge, or for a lean-to those its slope falls to.
+ * The open edges of a GABLE roof over a terrace against the house that end in a gable: the front, opposite the side where
+ * most of the terrace meets the house, and any other edge parallel to it, so the ridge runs straight out from the wall
+ * and the roof slopes up from the open sides between. None for a terrace standing free, whose gables are at its short
+ * ends, nor where the front is a wall too or nothing would be left to slope.
+ */
+export function terraceGables(rings: readonly (readonly Point[])[], kinds: readonly (readonly RoofEdgeKind[])[]): Set<string> {
+  const edges = rings.flatMap((ring, r) => ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    return { key: `${r}:${i}`, out: facing(a, b), length: Math.hypot(b.x - a.x, b.y - a.y), open: kinds[r]![i] === "eave" };
+  }));
+  let house: Point | undefined;
+  let most = 1;
+  for (const [, side] of ROOF_GROUND_SIDES) {
+    const along = edges.reduce((sum, { out, length, open }) => sum + (open ? 0 : length * Math.max(0, out.x * side.x + out.y * side.y)), 0);
+    if (along > most + 1) [house, most] = [side, along];
+  }
+  if (!house) return new Set();
+  const { x, y } = house;
+  const across = edges.filter(({ out, open }) => open && Math.abs(out.x * x + out.y * y) > 0.999);
+  const front = across.some(({ out }) => out.x * x + out.y * y < 0);
+  const slopes = edges.filter(({ open }) => open).length > across.length;
+  return new Set(front && slopes ? across.map(({ key }) => key) : []);
+}
+
+/**
+ * Which edges of a terrace roof slope up from their eave: every open edge, for a lean-to those its slope falls to, and for a
+ * GABLE roof against the house those that are no gable.
  */
 export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
   if (type === "SHED") return shedEaves(rings, kinds, down);
-  return kinds.map((ring) => ring.map((kind) => type !== "FLAT" && kind === "eave"));
+  const gables = type === "GABLE" ? terraceGables(rings, kinds) : new Set<string>();
+  return kinds.map((ring, r) => ring.map((kind, i) => type !== "FLAT" && kind === "eave" && !gables.has(`${r}:${i}`)));
 }
 
 /**
@@ -795,11 +822,33 @@ function fitTerraceRoof(
 }
 
 /**
- * The checks on roofs over terraces that need the storeys: a ROOF OVER a terrace whose cells the storey above
- * stands over completely, whose floor is its roof already.
+ * The checks on roofs over terraces that need their shape or the storeys: a GABLE roof over a terrace with fewer than two
+ * open sides, which leaves no place for a gable, and a ROOF OVER a terrace whose cells the storey above stands over
+ * completely, whose floor is its roof already.
  */
 export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  const open = new Map<ResolvedRoom, Set<WallName>>();
+  for (const { terrace, rings, kinds } of terraceRoofs(plan)) {
+    if (terrace.roof?.type !== "GABLE" || !terrace.roof.location) continue;
+    const sides = open.get(terrace) ?? new Set<WallName>();
+    open.set(terrace, sides);
+    rings.forEach((ring, r) => ring.forEach((a, i) => {
+      if (kinds[r]![i] === "eave") sides.add(sideOf(a, ring[(i + 1) % ring.length]!));
+    }));
+  }
+  for (const [{ name, roof }, sides] of open) {
+    if (sides.size > 1) continue;
+    const [side] = sides;
+    diagnostics.push({
+      code: "ROOF_GABLE_NOT_EAVE",
+      message: `ROOF OVER=${name} TYPE=GABLE has no place for a gable: ${side
+        ? `${name} is open on 1 side, ${side}, and has walls of the house on the others, so its roof is one slope falling towards ${side}. Write TYPE=SHED DOWN=${side}.`
+        : `${name} has walls of the house on every side, with none for a slope to fall to. Write TYPE=FLAT.`}`,
+      severity: "error",
+      location: roof!.location!
+    });
+  }
   if (!plan.storeys) return diagnostics;
   plan.storeys.forEach((storey, index) => {
     const upper = plan.storeys![index + 1];

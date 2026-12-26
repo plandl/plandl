@@ -1,9 +1,9 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — roofs over what a storey really holds: a stair whose
-// cells another space has taken, and a shed roof cut off by a diagonal wall.
+// cells another space has taken, a shed roof cut off by a diagonal wall, and where the gable over a terrace goes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkRoofs, resolveSource, roofOutlines } from "@plandl/core/internal";
-import { roofShapes } from "@plandl/core/geometry";
+import { checkRoofs, resolveSource, roofOutlines, terraceRoofs } from "@plandl/core/internal";
+import { roofShape, roofShapes } from "@plandl/core/geometry";
 
 const resolve = (house) => resolveSource(JSON.stringify({ version: "1.0", "plan:House": house })).plan;
 const errors = (plan) => plan.diagnostics.filter(({ severity }) => severity === "error").map(({ code, message }) => [code, message]);
@@ -167,4 +167,62 @@ test("beside a bay, where the house goes on past them, the diagonals keep slopes
     roof: { type: "shed" }
   });
   assert.equal(slopes(plan).eaves.length, 5);
+});
+
+// --- the gable over a terrace ---
+
+/** A house and a porch with a gable roof, and its roof as it is drawn: the edges that end in a gable. */
+function porch(house, roof = {}) {
+  const plan = load({ ...house, "roof:Porch": { over: "Porch", type: "gable", ...roof } });
+  const [cover] = terraceRoofs(plan);
+  const settings = { type: cover.type, pitch: cover.pitch, overhang: cover.overhang, thickness: cover.thickness, down: cover.down, gables: [], leanToRise: Infinity, open: true };
+  const shape = roofShape(cover.rings, cover.kinds, [], [], 0, cover.eaves, settings, new Set());
+  const side = (key) => {
+    const [r, i] = key.split(":").map(Number);
+    const [a, b] = [cover.rings[r][i], cover.rings[r][(i + 1) % cover.rings[r].length]];
+    return a.x === b.x ? (b.y > a.y ? "right" : "left") : b.x > a.x ? "bottom" : "top";
+  };
+  // It is drawn as high as its heights were worked out for, which keep it under the house's eaves.
+  assert.ok(Math.abs(shape.ridge + shape.lift - cover.top) < 1, `${shape.ridge + shape.lift} is not ${cover.top}`);
+  if (cover.limit !== undefined) assert.ok(cover.top <= cover.limit + 1e-6);
+  return { cover, shape, gables: [...shape.gables].map(side).sort() };
+}
+const against = (width, depth) => ({ grid: { lines_x: [width], lines_y: [depth, depth + 5000] }, "terrace:Porch": at([0, 1], [0, 1]), "room:Room": at([0, 1], [1, 2]) });
+
+test("over a terrace against the house the gable is on its front, however shallow", () => {
+  for (const [width, depth] of [[2000, 1000], [2000, 2500], [8000, 2500]]) {
+    const { shape, gables, cover } = porch(against(width, depth));
+    assert.deepEqual(gables, ["bottom"], `${width} x ${depth}`);
+    assert.ok(cover.pitch > 0);
+    // Two slopes, from the sides.
+    assert.equal(shape.weights.flat().filter((weight) => weight > 0).length, 2);
+  }
+});
+
+test("in a corner of the house it is half a gable, and between two walls the ridge runs from wall to wall", () => {
+  const corner = porch({ grid: { lines_x: [4000, 8000], lines_y: [3000, 8000] }, "terrace:Porch": at([1, 2], [0, 1]), "room:Room": at([0, 2], [1, 2], { merge: ["Side"] }), "room:Side": at([0, 1], [0, 1]) });
+  assert.deepEqual(corner.gables, ["bottom"]);
+  assert.equal(corner.shape.weights.flat().filter((weight) => weight > 0).length, 1);
+  const between = porch({ grid: { lines_x: [4000, 7000, 11000], lines_y: [5000] }, "terrace:Porch": at([1, 2], [0, 1]), "room:Left": at([0, 1], [0, 1]), "room:Right": at([2, 3], [0, 1]) });
+  assert.deepEqual(between.gables, []);
+  assert.equal(between.shape.weights.flat().filter((weight) => weight > 0).length, 2);
+});
+
+test("past the ends of the house wall the gable has its like at the back; free of the house it has two short ends", () => {
+  const past = porch({ grid: { lines_x: [1000, 7000, 8000], lines_y: [2500, 8000] }, "terrace:Porch": at([0, 3], [0, 1]), "room:Room": at([1, 2], [1, 2]) });
+  assert.deepEqual(past.gables, ["bottom", "top", "top"]);
+  const free = porch({ grid: { lines_x: [5000, 8000, 13000], lines_y: [3000] }, "room:Room": at([0, 1], [0, 1]), "terrace:Porch": at([2, 3], [0, 1]) });
+  assert.deepEqual(free.gables, ["left", "right"]);
+});
+
+test("a gable roof over a terrace with one open side or none is an error that says what to write", () => {
+  const notch = { grid: { lines_x: [3000, 6000, 9000], lines_y: [2500, 7000] }, "terrace:Porch": at([1, 2], [0, 1]), "room:A": at([0, 1], [0, 1]), "room:B": at([2, 3], [0, 1]), "room:C": at([0, 3], [1, 2]) };
+  const court = { ...notch, grid: { lines_x: [3000, 6000, 9000], lines_y: [2500, 5000, 7000] }, "terrace:Porch": at([1, 2], [1, 2]), "room:A": at([0, 1], [0, 3]), "room:B": at([2, 3], [0, 3]), "room:C": at([1, 2], [2, 3]), "room:D": at([1, 2], [0, 1]) };
+  assert.deepEqual(errors(resolve({ ...notch, "roof:Porch": { over: "Porch", type: "gable" } })), [["ROOF_GABLE_NOT_EAVE",
+    "\"roof:…\":{\"over\":\"Porch\",\"type\":\"gable\"} has no place for a gable: Porch is open on 1 side, bottom, and has walls of the house on the others, so its roof is one slope falling towards bottom. Write \"type\":\"shed\",\"down\":\"bottom\"."]]);
+  load({ ...notch, "roof:Porch": { over: "Porch", type: "shed", down: "bottom" } });
+  const [[code, message]] = errors(resolve({ ...court, "roof:Porch": { over: "Porch", type: "gable" } }));
+  assert.equal(code, "ROOF_GABLE_NOT_EAVE");
+  assert.match(message, /every side.*Write "type":"flat"\.$/);
+  load({ ...court, "roof:Porch": { over: "Porch", type: "flat" } });
 });

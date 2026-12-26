@@ -1,6 +1,6 @@
 import { DEFAULT_STOREY_HEIGHT, ROOF_OVERHANG } from "./defaults.js";
 import { WINDOW_SILL } from "./heights.js";
-import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines, shedEaves } from "./roofs.js";
+import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines, shedEaves, terraceGables } from "./roofs.js";
 import type { RoofEdgeKind } from "./roofs.js";
 import { offsetRingsWithSources, straightSkeleton } from "./skeleton.js";
 import type { OffsetRing, SkeletonResult } from "./skeleton.js";
@@ -177,11 +177,14 @@ export function roofShape(
   const none = new Set<string>();
   // First with a 45° slope (rise = run), to see the shape: its height is the deepest run from any eave.
   const probe = straightSkeleton(eaves, { weights: weightsFor(eaveRings, none, 1) });
-  // The gables: those the ROOF line names, or for a GABLE roof without them, the ends chosen here. A shed roof's
-  // sides are gables already.
+  // The gables: those the ROOF line names, or for a GABLE roof without them, the ends chosen here, and over a terrace
+  // against the house its front. A shed roof's sides are gables already.
   let gables: ReadonlySet<string> = none;
   if (type !== "SHED" && named.size > 0) gables = named;
-  else if (type === "GABLE") gables = chooseGables(eaveRings, eaveKinds, probe.ends);
+  else if (type === "GABLE") {
+    const front = options.open ? terraceGables(outline, kinds) : none;
+    gables = front.size > 0 ? front : chooseGables(eaveRings, eaveKinds, probe.ends);
+  }
   shape.gables = gables;
   const run = (gables.size > 0 ? straightSkeleton(eaves, { weights: weightsFor(eaveRings, gables, 1) }) : probe).height;
   if (leans) {
