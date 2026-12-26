@@ -206,10 +206,18 @@ test("the drive to a garage is checked as one to a carport is, and one good driv
     // 3 m wide without a "width"; whichever path is written first.
     assert.deepEqual([found(street), found({ ...field, ...street }), found({ ...street, ...field })], [[], [], []], name);
   }
-  // A garage with a door for people has its path there, and that is a walk.
+  // Beside a door for people a garage's drive still goes to its garage door, whichever is written first; a house has its
+  // own front door, and a walk to it.
   const side = structuredClone(plan);
   side["plan:Garage"]["door:Side"] = { between: ["outside", "Garage"], side: "left", width: 900 };
-  assert.deepEqual(codes(drive({ "building:Garage": { plan: "Garage", at: [4000, 5000] } }, { "path:1": { from: "Field", to: "Garage", width: 1200 } }, {}, side)).filter((code) => /DRIVE/.test(code)), []);
+  const garage = drive({ "building:Garage": { plan: "Garage", at: [4000, 5000] } }, { "path:1": { from: "Street", to: "Garage" } }, {}, side);
+  assert.deepEqual([garage.sockets[0].entrance.side, garage.paths[0].width], ["BOTTOM", 3000]);
+  side["plan:Garage"].grid.lines_x.push(8000);
+  side["plan:Garage"]["room:Living"] = { x: [1, 2], y: [0, 1] };
+  side["plan:Garage"]["door:Front"] = { between: ["outside", "Living"], side: "top", width: 900 };
+  side["plan:Garage"]["door:In"] = { between: ["Living", "Garage"], width: 900 };
+  const house = drive({ "building:Garage": { plan: "Garage", at: [4000, 5000] } }, { "path:1": { from: "Street", to: "Garage" } }, {}, side);
+  assert.deepEqual([house.sockets[0].entrance.side, house.paths[0].width, codes(house).filter((code) => /DRIVE/.test(code))], ["TOP", 1200, []]);
 });
 
 test("a carport's and a pool's label is what their own plan is called", () => {

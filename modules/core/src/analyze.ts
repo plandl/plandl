@@ -181,7 +181,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   PATH_TOO_NARROW: { plots: `a path is narrower than ${WALKWAY_MIN_WIDTH}mm` },
   PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a path (a tree on its trunk)" },
   BUILDING_NO_PATH: { buildings: "no path leads from a gate, directly or through other buildings, to a building's front door, a carport or a pool" },
-  PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or to a building whose only way in is a garage door, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm, or none that wide leads to the ramp of a garage in a basement` },
+  PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or to a building with no door but a garage's, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm, or none that wide leads to the ramp of a garage in a basement` },
   DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport or a garage starts at a gate whose edge has \"beyond\" something other than \"road\"" },
   CIRCULATION_SHARE: `circulation rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {

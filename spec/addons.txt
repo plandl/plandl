@@ -540,7 +540,7 @@ ADD-ON: BUILDINGS, CARPORTS AND POOLS ON A PLOT
   CARPORT_TOO_SMALL       a carport is smaller inside than 3 x 5.5m, the least for one car; on a plot, than 3m across its "entrance" side and 5.5m deep from it
   CARPORT_NO_ENTRY        a carport has no side with a way in at least 2400mm wide between its posts
   BUILDING_NO_PATH        no path leads from a gate, directly or through other buildings, to a building's front door, a carport or a pool
-  PLOT_NO_DRIVEWAY        the path to a carport, or to a building whose only way in is a garage door, or the gate it starts at, is narrower than 3000mm, or none that wide leads to the ramp of a garage in a basement
+  PLOT_NO_DRIVEWAY        the path to a carport, or to a building with no door but a garage's, or the gate it starts at, is narrower than 3000mm, or none that wide leads to the ramp of a garage in a basement
   DRIVE_NOT_FROM_ROAD     the drive to a carport or a garage starts at a gate whose edge has "beyond" something other than "road"
   FURNITURE_OVERLAP       a carport's car stands on a post of its roof
   CLEARANCE_BLOCKED       a post of a carport's roof stands in the clear floor its car needs
