@@ -131,68 +131,49 @@ function clearSpan(run: Edge, standing: ReadonlyArray<readonly Point[]>): number
   return Math.max(longest, run.to - cursor);
 }
 
-/**
- * A roof on posts to frame: its terrace's members, the longest span, whether the storey's own roof covers it, and how
- * high its underside is over a post, mm (none for a carport, which shares no post with a terrace in line with it).
- */
+/** A roof on posts to frame: its terrace's members, the longest span, and how high its underside is over a post, mm. */
 export interface FramedRoof {
   members: ResolvedRoom[];
   spacing: number;
-  joined?: boolean;
-  heightOver?: (post: readonly Point[]) => number;
+  heightOver: (post: readonly Point[]) => number;
+  /** A carport shares no post with a terrace in line with it. */
+  carport?: boolean;
 }
 
 /**
- * How high a roof stands beside others: one that leans on the house comes down under its eaves (roofs.ts), one that
- * stands free does not, and a terrace under the house's roof has the storey's ceiling.
- */
-function standsHigh({ members, joined }: FramedRoof): number {
-  if (joined) return 2;
-  return members.some((member) => member.outline?.edges.some((edge) => edge.beyond === "BUILDING")) ? 0 : 1;
-}
-
-/**
- * The frames of a storey's roofs on posts (carportFrame), in their order. A roof whose edge has a small step needs no
- * post of its own there beside another: where two roofs meet the higher one's stays, which passes the lower one's edge
- * on its way up, or the other one's of two as high; and at two steps in a row its own next one does. A post stays all
- * the same where a span would be longer than `spacing` without it.
- *
- * Where two covered terraces meet in line, their edges running on with no step, each has a post at the end of its own,
- * side by side. One is enough there too, again the one that reaches higher.
+ * The frames of a storey's roofs on posts (carportFrame), in their order. Where two roofs meet, at a small step in an
+ * edge or in line, their edges running on with no step, each would have a post at the end of its own, side by side or
+ * nearly. One is enough: the one that reaches higher, which passes the lower roof's edge on its way up. At two steps in
+ * a row a roof needs only one of its own, too. A post stays all the same where a span would be longer than `spacing`
+ * without it.
  */
 export function carportFrames(roofs: readonly FramedRoof[], columns: FrameColumn[] = [], ways: ReadonlyArray<{ start: Point; end: Point }> = [], walls: readonly (readonly Point[])[] = []): ResolvedCarport[] {
-  const frames = roofs.map((roof) => ({ ...frameOf(roof.members, roof.spacing, columns, ways, walls), high: standsHigh(roof), spacing: roof.spacing }));
+  const frames = roofs.map((roof) => ({ ...frameOf(roof.members, roof.spacing, columns, ways, walls), roof }));
   const others = [...columns.map(({ column }) => column.outline), ...walls];
-  /** Takes a post away, unless a span would be too long without it: of its own roof, or of another resting on it. */
-  const drop = (frame: typeof frames[number], post: Point[]): void => {
+  const standing = frames.flatMap((frame) => frame.posts.map((post) => ({ frame, post, stepped: frame.stepped.includes(post) })));
+  type Standing = typeof standing[number];
+  const near = (a: Standing, b: Standing): boolean => a.stepped || b.stepped
+    ? beside(a.post, b.post)
+    : a.frame !== b.frame && !a.frame.roof.carport && !b.frame.roof.carport && touching(a.post, b.post);
+  // The lowest first; of two as high, the one at a step, then the one further to the lower left, so the order the
+  // terraces are written in does not matter.
+  const shared = standing.flatMap((own) => {
+    const beside = standing.filter((other) => other !== own && near(own, other));
+    return beside.length > 0 ? [{ ...own, own, beside, height: Math.round(own.frame.roof.heightOver(own.post)) }] : [];
+  }).sort((p, q) => p.height - q.height || Number(q.stepped) - Number(p.stepped) || p.post[0]!.x - q.post[0]!.x || p.post[0]!.y - q.post[0]!.y);
+  const heights = new Map(shared.map(({ own, height }) => [own, height]));
+  /** Takes a post away where another beside it does for it, unless a span would be too long: of its own roof, or of another resting on it. */
+  const share = ({ frame, post, stepped, beside, height }: typeof shared[number]): void => {
+    if (!frame.posts.includes(post)) return;
+    if (!beside.some((other) => other.frame.posts.includes(other.post) && (other.frame === frame ? stepped : heights.get(other)! >= height))) return;
     const now = [...others, ...frames.flatMap(({ posts }) => posts)];
     const without = now.filter((body) => body !== post);
-    if (frames.some(({ runs, spacing }) => runs.some((run) => clearSpan(run, without) > spacing + EPSILON && clearSpan(run, now) <= spacing + EPSILON))) return;
+    if (frames.some(({ runs, roof: { spacing } }) => runs.some((run) => clearSpan(run, without) > spacing + EPSILON && clearSpan(run, now) <= spacing + EPSILON))) return;
     frame.posts = frame.posts.filter((own) => own !== post);
   };
-  // From the lower left, so the order the terraces are written in does not matter.
-  const stepped = frames.flatMap((frame) => frame.stepped.map((post) => ({ frame, post })))
-    .sort((p, q) => p.post[0]!.x - q.post[0]!.x || p.post[0]!.y - q.post[0]!.y);
-  for (const { frame, post } of stepped) {
-    // One that has gone already takes no other with it.
-    if (!frame.posts.includes(post)) continue;
-    const near = (standing: Point[]): boolean => standing !== post && beside(standing, post);
-    for (const lower of frames.filter(({ high }) => high < frame.high)) for (const standing of lower.posts.filter(near)) drop(lower, standing);
-    if (frames.some(({ high, posts }) => high >= frame.high && posts.some(near))) drop(frame, post);
-  }
-  // Two in line: the posts that stand beside another roof's, the lowest first, then from the lower left.
-  const all = frames.flatMap((frame, index) => frame.posts.map((post) => ({ frame, post, heightOver: roofs[index]!.heightOver })));
-  const sideBySide = all.flatMap(({ frame, post, heightOver }) => {
-    const others = all.filter((other) => other.frame !== frame && other.heightOver && touching(other.post, post));
-    return heightOver && others.length > 0 ? [{ frame, post, others, height: Math.round(heightOver(post)) }] : [];
-  }).sort((p, q) => p.height - q.height || p.post[0]!.x - q.post[0]!.x || p.post[0]!.y - q.post[0]!.y);
-  const heights = new Map(sideBySide.map(({ post, height }) => [post, height]));
-  const share = ({ frame, post, others, height }: typeof sideBySide[number]): void => {
-    if (others.some((other) => other.frame.posts.includes(other.post) && heights.get(other.post)! >= height)) drop(frame, post);
-  };
-  sideBySide.forEach(share);
+  shared.forEach(share);
   // Of two as high, the other one where a span needed the first.
-  sideBySide.toReversed().forEach(share);
+  shared.toReversed().forEach(share);
   return frames.map(({ posts, entry }) => ({ posts, entry }));
 }
 

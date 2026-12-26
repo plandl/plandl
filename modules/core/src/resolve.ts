@@ -1342,7 +1342,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       const shape = shapes.find(({ rings }) => insidePolygon(middle, rings[0]!)) ?? shapes[0];
       return shape ? terraceRoofHeight(shape, middle) : 0;
     };
-    framed.push({ root, members, spacing, joined: joins, ...(carport ? {} : { heightOver }) });
+    framed.push({ root, members, spacing, heightOver, carport });
     if (carport) root.carport = { posts: [], entry: 0 };
     if (joins) {
       root.roof = {

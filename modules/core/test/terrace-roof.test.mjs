@@ -351,8 +351,10 @@ test("where two covered terraces meet at a small step, one post stands there", (
 });
 
 test("the post two covered terraces share is the one of the higher roof", () => {
-  // The Veranda leans on the house, so it is the lower one; under the house's own roof it is the higher.
-  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF COVERS=[Veranda]", "ROOF OVER=Deck"), 3880, 2940), [["Veranda", 3760, 2880]]);
+  // The Veranda leans on the house, so it is the lower one; under the house's own roof, up at the ceiling, it is higher
+  // than a flat roof over the Deck, but not than a sloping one's high side.
+  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF COVERS=[Veranda]", "ROOF OVER=Deck TYPE=FLAT"), 3880, 2940), [["Veranda", 3760, 2880]]);
+  assert.deepEqual(postsNear(plan(...STEPPED, "ROOF COVERS=[Veranda]", "ROOF OVER=Deck"), 3880, 2940), [["Deck", 3880, 2880]]);
   // A Deck against the house, and a free Pavilion whose lower edge steps where the Deck ends, at X = 8120.
   const source = plan(
     STEPPED[0], "GRID LINES_X=[4m,6m,8m,12m] LINES_Y=[4m,7m]", "ROOM NAME=Living TYPE=LIVING X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=BOTTOM WIDTH=1m",
@@ -361,6 +363,26 @@ test("the post two covered terraces share is the one of the higher roof", () => 
   const eaves = Object.fromEntries(terraceRoofs(resolve(source)).map((shape) => [shape.terrace.name, shape.eaves]));
   assert.ok(eaves.Pavilion > eaves.Deck);
   assert.deepEqual(postsNear(source, 8120, 3940), [["Pavilion", 8120, 3880]]);
+});
+
+test("at a small step no roof hangs past the post it shares, whichever way the two fall", () => {
+  // Both lean on the house, and the Deck's front meets the side of the longer Porch, whose edge steps in there.
+  const source = (porch, deck) => plan(
+    STEPPED[0], "GRID LINES_X=[4.5m,9m] LINES_Y=[2m,6m,10m]", "ROOM NAME=Living TYPE=LIVING X=[0,2] Y=[2,3]", "DOOR BETWEEN=[OUTSIDE,Living] SIDE=TOP WIDTH=1m",
+    "TERRACE NAME=Porch X=[0,1] Y=[0,2]", "TERRACE NAME=Deck X=[1,2] Y=[1,2]", `ROOF OVER=Porch${porch}`, `ROOF OVER=Deck${deck}`
+  );
+  const slopes = ["", " DOWN=LEFT", " DOWN=RIGHT", " TYPE=FLAT", " TYPE=HIP", " TYPE=GABLE"];
+  for (const porch of slopes) for (const deck of slopes.filter((slope) => slope !== " DOWN=LEFT")) {
+    const resolved = resolve(source(porch, deck));
+    const shapes = Object.fromEntries(terraceRoofs(resolved).map((shape) => [shape.terrace.name, shape]));
+    const near = resolved.terraces.flatMap(({ name, roof }) => roof.posts.map((post) => ({ name, at: { x: (post[0].x + post[2].x) / 2, y: (post[0].y + post[2].y) / 2 } })))
+      .filter(({ at }) => Math.abs(at.x - 4560) < 200 && Math.abs(at.y - 1940) < 200);
+    assert.equal(near.length, 1, `${porch} ${deck}`);
+    const [{ name, at }] = near;
+    // Both have a corner at (4620, 1880), the Porch's to its left and the Deck's to its right.
+    const needed = Math.max(terraceRoofHeight(shapes.Porch, { x: 4560, y: 1940 }), terraceRoofHeight(shapes.Deck, { x: 4680, y: 1940 }));
+    assert.ok(terraceRoofHeight(shapes[name], at) >= needed - 25, `${porch} ${deck}: ${name} ${terraceRoofHeight(shapes[name], at)} ${needed}`);
+  }
 });
 
 test("of the posts at small steps in a row, one stays, and no span grows past 4.5m", () => {
