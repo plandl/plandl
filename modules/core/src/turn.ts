@@ -53,11 +53,11 @@ export function backSide(item: Pick<ResolvedFurniture, "side" | "rotate">): Wall
 }
 
 /** An end of a piece as drawn: the way it lies from the piece's middle, or most nearly does. */
-export function endAsDrawn(item: Pick<ResolvedFurniture, "side" | "rotate">, end: FurnitureEnd): "left" | "right" | "lower" | "upper" {
-  const along = item.side === "TOP" || item.side === "BOTTOM" ? { x: 1, y: 0 } : { x: 0, y: 1 };
-  const { x, y } = turnVector(along, item.rotate ?? 0);
+export function endAsDrawn(item: Pick<ResolvedFurniture, "footprint">, end: FurnitureEnd): "left" | "right" | "lower" | "upper" {
+  const [origin, alongEnd] = item.footprint as [Point, Point];
+  const { x, y } = { x: alongEnd.x - origin.x, y: alongEnd.y - origin.y };
   const way = end === "END" ? 1 : -1;
-  if (Math.abs(x) >= Math.abs(y)) return x * way > 0 ? "right" : "left";
+  if (Math.abs(x) >= Math.abs(y) - 1e-3) return x * way > 0 ? "right" : "left";
   return y * way > 0 ? "upper" : "lower";
 }
 

@@ -22,6 +22,8 @@ export type PlacedPlanResult =
       diagnostics: Diagnostic[];
       /** Its PLOT line, when it is a plot spec itself, which no socket can take. */
       nested?: SourceLocation;
+      /** The caller's own plan for this building, whatever the file names: plandl check --building House=house.plandl.json. */
+      given?: true;
       /** The placed plan mirrored and turned as the BUILDING line says. Present when it has no errors and is not nested. */
       plan?: ResolvedPlan;
     }

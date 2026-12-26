@@ -201,7 +201,7 @@ test("a carport and a pool are sockets core fills itself: a car under a roof on 
     const parked = resolve(lot(`CARPORT NAME=Port WIDTH=${size.replace(",", " DEPTH=")} AT=(2m,2m)`)).plans.find(({ name }) => name === "Port").plan.furniture.find(({ type }) => type === "CAR");
     assert.deepEqual([parked.width, parked.depth], [width, depth], size);
   }
-  assert.match(messages(resolve(lot("CARPORT NAME=Port WIDTH=2.4m DEPTH=5m AT=(2m,2m)")), "CARPORT_TOO_SMALL")[0], /2.4m x 5m/);
+  assert.match(messages(resolve(lot("CARPORT NAME=Port WIDTH=2.4m DEPTH=5m AT=(2m,2m)")), "CARPORT_TOO_SMALL")[0], /2.4m wide and 5m deep/);
   assert.deepEqual(codes(resolve(lot("POOL NAME=Pool WIDTH=300mm DEPTH=300mm AT=(10m,10m) DECK=0")), "error"), ["INVALID_SIZE"]);
 });
 

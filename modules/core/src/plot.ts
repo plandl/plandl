@@ -1,6 +1,6 @@
 import { turnFootprint } from "./turn.js";
-import { BARBECUE_HOUSE_DISTANCE, CARPORT_TWO_CARS, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_CLEARANCES, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, tableChairs, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
-import { polygonDistance } from "./analyze.js";
+import { BARBECUE_HOUSE_DISTANCE, CARPORT_MIN_SIZE, CARPORT_TWO_CARS, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_CLEARANCES, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, tableChairs, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { checkLand, polygonDistance } from "./analyze.js";
 import { fitCarportRoofs } from "./carport-roofs.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
@@ -46,8 +46,9 @@ import { SPEC_VERSION } from "./version.js";
 // Late-bound: plot.ts and resolve.ts import each other, so these are used only inside functions.
 import { parseLines } from "./parser/parser.js";
 import { orientPlacedSource } from "./parser/orient.js";
+import { formatString } from "./names.js";
 import { planIdSync } from "./plan-id.js";
-import { resolvePlan } from "./resolve.js";
+import { landClearance, resolvePlan, wallPoints } from "./resolve.js";
 
 // A plot spec: the land, a polygon with a fence round it, gates in the fence, sockets the buildings plug into, paths
 // routed between gates, the sockets' entrances and their terraces, and the plants and garden furniture. Buildings are plans of their
@@ -211,6 +212,7 @@ function carsAcross(across: number, deep: number): { offsets: number[]; width: n
 /** The building a CARPORT or POOL line stands for: a plan core writes and resolves itself. */
 function builtinSource(definition: SocketDefinition, size: [number, number], deck: number, roof?: RoofDefinition): string {
   const name = definition.name;
+  const label = definition.label === undefined ? "" : ` LABEL=${formatString(definition.label)}`;
   const grid = (length: number): string => `${Math.round(length - 2 * GROUND_REACH)}mm`;
   if (definition.socketType === "CARPORT") {
     // The cars park nose to the side away from the way in.
@@ -224,7 +226,7 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
     return [
       `VERSION ${SPEC_VERSION}`,
       `GRID LINES_X=[${grid(size[0])}] LINES_Y=[${grid(size[1])}]`,
-      `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]`,
+      `TERRACE NAME=${name} TYPE=CARPORT X=[0,1] Y=[0,1]${label}`,
       ...cars.offsets.map((offset) => `CAR WALL=${name}_${back} OFFSET=${Math.round(offset)}mm PADDING=${Math.round(Math.min(700, Math.max(0, deep - carDepth - 100)))}mm WIDTH=${Math.round(cars.width)}mm DEPTH=${Math.round(carDepth)}mm`),
       roof ? roofSource(name, roof) : "",
       ""
@@ -233,7 +235,7 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
   return [
     `VERSION ${SPEC_VERSION}`,
     `GRID LINES_X=[${grid(size[0] + 2 * deck)}] LINES_Y=[${grid(size[1] + 2 * deck)}]`,
-    `TERRACE NAME=${name} X=[0,1] Y=[0,1]`,
+    `TERRACE NAME=${name} X=[0,1] Y=[0,1]${label}`,
     `POOL WALL=${name}_BOTTOM OFFSET=${deck}mm PADDING=${deck}mm WIDTH=${size[0]}mm DEPTH=${size[1]}mm${definition.steps ? ` STEPS=${definition.steps}` : ""}`,
     ""
   ].join("\n");
@@ -241,12 +243,12 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
 
 /**
  * The front door of a building plugged into a socket, in the plot's coordinates: of the doors from a room of its first
- * storey to the outside or to a terrace, a hall's first and a garage's last; of those as fitting, the one on the side
+ * storey to the outside or to a terrace, a hall's first, a garage's after every other room's and a garage door last; of those as fitting, the one on the side
  * ENTRANCE names, then one to the outside before one to a terrace, then the widest, then the lowest and leftmost,
  * whatever order they are written in. `point` is where the way in meets the open ground: the outer face of its wall, the edge of the terrace it
  * opens onto, or the foot of the steps up to it. Undefined for a building without one.
  */
-function frontDoor(plan: ResolvedPlan, offset: Point, ground: readonly Point[][], preferred: WallSide | undefined): { side: WallSide; point: Point; foot?: Point; terrace?: string } | undefined {
+function frontDoor(plan: ResolvedPlan, offset: Point, ground: readonly Point[][], preferred: WallSide | undefined): { side: WallSide; point: Point; foot?: Point; terrace?: string; garage?: true } | undefined {
   const storey = groundStorey(plan);
   const part = storey ? storeyPlan(plan, storey.name) : plan;
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
@@ -267,14 +269,14 @@ function frontDoor(plan: ResolvedPlan, offset: Point, ground: readonly Point[][]
     const side = sideOf(out);
     const middle = { x: (opening.start.x + opening.end.x) / 2 + offset.x, y: (opening.start.y + opening.end.y) / 2 + offset.y };
     // Each counts for more than all that follow it.
-    const rank = (opening.overhead || indoor.roomType === "GARAGE" ? -16 : 0) + (opening.type === "OPENING" ? -8 : 0)
+    const rank = (opening.overhead ? -32 : 0) + (indoor.roomType === "GARAGE" ? -16 : 0) + (opening.type === "OPENING" ? -8 : 0)
       + (indoor.roomType === "CIRCULATION" ? 4 : 0) + (side === preferred ? 2 : 0) + (outdoor === "OUTSIDE" ? 1 : 0);
     found.push({ side, middle, rank, opening, ...(outdoor === "OUTSIDE" ? {} : { terrace: outdoor }) });
   });
   found.sort((a, b) => b.rank - a.rank || b.opening.width - a.opening.width || a.middle.y - b.middle.y || a.middle.x - b.middle.x);
   const door = found[0];
   if (!door) return undefined;
-  const straight = { side: door.side, ...wayOut(door.middle, door.side, ground), ...(door.terrace === undefined ? {} : { terrace: door.terrace }) };
+  const straight = { side: door.side, ...wayOut(door.middle, door.side, ground), ...(door.terrace === undefined ? {} : { terrace: door.terrace }), ...(door.opening.overhead ? { garage: true as const } : {}) };
   if (!part.steps) return straight;
   // Where steps go up to the front door, or to its terrace, the way in is at their foot: those on the door's own side
   // first, then the nearest.
@@ -537,6 +539,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const doorFeet = new Map<string, Point>();
   /** The terrace a building's front door opens onto, by the building's name. */
   const doorTerraces = new Map<string, string>();
+  /** The garage buildings: those whose way in is a garage door, for want of any other. A path to one is a drive. */
+  const garages = new Set<string>();
+  /** The buildings whose plan was not found: they stand empty, and nothing more is said of what their plan would have. */
+  const unfound = new Set<string>();
   const failed = new Set<string>();
   const visiting = new Set<string>();
   const placeSocket = (definition: SocketDefinition): ResolvedSocket | undefined => {
@@ -582,7 +588,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     let source = "";
     let hash = definition.hash ?? "";
     let childBounds: Bounds | undefined;
-    if (definition.socketType === "BUILDING" && definition.plan !== undefined) {
+    // Whether the plan is the one the plot names, not another the caller tries in its place.
+    let own = true;
+    const found = definition.socketType === "BUILDING" ? options.placed?.(definition) : undefined;
+    if (definition.socketType === "BUILDING" && definition.plan !== undefined && !found?.found) {
       const entry = embedded.get(definition.plan);
       if (!entry) {
         report(diagnostics, "UNKNOWN_PLAN", `${what} names "plan":"${definition.plan}", but this file has no "plan:${definition.plan}".${didYouMean(definition.plan, embedded.keys())} Add the plan to the file, next to the plot, or name one it has.`, definition.location);
@@ -609,21 +618,23 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       hash = planIdSync(entry.source);
       childBounds = child.grid ? outerBounds(child.grid) : undefined;
     } else if (definition.socketType === "BUILDING") {
-      const found = options.placed?.(definition) ?? (definition.hash ? { found: false as const, searched: "" } : { found: false as const, empty: true as const });
-      if (!found.found && "empty" in found) {
-        // An empty socket keeps its WIDTH and DEPTH.
-      } else if (!found.found) {
+      if (!found?.found) {
+        // An empty socket keeps its WIDTH and DEPTH, and so does one whose plan is not found.
+        if (definition.hash) {
+          unfound.add(definition.name);
         report(
           diagnostics,
           "PLAN_NOT_FOUND",
           !options.placed
             ? `${what}: the plan with HASH=${definition.hash} cannot be looked up here, since this tool reads one plan on its own. Check the plot with the plandl CLI (plandl check), which finds the plans by their hash.`
-            : `${what}: no plan has HASH=${definition.hash}. Looked ${found.searched}. A plan's hash changes with every edit to it: run plandl hash on the building's file and write what it prints in HASH.`,
+            : `${what}: no plan has HASH=${definition.hash}. Looked ${found && "searched" in found ? found.searched : ""}. A plan's hash changes with every edit to it: run plandl hash on the building's file and write what it prints in HASH.`,
           definition.location
         );
-        return undefined;
+        }
       } else {
+        own = !found.given;
         const label = `${definition.name} (${found.source})`;
+        const rehash = own ? "; the fixed plan has a new hash, so update HASH" : "";
         if (found.nested) {
           report(diagnostics, "PLAN_NESTED", `${what}: ${label} is a file with a plot, on line ${found.nested.line}. A BUILDING is built to a plan of a building alone, which has a GRID.`, definition.location);
           return undefined;
@@ -634,7 +645,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
             diagnostics,
             "PLAN_INVALID",
             childErrors.length > 0
-              ? `${what}: ${label} has ${childErrors.length} error${childErrors.length === 1 ? "" : "s"}, so it cannot be placed. The first is ${firstOf(childErrors)} Run plandl check on it and fix them; the fixed plan has a new hash, so update HASH.`
+              ? `${what}: ${label} has ${childErrors.length} error${childErrors.length === 1 ? "" : "s"}, so it cannot be placed. The first is ${firstOf(childErrors)} Run plandl check on it and fix them${rehash}.`
               : `${what}: ${label} could not be mirrored or turned as written. Check it with plandl orient on its file; place it unturned meanwhile.`,
             definition.location
           );
@@ -642,7 +653,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         }
         const childWarnings = found.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
         if (childWarnings.length > 0) {
-          warn(diagnostics, "PLAN_WARNINGS", `${what}: ${label} has ${childWarnings.length} warning${childWarnings.length === 1 ? "" : "s"}. The first is ${firstOf(childWarnings)} Run plandl check on it to see them all; the fixed plan has a new hash, so update HASH.`, definition.location);
+          warn(diagnostics, "PLAN_WARNINGS", `${what}: ${label} has ${childWarnings.length} warning${childWarnings.length === 1 ? "" : "s"}. The first is ${firstOf(childWarnings)} Run plandl check on it to see them all${rehash}.`, definition.location);
         }
         child = found.plan;
         source = found.source;
@@ -658,19 +669,20 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const parsed = parseLines(text, { builtin: true });
       child = resolvePlan(parsed.document, parsed.diagnostics);
       source = definition.socketType.toLowerCase();
-      const own = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && diagnostic.code !== "NO_ENTRANCE" && diagnostic.code !== "MISSING_VERSION");
+      const mine = child.diagnostics.filter((diagnostic) => diagnostic.severity !== "advice" && !["NO_ENTRANCE", "MISSING_VERSION", "CARPORT_TOO_SMALL"].includes(diagnostic.code));
       // What is wrong with its roof is told at the roof.
       const roofLine = text.split("\n").findIndex((line) => line.startsWith("ROOF ")) + 1;
-      const ofRoof = own.filter((diagnostic) => roofLine > 0 && diagnostic.location?.line === roofLine);
+      const ofRoof = mine.filter((diagnostic) => roofLine > 0 && diagnostic.location?.line === roofLine);
       if (ofRoof.length > 0) {
         diagnostics.push(...ofRoof.map((diagnostic) => ({ ...diagnostic, location: carportRoofs.get(definition.name)!.location })));
         return undefined;
       }
-      if (own.some((diagnostic) => diagnostic.severity === "error")) {
-        report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])} does not make a ${definition.socketType.toLowerCase()}: ${firstOf(own.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
+      if (mine.some((diagnostic) => diagnostic.severity === "error")) {
+        report(diagnostics, "INVALID_SIZE", `${what}: WIDTH=${metres(size[0])} DEPTH=${metres(size[1])} does not make a ${definition.socketType.toLowerCase()}: ${firstOf(mine.filter((diagnostic) => diagnostic.severity === "error"))}`, definition.location);
         return undefined;
       }
-      for (const diagnostic of own) warn(diagnostics, diagnostic.code, `${what}: ${diagnostic.message}`, definition.location);
+      if (definition.socketType === "CARPORT") checkCarportSize(definition, size);
+      for (const diagnostic of mine) warn(diagnostics, diagnostic.code, `${what}: ${diagnostic.message}`, definition.location);
       childBounds = child.grid ? outerBounds(child.grid) : undefined;
     }
 
@@ -686,15 +698,19 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     let entrance: ResolvedSocket["entrance"] | undefined;
     const offset = childBounds ? { x: socketBounds.minX - childBounds.minX, y: socketBounds.minY - childBounds.minY } : { x: 0, y: 0 };
     const moved = (pieces: Point[][]): Point[][] => pieces.map((piece) => piece.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })));
-    const own = child && definition.socketType === "BUILDING" ? buildingGround(child) : undefined;
+    if (own && childBounds && definition.size && definition.socketType === "BUILDING" && Math.max(Math.abs(width - size[0]), Math.abs(depth - size[1])) > 1) {
+      warn(diagnostics, "BUILDING_SIZE_MISMATCH", `${what} says WIDTH=${metres(size[0])} DEPTH=${metres(size[1])}, but the plan it is built to is ${metres(width)} x ${metres(depth)} outside its walls${definition.rotate % 180 === 90 ? ", turned as it stands" : ""}, and takes that ground. Write WIDTH=${metres(width)} DEPTH=${metres(depth)}${definition.plan === undefined ? "" : ", or leave them out"}.`, definition.location);
+    }
+    const covered = child && definition.socketType === "BUILDING" ? buildingGround(child) : undefined;
     const all = [boxPoints(socketBounds)];
-    const covers: BuildingGround = own ? { indoor: moved(own.indoor), ground: moved(own.ground), whole: moved(own.whole) } : { indoor: definition.socketType === "BUILDING" ? all : [], ground: all, whole: all };
+    const covers: BuildingGround = covered ? { indoor: moved(covered.indoor), ground: moved(covered.ground), whole: moved(covered.whole) } : { indoor: definition.socketType === "BUILDING" ? all : [], ground: all, whole: all };
     grounds.set(definition.name, covers);
     if (child && definition.socketType === "BUILDING") {
       const door = frontDoor(child, offset, covers.ground, definition.entrance);
       if (door?.foot) doorFeet.set(definition.name, door.foot);
       if (door) entrance = { side: door.side, point: door.point, door: true };
       if (door?.terrace !== undefined) doorTerraces.set(definition.name, door.terrace);
+      if (door?.garage) garages.add(definition.name);
     }
     if (!entrance) {
       const line = sideLine(socketBounds, written);
@@ -753,6 +769,18 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       });
     }
     return resolved;
+  }
+
+  /** A car drives into a carport at its way in, so it lies along that depth, whichever side of the carport is the longer. */
+  function checkCarportSize(definition: SocketDefinition, size: [number, number]): void {
+    const upright = definition.entrance === undefined || definition.entrance === "TOP" || definition.entrance === "BOTTOM";
+    const [across, deep] = upright ? size : [size[1], size[0]];
+    const { narrow, long } = CARPORT_MIN_SIZE;
+    if (across + EPSILON >= narrow && deep + EPSILON >= long) return;
+    const entrance = definition.entrance ?? "BOTTOM";
+    const [w, d] = upright ? [Math.max(across, narrow), Math.max(deep, long)] : [Math.max(deep, long), Math.max(across, narrow)];
+    const turned = deep + EPSILON >= narrow && across + EPSILON >= long ? ` Or let the car in at another side, with ENTRANCE=${upright ? "LEFT or ENTRANCE=RIGHT" : "BOTTOM or ENTRANCE=TOP"}.` : "";
+    warn(diagnostics, "CARPORT_TOO_SMALL", `CARPORT ${definition.name} is too small for a car: from its ${entrance.toLowerCase()} side, where the car drives in, it is ${metres(across)} wide and ${metres(deep)} deep, and one car needs at least ${metres(narrow)} x ${metres(long)}: a 1.8m car with room to open its doors, and 4.7m long with room to walk round it. Make it WIDTH=${metres(w)} DEPTH=${metres(d)}.${turned}`, definition.location);
   }
 
   /** The paving round a socket, a band `width` wide on every side, on the plot's land. */
@@ -884,6 +912,14 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   // Plants and furniture placed AT a point, from the fence or from a socket; then the paths round them; then what is
   // placed along the paths.
   const furniture: Array<{ item: ResolvedFurniture; ground: Bounds; definition: LandDefinition }> = [];
+  // The walls that stand on the land: those of each building's ground storey, and all of one without a plan.
+  const walls: Point[][] = placed.filter((socket) => socket.type === "BUILDING").flatMap((socket) => {
+    const placement = placements.find((candidate) => candidate.name === socket.name);
+    if (!placement) return [boxPoints(socket.bounds)];
+    const storey = groundStorey(placement.plan)?.name;
+    return placement.plan.walls.filter((wall) => wall.thickness > 0 && wall.storey === storey)
+      .map((wall) => wallPoints(wall).map((point) => ({ x: point.x + placement.offset.x, y: point.y + placement.offset.y })));
+  });
   const sideNames = new Map<string, { kind: "socket"; socket: ResolvedSocket } | { kind: "path"; path: ResolvedPath }>();
   for (const socket of placed) sideNames.set(socket.name, { kind: "socket", socket });
   const pathFirst = (definition: LandDefinition): boolean => {
@@ -973,7 +1009,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   };
   const pathWidth = (definition: PathDefinition): number => {
     const target = sockets.get(definition.to) ?? sockets.get(definition.from);
-    return definition.width ? length(definition.width, "PATH WIDTH", []) : target?.type === "CARPORT" ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
+    return definition.width ? length(definition.width, "PATH WIDTH", []) : target && (target.type === "CARPORT" || garages.has(target.name)) ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
   };
   const obstacles = (): Bounds[] => [...placed.flatMap((socket) => groundOf(socket).map(boxed)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => ramp.ground)), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => steps.ground)), ...furniture.map((entry) => entry.ground)];
 
@@ -1058,6 +1094,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       report(diagnostics, "UNKNOWN_PATH_END", `${label} starts and ends at ${definition.from}. Lead it from a gate to a building, or from one building to another.`, definition.location);
       continue;
     }
+    if ([definition.from, definition.to].some((name) => terraceRef(name) && unfound.has(endBase(name)))) continue;
     const refused = [definition.from, definition.to].map((name) => terraceProblem(name)).find((problem) => problem !== undefined);
     if (refused) {
       report(diagnostics, refused.code, `${label}: ${refused.message}`, definition.location);
@@ -1249,6 +1286,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       location: definition.location
     };
+    item.clearance = landClearance(item, walls);
     furniture.push({ item, ground, definition });
   }
 
@@ -1257,8 +1295,28 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const paved = [...placed.flatMap(groundOf), ...boxesOn(({ ramps }) => ramps), ...boxesOn(({ steps }) => steps), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paving];
   plot.gardenArea = Math.max(0, plot.area - coveredArea(clipToPlot(paved)));
 
-  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })), doorTerraces, grounds);
+  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })), doorTerraces, grounds, garages);
+  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkLand(plan, furniture.map(({ item }) => item), { walls, at: landAt(), stands });
   return plan;
+
+  function landAt(): Map<ResolvedFurniture, Point> {
+    return new Map(furniture.flatMap(({ item, definition }) => (definition.at ? [[item, { x: mm(definition.at.x), y: mm(definition.at.y) }] as const] : [])));
+  }
+
+  /** Whether a piece may be moved there: onto the land, off the buildings and the paths, and still along what it stands along. */
+  function stands(item: ResolvedFurniture, by: number, _out: number, body: Point[][]): boolean {
+    const { definition } = furniture.find((entry) => entry.item === item)!;
+    if (!definition.at && by !== 0) {
+      const side = /^(.*)_(TOP|BOTTOM|LEFT|RIGHT)$/.exec(item.wall);
+      const socket = side ? sockets.get(side[1]!) : undefined;
+      const edge = /^EDGE(\d+)$/.exec(item.wall);
+      // Along a path a piece turns with it, so no move along one is worked out.
+      const run = edge ? edges[Number(edge[1]) - 1]!.length : socket ? sideLine(socket.bounds, side![2] as WallSide).length : 0;
+      if (item.offset + by + item.width > run + EPSILON) return false;
+    }
+    const taken = [...placed.flatMap(groundOf), ...boxesOn(({ ramps }) => ramps), ...boxesOn(({ steps }) => steps), ...paving];
+    return body.every((outline) => convexInside(outline, points)) && !overlapping(taken, body);
+  }
 }
 
 /** The terraces of a building's ground storey. */
@@ -1280,7 +1338,7 @@ function netArea(plan: ResolvedPlan): number {
 }
 
 /** The warnings of a plot spec: gates, paths to every building, drives, and what stands on the paths. */
-function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>, doorTerraces: ReadonlyMap<string, string>, grounds: ReadonlyMap<string, BuildingGround>): void {
+function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>, doorTerraces: ReadonlyMap<string, string>, grounds: ReadonlyMap<string, BuildingGround>, garages: ReadonlySet<string>): void {
   const plot = plan.plot!;
   const diagnostics = plan.diagnostics;
   const sockets = plan.sockets ?? [];
@@ -1319,10 +1377,11 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
     if (reached.has(socket.name) || gates.length === 0) continue;
     const gate = gates.find((candidate) => candidate.name) ?? gates[0]!;
     const gateName = gate.name ?? "Front";
+    const drives = socket.type === "CARPORT" || garages.has(socket.name);
     warn(
       diagnostics,
       "BUILDING_NO_PATH",
-      `No path leads from a gate to ${socket.type} ${socket.name}'s ${socket.type === "CARPORT" ? "way in" : "entrance"}, so ${socket.type === "CARPORT" ? "no car can drive in" : "people walk over the garden to reach it"}. Add PATH FROM=${gateName} TO=${socket.name}${socket.type === "CARPORT" ? ` WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}` : ""}${gate.name ? "" : ", and give the gate on line " + gate.location.line + " NAME=Front"}.`,
+      `No path leads from a gate to ${socket.type} ${socket.name}'s ${socket.type === "CARPORT" ? "way in" : garages.has(socket.name) ? "garage door" : "entrance"}, so ${drives ? "no car can drive in" : "people walk over the garden to reach it"}. Add PATH FROM=${gateName} TO=${socket.name}${drives ? ` WIDTH=${metres(DRIVEWAY_GATE_MIN_WIDTH)}` : ""}${gate.name ? "" : ", and give the gate on line " + gate.location.line + " NAME=Front"}.`,
       socket.location
     );
   }
@@ -1350,19 +1409,28 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
     }
   }
 
-  // A carport, or a ramp, is driven into from a road, through a gate and along a drive a car's width.
-  for (const socket of sockets.filter((candidate) => candidate.type === "CARPORT" || candidate.ramps)) {
-    const drive = paths.find((path) => (path.to === socket.name || path.from === socket.name) && (socket.type === "CARPORT" || path.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH));
-    if (!drive) continue;
-    const target = socket.type === "CARPORT" ? `CARPORT ${socket.name}` : `${socket.name}'s ramp`;
+  // A carport, a garage or a ramp is driven into from a road, through a gate and along a drive a car's width. Of
+  // several paths to one, one good drive is enough, and the others are walks.
+  const drivesIn = (socket: ResolvedSocket): boolean => socket.type === "CARPORT" || garages.has(socket.name);
+  const problemOf = (drive: ResolvedPath, target: string): { rank: number; report?: () => void } => {
     const gate = gates.find((candidate) => candidate.name !== undefined && (candidate.name === drive.from || candidate.name === drive.to));
+    const least = metres(DRIVEWAY_GATE_MIN_WIDTH);
     if (drive.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
-      warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to ${target} is ${metres(drive.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, drive.location);
-    } else if (gate && gate.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
-      warn(diagnostics, "PLOT_NO_DRIVEWAY", `GATE ${gate.name}, where the drive to ${target} starts, is ${metres(gate.width)} wide, and a car needs ${metres(DRIVEWAY_GATE_MIN_WIDTH)}: make its WIDTH at least ${metres(DRIVEWAY_GATE_MIN_WIDTH)}.`, gate.location);
-    } else if (gate && plot.edges[gate.edge - 1]!.beyond && plot.edges[gate.edge - 1]!.beyond !== "ROAD") {
-      warn(diagnostics, "DRIVE_NOT_FROM_ROAD", `The drive to ${target} starts at GATE ${gate.name}, on edge ${gate.edge}, past which is ${plot.edges[gate.edge - 1]!.beyond!.toLowerCase().replace("neighbour", "a neighbour's plot")}, not a road. Put the gate on an edge with BEYOND=ROAD.`, gate.location);
+      return { rank: 3, report: () => warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to ${target} is ${metres(drive.width)} wide, and a car needs ${least}: make its WIDTH at least ${least}.`, drive.location) };
     }
+    if (gate && gate.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
+      return { rank: 2, report: () => warn(diagnostics, "PLOT_NO_DRIVEWAY", `GATE ${gate.name}, where the drive to ${target} starts, is ${metres(gate.width)} wide, and a car needs ${least}: make its WIDTH at least ${least}.`, gate.location) };
+    }
+    const beyond = gate && plot.edges[gate.edge - 1]!.beyond;
+    if (gate && beyond && beyond !== "ROAD") {
+      return { rank: 1, report: () => warn(diagnostics, "DRIVE_NOT_FROM_ROAD", `The drive to ${target} starts at GATE ${gate.name}, on edge ${gate.edge}, past which is ${beyond.toLowerCase().replace("neighbour", "a neighbour's plot")}, not a road. Put the gate on an edge with BEYOND=ROAD.`, gate.location) };
+    }
+    return { rank: 0 };
+  };
+  for (const socket of sockets.filter((candidate) => drivesIn(candidate) || candidate.ramps)) {
+    const target = socket.type === "CARPORT" ? `CARPORT ${socket.name}` : garages.has(socket.name) ? `the garage door of ${socket.name}` : `${socket.name}'s ramp`;
+    paths.filter((path) => (path.to === socket.name || path.from === socket.name) && (drivesIn(socket) || path.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH))
+      .map((path) => problemOf(path, target)).sort((x, y) => x.rank - y.rank)[0]?.report?.();
   }
 
   // Nothing stands on a path; a barbecue keeps its smoke away from the buildings.

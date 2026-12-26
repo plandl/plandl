@@ -2,6 +2,7 @@
 // its front door is, and what is measured from it and from what it leaves of the land.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { planIdSync } from "@plandl/core/internal";
 import { resolveAny } from "./plans.mjs";
 
 const resolve = (source, ...rest) => resolveAny(JSON.stringify({ version: "1.0", ...source }), ...rest).plan;
@@ -107,4 +108,111 @@ test("a wall's corner past the point of a half room is no terrace floor", () => 
     "terrace:T": { x: [1, 2], y: [0, 1] }
   } });
   assert.equal(plan.terraces[0].area, 7e6);
+});
+
+test("garden furniture on a plot keeps its clearances, as on a terrace", () => {
+  const garden = (furniture, more = {}) => resolve({ "plot:Lot": { points: square(16000), "gate:Gate": { edge: 1, ...(more["path:Walk"] ? {} : { offset: 0 }) }, ...more, ...furniture }, ...(more["building:House"]?.plan ? { "plan:House": L(front) } : {}) });
+  const blocked = (plan) => plan.diagnostics.filter(({ code }) => code.startsWith("CLEARANCE_")).map(({ code, message }) => [code, message]);
+  // Loungers 100 mm apart: the one in the middle has no side to get on from. 600 mm on one side is enough.
+  const loungers = (second, third) => garden({ "lounger:1": { at: [2000, 3000], width: 700 }, "lounger:2": { at: [second, 3000], width: 700 }, "lounger:3": { at: [third, 3000], width: 700 } });
+  assert.deepEqual(blocked(loungers(2800, 3600)).map(([code]) => code), ["CLEARANCE_BLOCKED", "CLEARANCE_BLOCKED"]);
+  assert.deepEqual(blocked(loungers(3300, 4100)), []);
+  // A bush, and a tree's crown, too near a barbecue. The move said is written as the piece's place is, and it is enough.
+  const [[, bush]] = blocked(garden({ bush: { at: [5000, 3000], width: 800 }, barbecue: { at: [5800, 3000], width: 600 } }));
+  assert.match(bush, /is 100 mm from the left side of the barbecue.*"at":\[6300,3000\]/);
+  assert.deepEqual(blocked(garden({ bush: { at: [5000, 3000], width: 800 }, barbecue: { at: [6300, 3000], width: 600 } })), []);
+  assert.deepEqual(blocked(garden({ tree: { at: [5000, 3000], width: 4000 }, barbecue: { at: [6000, 3000], width: 600 } })).length, 1);
+  assert.deepEqual(blocked(garden({ tree: { at: [5000, 3000], width: 4000 }, bench: { at: [6000, 3000], width: 1500 } })), []);
+  // A bench that looks at a building's wall, and one with its back to it.
+  const house = { "building:House": { plan: "House", at: [2000, 4000] }, "path:Walk": { from: "Gate", to: "House" } };
+  const bench = (rotate) => blocked(garden({ bench: { at: [11200, 6000], width: 1500, rotate } }, house)).map(([code]) => code);
+  assert.deepEqual([bench(270), bench(90)], [["CLEARANCE_INTO_WALL"], []]);
+  // The table's sides without chairs may stand by the wall, as in a room.
+  assert.deepEqual(blocked(garden({ table: { wall: "House.right", offset: 500, padding: 100, width: 1200, depth: 800, chairs: ["front"] } }, house)), []);
+  assert.equal(blocked(garden({ table: { wall: "House.right", offset: 500, padding: 500, width: 1200, depth: 800, chairs: ["front", "back"] } }, house))[0][0], "CLEARANCE_INTO_WALL");
+});
+
+test("a start and an end are named as they are drawn, along any edge of the plot", () => {
+  // Edge 3 runs from right to left: the bush beyond the lounger's end is on its left.
+  const plan = resolve({ "plot:Lot": { points: square(12000), barbecue: { wall: "edge3", offset: 3000, padding: 1000, width: 1000 }, bush: { wall: "edge3", offset: 4100, padding: 1000, width: 800 } } });
+  assert.match(message(plan, "CLEARANCE_BLOCKED"), /from the left side of the barbecue/);
+});
+
+/** A house `width` x 4 m between its grid lines, 700 mm more outside its walls. */
+const cabin = (width = 4000) => ({ grid: { lines_x: [width], lines_y: [4000] }, "room:Room": { x: [0, 1], y: [0, 1] }, "door:1": { between: ["outside", "Room"], side: "bottom", width: 900 } });
+const site = (building, more = {}) => ({ "plot:Lot": { points: square(16000), "gate:Gate": { edge: 1 }, "building:House": { at: [3000, 3000], ...building }, "path:Walk": { from: "Gate", to: "House" } }, ...more });
+
+test("a plan given for a building stands in place of the one the file names, its own or a stored one", () => {
+  const given = JSON.stringify({ version: "1.0", "plan:Big": cabin(7000) });
+  const find = (hash, name) => (name === "House" ? { source: given, origin: "big.plandl.json" } : undefined);
+  const width = ({ bounds }) => bounds.maxX - bounds.minX;
+  const plan = resolve(site({ plan: "House" }, { "plan:House": cabin() }), find);
+  assert.deepEqual(errors(plan), []);
+  assert.equal(width(plan.sockets[0]), 7700);
+  assert.equal(plan.plans[0].source, "big.plandl.json");
+  // The plan it stands in for is still the building's, and the size written is that one's.
+  assert.deepEqual(codes(resolve(site({ plan: "House", width: 4700, depth: 4700 }, { "plan:House": cabin() }), find)), []);
+  // One with an error is not built, and says so.
+  const broken = resolve(site({ plan: "House" }, { "plan:House": cabin() }), () => ({ source: '{"version":"1.0","plan:House":{"grid":{"lines_x":[4000],"lines_y":[4000]},"room:A":{"x":[0,3],"y":[0,1]}}}', origin: "broken.plandl.json" }));
+  assert.match(message(broken, "PLAN_INVALID"), /broken\.plandl\.json/);
+  assert.doesNotMatch(message(broken, "PLAN_INVALID"), /hash/);
+});
+
+test("a building's size is its plan's: one written otherwise is a warning, and without a plan it is what stands there", () => {
+  const source = JSON.stringify({ version: "1.0", "plan:House": cabin() });
+  const hash = planIdSync(source);
+  const find = (wanted) => (wanted === hash ? { source, origin: "house.plandl.json" } : { missing: "here" });
+  assert.deepEqual(codes(resolve(site({ hash, width: 4700, depth: 4700 }), find)), []);
+  assert.match(message(resolve(site({ hash, width: 9000, depth: 4700 }), find), "BUILDING_SIZE_MISMATCH"), /Write "width":4700,"depth":4700\.$/);
+  assert.match(message(resolve(site({ plan: "House", width: 9000, depth: 4700 }, { "plan:House": cabin() })), "BUILDING_SIZE_MISMATCH"), /or leave them out/);
+  // As it stands on the plot, turned.
+  assert.deepEqual(codes(resolve(site({ plan: "House", rotate: 90, width: 4700, depth: 6700 }, { "plan:House": cabin(6000) }))), []);
+  // Not found: that one error, and what is placed by the building still finds it.
+  const missing = site({ hash: hash.replace(/^./, hash[0] === "5" ? "6" : "5"), width: 4700, depth: 4700 });
+  missing["plot:Lot"].bush = { wall: "House.right", offset: 1000, padding: 500, width: 1000 };
+  const plan = resolve(missing, find);
+  assert.deepEqual(codes(plan), ["PLAN_NOT_FOUND"]);
+  assert.deepEqual([plan.sockets[0].bounds.maxX, plan.furniture.length], [7700, 1]);
+});
+
+const drive = (what, paths, gate = {}, more = {}) => {
+  const from = (name) => Object.values(paths).some((path) => path.from === name);
+  return resolve({
+    "plot:Lot": {
+      points: square(16000), "fence:1": { edge: 1, beyond: "field" }, "fence:3": { edge: 3, beyond: "road" },
+      ...(from("Field") ? { "gate:Field": { edge: 1 } } : {}), ...(from("Street") ? { "gate:Street": { edge: 3, ...gate } } : {}), ...what, ...paths
+    },
+    ...more
+  });
+};
+
+test("a carport is measured from the side the car drives in at", () => {
+  const cars = (width, depth, entrance) => message(drive({ "carport:Cars": { width, depth, at: [4000, 4000], ...(entrance ? { entrance } : {}) } }, { path: { from: "Street", to: "Cars" } }), "CARPORT_TOO_SMALL");
+  assert.match(cars(6000, 3000), /6000 mm wide and 3000 mm deep.*"width":6000,"depth":5500.*"entrance":"left"/);
+  assert.equal(cars(6000, 3000, "left"), "");
+  assert.equal(cars(3000, 5500), "");
+  assert.match(cars(3000, 5500, "right"), /5500 mm wide and 3000 mm deep.*"width":5500,"depth":5500.*"entrance":"bottom"/);
+});
+
+test("the drive to a garage is checked as one to a carport is, and one good drive is enough", () => {
+  const plan = { "plan:Garage": { grid: { lines_x: [4000], lines_y: [6200] }, "room:Garage": { x: [0, 1], y: [0, 1], type: "garage", door: { wall: "bottom", offset: 700, width: 2500, type: "sectional" } } } };
+  for (const [what, name] of [[{ "building:Garage": { plan: "Garage", at: [4000, 5000] } }, "Garage"], [{ "carport:Cars": { width: 3500, depth: 6000, at: [4000, 5000] } }, "Cars"]]) {
+    const found = (paths, gate) => codes(drive(what, paths, gate, name === "Garage" ? plan : {})).filter((code) => /DRIVE/.test(code));
+    const field = { "path:1": { from: "Field", to: name, width: 2000 } };
+    const street = { "path:2": { from: "Street", to: name } };
+    assert.deepEqual(found(field), ["PLOT_NO_DRIVEWAY"], name);
+    assert.deepEqual(found({ "path:1": { from: "Field", to: name } }), ["DRIVE_NOT_FROM_ROAD"], name);
+    assert.deepEqual(found(street, { offset: 2000, width: 1200 }), ["PLOT_NO_DRIVEWAY"], name);
+    // 3 m wide without a "width"; whichever path is written first.
+    assert.deepEqual([found(street), found({ ...field, ...street }), found({ ...street, ...field })], [[], [], []], name);
+  }
+  // A garage with a door for people has its path there, and that is a walk.
+  const side = structuredClone(plan);
+  side["plan:Garage"]["door:Side"] = { between: ["outside", "Garage"], side: "left", width: 900 };
+  assert.deepEqual(codes(drive({ "building:Garage": { plan: "Garage", at: [4000, 5000] } }, { "path:1": { from: "Field", to: "Garage", width: 1200 } }, {}, side)).filter((code) => /DRIVE/.test(code)), []);
+});
+
+test("a carport's and a pool's label is what their own plan is called", () => {
+  const plan = drive({ "carport:Cars": { width: 3500, depth: 6000, at: [4000, 4000], label: "Covered parking" }, "pool:Tub": { width: 2000, depth: 2000, at: [9000, 4000], label: "Hot tub" } }, { "path:1": { from: "Street", to: "Cars" }, "path:2": { from: "Cars", to: "Tub" } });
+  assert.deepEqual(plan.plans.map((placement) => placement.plan.terraces[0].label), ["Covered parking", "Hot tub"]);
 });

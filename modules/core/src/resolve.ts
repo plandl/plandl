@@ -354,8 +354,14 @@ function furnitureClearance(
   return result;
 }
 
+/** The clear floor a piece needs on a plot's land, where only the buildings' walls cut the free ground round it short. */
+export function landClearance(item: ResolvedFurniture, walls: readonly Point[][]): ResolvedClearance[] {
+  const open: FreeWall = { start: Infinity, end: Infinity, back: Infinity };
+  return furnitureClearance(item, clearanceRule(item).depth, undefined, freeOfPartitions(item, walls.map((footprint) => ({ footprint })), open));
+}
+
 /** The free wall round a piece, cut short by the partitions standing on that side of it. */
-function freeOfPartitions(item: ResolvedFurniture, partitions: readonly ResolvedPartition[], room: FreeWall): FreeWall {
+function freeOfPartitions(item: ResolvedFurniture, partitions: ReadonlyArray<Pick<ResolvedPartition, "footprint">>, room: FreeWall): FreeWall {
   const free = { ...room };
   const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
   for (const partition of partitions) {

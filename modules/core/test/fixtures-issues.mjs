@@ -43,6 +43,8 @@ export const UNPLACED = {
 
 /** A plan for every warning that has a place. */
 export const PLACED = {
+  // A building placed by a plan of another size than it says.
+  BUILDING_SIZE_MISMATCH: lot("BUILDING NAME=Shed WIDTH=9m DEPTH=9m AT=(3m,3m) PLAN=Store", "PLAN NAME=Store", "GRID LINES_X=[3m] LINES_Y=[3m]", "ROOM NAME=Store TYPE=STORAGE X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Store] SIDE=BOTTOM WIDTH=900mm"),
   // A radio group of one option: the wardrobe is always there, and outlined.
   OPTION_ALWAYS_PICKED: room("", "WARDROBE WALL=Room_TOP OFFSET=1m WIDTH=1.6m OPTION=Wardrobe GROUP=Storage"),
   UNREACHABLE_ROOM: flat(doors[1]),

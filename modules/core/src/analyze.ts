@@ -168,7 +168,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   ROOM_TOO_SMALL: "a typed room is below its minimum area or width",
   BATHROOM_NARROW: `a bathroom is narrower than the usual ${BATHROOM_USUAL_WIDTH}mm, so its fixtures fit only with the toilet and the shower or bath at opposite ends`,
   BEDROOM_SMALL_FOR_BED: `a bedroom with a bed ${DOUBLE_BED_WIDTH}mm+ wide, or two beds, is under the UK's ${BEDROOM_SIZES.double.area / 1e6} m² and ${m(BEDROOM_SIZES.double.width)} (one ${m(BEDROOM_SIZES.double.main)} in a home with a kitchen)`,
-  CARPORT_TOO_SMALL: { buildings: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car` },
+  CARPORT_TOO_SMALL: { buildings: `a carport is smaller inside than ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m, the least for one car; on a plot, than ${CARPORT_MIN_SIZE.narrow / 1000}m across its "entrance" side and ${CARPORT_MIN_SIZE.long / 1000}m deep from it` },
   CARPORT_NO_ENTRY: { buildings: `a carport has no side with a way in at least ${CARPORT_MIN_ENTRY}mm wide between its posts` },
   SAUNA_DOOR_OPENS_IN: "a door swings into a sauna; a sauna door opens outward, so a bather who faints cannot block it",
   SAUNA_NO_SHOWER: "no space next to a sauna, through its doors and openings, has a shower",
@@ -181,8 +181,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   PATH_TOO_NARROW: { plots: `a path is narrower than ${WALKWAY_MIN_WIDTH}mm` },
   PATH_BLOCKED: { plots: "a plant or a piece of garden furniture stands on a path (a tree on its trunk)" },
   BUILDING_NO_PATH: { buildings: "no path leads from a gate, directly or through other buildings, to a building's front door, a carport or a pool" },
-  PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm, or none that wide leads to the ramp of a garage in a basement` },
-  DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport starts at a gate whose edge has \"beyond\" something other than \"road\"" },
+  PLOT_NO_DRIVEWAY: { buildings: `the path to a carport, or to a building whose only way in is a garage door, or the gate it starts at, is narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm, or none that wide leads to the ramp of a garage in a basement` },
+  DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport or a garage starts at a gate whose edge has \"beyond\" something other than \"road\"" },
   CIRCULATION_SHARE: `circulation rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {
     main: "two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a \"tall\":true mirror overlaps any piece",
@@ -264,6 +264,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   CHIMNEY_STACK_TALL: { fireplaces: "a chimney leaves the roof so low beside a higher roof that its stack must stand more than 4.5 times its least width above the roof" },
   OPTION_ALWAYS_PICKED: { options: "a \"pick\":\"one\" group of options has only one, so it is always picked" },
   PLAN_WARNINGS: { buildings: "the plan a building takes by its \"hash\" has warnings of its own" },
+  BUILDING_SIZE_MISMATCH: { buildings: "a building's \"width\" and \"depth\" are not the outer size of the plan it is built to" },
   UNUSED_PLAN: { buildings: "a plan of a plot's file is the plan of no building" },
   INFER_MISMATCH: "a value written in \"inferred\" differs from what the compiler computes"
 };
@@ -2712,7 +2713,37 @@ function hangDoors(plan: ResolvedPlan): void {
   }
 }
 
-function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): void {
+/** The land a plot's furniture stands on, for checkLand. */
+export interface Land {
+  /** The buildings' walls round their ground storeys, each a convex outline. */
+  walls: Point[][];
+  /** The pieces that stand AT a point. */
+  at: ReadonlyMap<ResolvedFurniture, Point>;
+  /** Whether a piece could stand `by` further along what it stands along and `out` further from it, on these outlines. */
+  stands: (item: ResolvedFurniture, by: number, out: number, body: Point[][]) => boolean;
+}
+
+/**
+ * The clear floor round the plants and furniture of a plot, checked as on a terrace: nothing else that stands on the land
+ * may be in it, nor a building's wall. A barbecue keeps further from a building than its clearance, which checkPlot says.
+ */
+export function checkLand(plan: ResolvedPlan, furniture: readonly ResolvedFurniture[], land: Land): void {
+  // On the open land everything is in one place, whatever it stands along. One AT a point moves along x and y.
+  const at = new Map<ResolvedFurniture, Point>();
+  const pieces = furniture.map((item): ResolvedFurniture => {
+    const point = land.at.get(item);
+    const piece = { ...item, room: "", ...(point ? { offset: point.x, padding: point.y } : {}) };
+    if (point) at.set(piece, point);
+    return piece;
+  });
+  const source = new Map(pieces.map((piece, index) => [piece, furniture[index]!]));
+  const open: ResolvedPlan = { ...plan, plot: undefined, sockets: undefined, plans: undefined, paths: undefined, rooms: [], terraces: [], stairs: [], voids: [], walls: [], openings: [], connections: [], furniture: pieces, diagnostics: [] };
+  checkCollisions(open, [], { ...land, at, stands: (item, by, out, body) => land.stands(source.get(item) ?? item, by, out, body) });
+  const barbecues = new Set(furniture.filter(({ type }) => type === "BARBECUE").map(({ location }) => location));
+  plan.diagnostics.push(...open.diagnostics.filter(({ code, location }) => code === "CLEARANCE_BLOCKED" || (code === "CLEARANCE_INTO_WALL" && !(location && barbecues.has(location)))));
+}
+
+function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], land?: Land): void {
   const index = indexSpaces(plan);
   const gridLocation = plan.grid?.location;
   const openings = physicalOpenings(plan);
@@ -2735,7 +2766,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     ...(plan.shafts ?? []).map((shaft) => ({ area: shaft.footprint, describe: describeShaft(shaft, storeyName), shaft })),
     ...partitions.map((partition) => ({ area: partition.footprint, describe: describePartition(partition), partition }))
   ];
-  const solidWalls = plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
+  const solidWalls = land?.walls ?? plan.walls.filter((wall) => wall.thickness > 0).map(wallPoints);
   // A partition is a wall to what stands or swings beside it, and a high solid or glass one to a shower or a bath.
   const besideWalls = [...solidWalls, ...partitions.map(({ footprint }) => footprint)];
   const cornerWalls = [...solidWalls, ...partitions.filter(standsAsWall).map(({ footprint }) => footprint)];
@@ -2789,6 +2820,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
   const fits = (item: ResolvedFurniture, by: number, out: number): boolean => {
     if (item.offset + by < -1 || item.padding + out < -1) return false;
     const moved = mover(item, by, out);
+    if (land && !land.stands(item, by, out, [moved(item.footprint)])) return false;
     const root = index.root(item.room);
     // Before its turn a piece stands square to its wall, and its OFFSET and WIDTH must be on that wall.
     if (root && item.rotate) {
@@ -2809,6 +2841,10 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
         && others.every((other) => overlapOf([clear], occupied(other)) <= Math.max(OVERLAP_TOLERANCE, overlapOf([area], occupied(other))));
     });
   };
+  /** How a move `by` along its wall and `out` from it is written: its new OFFSET, or its PADDING, or on a plot its AT. */
+  const placed = (item: ResolvedFurniture, by: number, out: number): string => land?.at.has(item)
+    ? `AT=(${mm(item.offset + by)},${mm(item.padding + out)})`
+    : by !== 0 ? `OFFSET=${mm(item.offset + by)}` : `PADDING=${mm(Math.max(0, item.padding + out))}`;
   /** Where points lie in a piece's own frame: `a` along its wall from where it stands, `d` into the room from its back. */
   const frameOf = (item: ResolvedFurniture): ((point: Point) => { a: number; d: number }) => {
     const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
@@ -2872,7 +2908,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
     // A move of more than MOVE_LIMIT is a new plan for the room, not a fix.
     return candidates.filter(([by, out]) => (by !== 0 || out !== 0) && Math.abs(by) + Math.abs(out) <= MOVE_LIMIT && clear([by, out]) && fits(item, by, out))
       .sort((x, y) => Math.abs(x[0] + x[1]) - Math.abs(y[0] + y[1]))
-      .map(([by, out]) => by !== 0 ? `OFFSET=${mm(item.offset + by)}` : `PADDING=${mm(Math.max(0, item.padding + out))}`)
+      .map(([by, out]) => placed(item, by, out))
       .filter((move, at, all) => all.indexOf(move) === at);
   };
   /** The shortest moves that take a turned piece's clearances off every wall, along the wall it is placed from or out from it. */
@@ -2884,7 +2920,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
         const [by, out] = along ? [to - from, 0] : [0, to - from];
         const move = mover(item, by, out);
         if (item.clearance.some(({ area }) => solidWalls.some((wall) => overlapArea(move(area), wall) > OVERLAP_TOLERANCE)) || !fits(item, by, out)) continue;
-        found.push({ by: Math.abs(to - from), text: `${along ? "OFFSET" : "PADDING"}=${mm(to)}` });
+        found.push({ by: Math.abs(to - from), text: placed(item, by, out) });
         break;
       }
     }
@@ -3704,7 +3740,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[]): vo
       const shift: [by: number, out: number] = clearance.where === "FRONT" ? [0, -short] : clearance.where === "BACK" ? [0, short] : clearance.where === "START" ? [short, 0] : [-short, 0];
       const moves = item?.rotate ? moveIt(movesIntoOpen(item)).replace(/\.$/, "") || undefined
         : item && ahead !== Infinity && !clearance.where.includes("_") && fits(item, ...shift)
-        ? `Move it ${mm(short)} away from that wall: ${shift[0] === 0 ? `PADDING=${mm(item.padding + shift[1])}` : `OFFSET=${mm(item.offset + shift[0])}`}` : undefined;
+        ? `Move it ${mm(short)} away from that wall: ${placed(item, ...shift)}` : undefined;
       // A table side with chairs against a wall: say how to take the chairs off that side.
       const chairSide = owner.item?.type === "TABLE" && owner.item.chairs?.includes(clearance.where as FurnitureFace);
       const stoolSide = owner.item?.stools?.side === clearance.where ? owner.item.stools : undefined;

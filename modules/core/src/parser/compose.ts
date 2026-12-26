@@ -6,6 +6,7 @@ import { parseLines } from "./parser.js";
 import { parsePlan } from "../json/plan.js";
 import { lowerPlan } from "../json/lower.js";
 import { readJson } from "../json/read.js";
+import { planIdSync } from "../plan-id.js";
 import { isObject } from "../json/keys.js";
 
 /** A found plan's text as the compiler's lines: a plan of the store is JSON. */
@@ -24,7 +25,7 @@ export interface FoundPlan {
 /**
  * Finds the plan a socket takes: by its hash, or by the socket's name when the caller was given a plan for it (plandl
  * check --building House=house.plandl). Its text, where it looked when no plan has that hash, or undefined when the
- * socket has no HASH and no plan was given for it. The CLI looks in the plot's folder, its cache and plandl.com, and
+ * socket has no HASH and no plan was given for it. One the plot builds to its own "plan" is asked for too, by its name. The CLI looks in the plot's folder, its cache and plandl.com, and
  * checks every text against its hash before returning it.
  */
 export type PlanFinder = (hash: string | undefined, socket: string) => FoundPlan | { missing: string } | undefined;
@@ -50,7 +51,8 @@ export function placementOptions(find: PlanFinder): ResolveOptions {
         written.set(result.source, entry);
       }
       if (!entry || "missing" in entry) return { found: false, empty: true };
-      const base = { found: true as const, source: entry.found.origin, diagnostics: entry.plan.diagnostics };
+      const named = definition.hash !== undefined && planIdSync(given.source) === definition.hash;
+      const base = { found: true as const, source: entry.found.origin, diagnostics: entry.plan.diagnostics, ...(named ? {} : { given: true as const }) };
       if (entry.nested) return { ...base, nested: entry.nested };
       if (entry.plan.diagnostics.some((diagnostic) => diagnostic.severity === "error")) return base;
       if (definition.rotate === 0 && !definition.mirror) return { ...base, plan: entry.plan };
