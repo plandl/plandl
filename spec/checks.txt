@@ -54,7 +54,7 @@ which check --strict never fails on:
   SAUNA_DOOR_OPENS_IN     a door swings into a sauna; a sauna door opens outward, so a bather who faints cannot block it
   SAUNA_NO_SHOWER         no space next to a sauna, through its doors and openings, has a shower
   CIRCULATION_SHARE       (advice) circulation rooms take more than 20% of the net area
-  FURNITURE_OVERLAP       two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a "tall":true mirror overlaps any piece
+  FURNITURE_OVERLAP       two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a piece stands within 300mm in front of a "tall":true mirror and hides it
   FURNITURE_IN_DOOR_SWING furniture stands where a door leaf swings
   BIDET_TOO_SHALLOW       a bidet with "boxed":true is less than 630mm deep: its "depth" counts the 150mm box it hangs on
   WARDROBE_TOO_SHALLOW    a wardrobe is less than 600mm deep, or in a walk-in wardrobe (a storage room) less than 450mm

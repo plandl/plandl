@@ -182,26 +182,26 @@ SECTIONS
 Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
 get_plandl_spec and its section.
 - syntax (5.7 KB): keys, nesting, values, every object and its parameters (in the core)
-- grid (3.1 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
+- grid (3.0 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
 - walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
 - doors-windows (7.5 KB): doors of each type, openings, glass doors, windows, curtains
-- furniture (16.1 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
+- furniture (15.9 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.3 KB): default walls; each furniture kind's standard depth and typical widths
 - clearances (8.6 KB): the floor each piece, door and window keeps free, and how it is counted
-- merge (0.8 KB): L-shaped and other compound rooms built from rectangles
+- merge (1.1 KB): L-shaped and other compound rooms built from rectangles
 - diagonal-walls (1.5 KB): rooms cut on the diagonal, and what goes on a diagonal wall
 - storeys-stairs (part add-on, 10.7 KB): storeys, stairs, voids; as an add-on, basements
 - roofs (add-on, 16.1 KB): roof types, pitch, gables; a terrace's roof, outside steps, railings, walls
-- carports-garages-saunas-pools (part add-on, 5.2 KB): saunas; as an add-on, garages and cars (carports and pools: sites)
-- fireplaces-chimneys (add-on, 6.1 KB): fireplaces, stoves, chimneys and vent channels
+- carports-garages-saunas-pools (part add-on, 5.3 KB): saunas; as an add-on, garages and cars (carports and pools: sites)
+- fireplaces-chimneys (add-on, 6.2 KB): fireplaces, stoves, chimneys and vent channels
 - indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
-- gardens (add-on, 14.4 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
-- sites (add-on, 8.9 KB): buildings on a plot, each built to a plan; carports, pools
+- gardens (add-on, 14.7 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
+- sites (add-on, 10.0 KB): buildings on a plot, each built to a plan; carports, pools
 - options (add-on, 5.3 KB): alternatives a reader picks
 - workflow (1.1 KB): the steps from a brief to a checked plan (in the core)
 - changes (1.9 KB): a JSON Merge Patch of what changes
-- commands (3.6 KB): every command and option, and how a diagnostic reads
-- inference (1.6 KB): what plandl infer writes in "inferred", and how areas are counted
+- commands (3.5 KB): every command and option, and how a diagnostic reads
+- inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
 - checks (12.9 KB): every error, warning and advice by its code, but the add-ons'
 - sources (5.8 KB): the standards behind the sizes and rules

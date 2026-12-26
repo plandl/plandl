@@ -317,9 +317,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   plandl check shows it beside the name: Main bedroom (MainBedroom). References always use the name:
     "room:MainBedroom":{"label":"Main bedroom","type":"bedroom","x":[0,2],"y":[0,1]},
     "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":800}
-- A merge member's label is not drawn, only the compound's (the member still shows it in plandl check).
-- A name with a space or other text in it ("room:Main bedroom") still works, but check warns about it: write a bare
-  name and a label.`,
+- A merge member's label is not drawn, only the compound's.
+- A name with a space in it ("room:Main bedroom") works, but check warns: write a bare name and a label.`,
 
   merge: `COMPOUND SPACES (MERGE)
 - Each member of a compound is its own non-overlapping rectangle. The parent lists its members in "merge", and the
@@ -330,7 +329,9 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - Never draw the parent as a bounding box around its members: that is ROOM_OVERLAP.
 - Rooms merge only rooms and terraces only terraces. A space has at most one parent; no cycles.
 - A merged member keeps its own walls ("wall":"top" in Nook, Nook.top) and can have its own type (an open kitchen in a
-  living room).`,
+  living room).
+- A side of the parent ("wall":"left" in Living) is its members' walls on that side, laid end to end from the lowest
+  or leftmost, and "offset" runs on from each to the next. In the member it counts from its own corner. A window, a door or an opening lies in the wall of one member, never across two.`,
 
   half: `DIAGONAL WALLS (HALF)
 - "half":"bottom_left" on a room keeps one triangle of its x/y rectangle: the one with its right angle at that
@@ -455,8 +456,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   such edges meet; a wall of the building, that wall's outer face (the terrace butts it); another terrace or a
   "half" room's rectangle, the grid line itself. Where two terraces would reach into one corner, the lower one keeps
   it, or of two level ones the left.
-- A terrace on its own on a 6 x 4m grid is 6.7 x 4.7m, the grid's outer dimensions. Its ground is what is drawn, in 2D
-  and 3D, and what "inner_dimensions" and "area" measure. Furniture on it stands from the edge of its ground, as in a
+- A terrace on its own on a 6 x 4m grid is 6.7 x 4.7m, the grid's outer dimensions. Its ground is what is drawn
+  and what "inner_dimensions" and "area" measure. Furniture on it stands from the edge of its ground, as in a
   room from the walls' inner faces: "padding" from the edge (at the house, the wall's outer face), "offset" from the
   corner where that edge starts.`,
 
@@ -488,7 +489,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   doors: `DOORS, OPENINGS, AND WINDOWS
 - A door between two spaces is the plan's (or its storey's), written once and named by the two:
   "door:Hall-Bed1":{"between":["Hall","Bed1"],"width":800}. The compiler finds the wall Hall and Bed1 share,
-  places the door "at":"start" (the default: 100mm from the corner at the low x or y end of the shared stretch),
+  places the door "at":"start" (the default: 100mm from the low x or y end of the stretch free on both its faces),
   "center" or "end", hinges it on the corner side, and swings it into the second space (Bed1). List the hall first so
   doors open into rooms. Written in a room it is an error (DOOR_IN_ROOM), which says where it goes.
 - "outside" names the exterior: "door:outside-Hall":{"between":["outside","Hall"],"width":900} is an entrance
@@ -504,7 +505,6 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   an inner wall belongs to both rooms: write it in one, never in both.
 - A door's "width" is the structural opening in the wall. A ${DOOR_FRAME}mm frame (jamb) stands on each side of it, so the
   leaf is "width" - ${2 * DOOR_FRAME}mm wide and ${DOOR_LEAF_THICKNESS}mm thick: usually an 826mm leaf in about 926mm.
-  Drawings show the leaf open and the quarter circle it sweeps.
 - "leaves":2 is a double door: a pair of leaves, one hinged on each jamb, meeting in the middle, each half as wide and
   sweeping its own, smaller quarter circle. A pair takes no "hinge". Pairs are 1.2-1.7m wide.
 - A door swings on hinges ("type":"hinged", the default), unless "type" says otherwise.
@@ -544,8 +544,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - "depth" is optional: each kind has a standard depth, listed in ${GUIDE_REF}. Furniture must fit on one wall
   segment and inside the room.
   In a compound room it may stand across into the other members (a sofa on the open kitchen's far wall, standing
-  in the living room), always on the compound's floor. Where a compound's wall steps, it is several segments; a piece
-  may run on past the end of its own, across the step: "offset" and "padding" count on the segment it starts on.
+  in the living room), always on the compound's floor. Where its wall steps, a piece may run on past the end
+  of one member's wall, across the step, with its "padding" from the wall it starts on.
 - "rotate" turns a loose piece, as an armchair facing out of a corner, about its middle: whole degrees clockwise as
   drawn, 0 to 359. The other numbers place it square to its wall first, then its corners swing out: at 45 an armchair
   850mm square needs "padding" 180, and "offset" 180 in a corner. Its clearance turns with it. What is hung, piped or
@@ -594,8 +594,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "island":{"wall":"left","offset":1500,"padding":1600,"width":1800,"stools":"front"}
 - A cooktop is a hob alone, usually 600mm wide; an oven is a cooker with its hob on top, or a built-in oven without
   one where the same open space has a cooktop. A sink or cooktop wholly inside a cabinet or an island, written on the
-  same wall, is set into its worktop: the two do not overlap, the unit is drawn as one plain top with it let in, and
-  the floor in front of the unit serves it. Give it the island's "padding" or a little more; in an island it is used
+  same wall, is set into its worktop: the two do not overlap, and the floor in front of the unit
+  serves it. Give it the island's "padding" or a little more; in an island it is used
   from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. One half in
   a worktop, or two that overlap in it, is an overlap. In Kitchen:
     "cabinet":{"wall":"top","offset":0,"width":3200},
@@ -640,7 +640,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - A wall_cabinet is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the
   worktop) to ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. A hood is a chimney cooker hood over an oven's hob or a cooktop: its canopy
   ${HOOD_BOTTOM}mm up (650mm over the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang
-  over the base units, the sink and the oven on the same wall; plans draw them dashed. In Kitchen:
+  over the base units, the sink and the oven on the same wall. In Kitchen:
     "cabinet:1":{"wall":"top","offset":0,"width":1200},
     "oven":{"wall":"top","offset":1200,"width":600},
     "cabinet:2":{"wall":"top","offset":1800,"width":1200},
@@ -651,9 +651,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   oven or cooktop on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
   hangs over a basin (a sink), a cabinet or a desk on the same wall; "width" is about the basin's. "tall":true makes a
-  full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing in front of it. Plans draw a
-  mirror as a thin pane of glass on the wall, dashed where it hangs over the pieces under it. In Bathroom, then in
-  Hall:
+  full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing within 300mm in front of it.
+  In Bathroom, then in Hall:
     "sink":{"wall":"left","offset":200,"width":600,"depth":450},
     "mirror:1":{"wall":"left","offset":200,"width":600}
     "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
@@ -742,8 +741,8 @@ plandl version   (the CLI's version and the spec's)
 - --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
   the same numbers (on stderr). If you can see images, look at plandl png <file> --issues after a check with warnings,
   before you move anything. A filled area is where things clash, or the part that is missing or too small; a
-  dashed outline is what the warning is about. A warning about the whole plan or a whole storey has
-  a number and no mark. On an invalid plan it marks the errors instead, where it can. check --json gives the same places as data: a warning's place has its storey, areas
+  dashed outline is what the warning is about. On an invalid plan it marks the errors. check --json gives
+  the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
   drawing, and problem groups warnings that one change fixes.`,
 
@@ -864,7 +863,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
   still hang there.
 - A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
-  one comes down to ${MIRROR_TALL_BOTTOM}mm, so any piece in front of it overlaps it. It never hangs in front of a window, or across
+  one comes down to ${MIRROR_TALL_BOTTOM}mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
   a door or opening, on its wall; the message gives the offsets that move it clear. A mirror does not go on a terrace.
   No room type needs or forbids one.
 - The mirror of a vanity desk hides a mirror on the wall behind it (remove the mirror), and covers the glass of a
@@ -935,12 +934,13 @@ ${showerTable}
   metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
 - A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
   stairwells are not in the net area, a storey's "area" or "total_area".
+- A space that merges others has no "inner_dimensions", and its "area" is the whole compound's. "access" leaves out
+  the space's own compound: [] for a member with no door of its own.
 - "outer_dimensions" is the size of the house: the rectangle round its outer walls' outer faces, on all storeys,
   without its terraces and porches. "outer_area" and "perimeter" are that rectangle's. A plan with no outer walls (a
   terrace alone) is measured over its whole grid.
-- check compares the "inferred" values you write with the computed ones and warns where they differ. Writing your
-  expectation, such as "inferred":{"area":12} on a bedroom, is a cheap way to catch a wrong mental picture of the
-  plan.`,
+- check compares the "inferred" values you write with the computed ones and warns where they differ. Write the
+  "area" you expect of a room to catch a wrong picture of the plan.`,
 
   checks: `WHAT CHECK VERIFIES
 plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it

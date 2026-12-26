@@ -71,8 +71,8 @@ plandl version   (the CLI's version and the spec's)
 - --issues marks on the drawing where each warning of plandl check is, in red with a number, and prints the warnings with
   the same numbers (on stderr). If you can see images, look at plandl png <file> --issues after a check with warnings,
   before you move anything. A filled area is where things clash, or the part that is missing or too small; a
-  dashed outline is what the warning is about. A warning about the whole plan or a whole storey has
-  a number and no mark. On an invalid plan it marks the errors instead, where it can. check --json gives the same places as data: a warning's place has its storey, areas
+  dashed outline is what the warning is about. On an invalid plan it marks the errors. check --json gives
+  the same places as data: a warning's place has its storey, areas
   and outlines, each a ring of {x, y} points in mm from the grid's bottom-left corner; number is its number on the
   drawing, and problem groups warnings that one change fixes.
 
@@ -233,7 +233,7 @@ FURNITURE
   centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
   still hang there.
 - A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
-  one comes down to 300mm, so any piece in front of it overlaps it. It never hangs in front of a window, or across
+  one comes down to 300mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
   a door or opening, on its wall; the message gives the offsets that move it clear. A mirror does not go on a terrace.
   No room type needs or forbids one.
 - The mirror of a vanity desk hides a mirror on the wall behind it (remove the mirror), and covers the glass of a
@@ -334,12 +334,13 @@ INFERENCE
   metres: "inferred":{"inner_dimensions":[3500,3500],"area":12.25,"access":["Hall"]}.
 - A terrace's "area" is its ground's: past its grid lines on its open edges, up to the house wall. Terraces, voids and
   stairwells are not in the net area, a storey's "area" or "total_area".
+- A space that merges others has no "inner_dimensions", and its "area" is the whole compound's. "access" leaves out
+  the space's own compound: [] for a member with no door of its own.
 - "outer_dimensions" is the size of the house: the rectangle round its outer walls' outer faces, on all storeys,
   without its terraces and porches. "outer_area" and "perimeter" are that rectangle's. A plan with no outer walls (a
   terrace alone) is measured over its whole grid.
-- check compares the "inferred" values you write with the computed ones and warns where they differ. Writing your
-  expectation, such as "inferred":{"area":12} on a bedroom, is a cheap way to catch a wrong mental picture of the
-  plan.
+- check compares the "inferred" values you write with the computed ones and warns where they differ. Write the
+  "area" you expect of a room to catch a wrong picture of the plan.
 
 WHAT CHECK VERIFIES
 plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it

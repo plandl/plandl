@@ -179,7 +179,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   GARAGE_NO_DOOR: { cars: "a garage has no garage door (a door with \"type\" \"sectional\", \"roller\" or \"tilt\") to the outside" },
   GARAGE_DOOR_TOO_NARROW: { cars: `a garage door is narrower than ${GARAGE_DOOR_MIN_WIDTH}mm, the least for one car` },
   GARAGE_DOOR_MISPLACED: { cars: "a garage door does not lead from a garage to the outside or a terrace" },
-  BARBECUE_NEAR_HOUSE: { plots: `a barbecue stands within ${BARBECUE_HOUSE_DISTANCE}mm of a building on the plot, or, on a building's terrace, of its outer walls` },
+  BARBECUE_NEAR_HOUSE: { plots: `a barbecue, on the plot or on a building's terrace, stands within ${BARBECUE_HOUSE_DISTANCE}mm of a building's outer walls` },
   PLOT_NO_GATE: { plots: "a plot's fence has no gate, so nobody can come in" },
   PLOT_NO_STREET_GATE: { plots: "the plot meets a road or footpath, but no gate opens onto one" },
   PATH_TOO_NARROW: { plots: `a path is narrower than ${WALKWAY_MIN_WIDTH}mm` },
@@ -189,7 +189,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   DRIVE_NOT_FROM_ROAD: { buildings: "the drive to a carport or a garage starts at a gate whose edge has \"beyond\" something other than \"road\"" },
   CIRCULATION_SHARE: `circulation rooms take more than ${Math.round(CIRCULATION_LIMIT * 100)}% of the net area`,
   FURNITURE_OVERLAP: {
-    main: "two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a \"tall\":true mirror overlaps any piece",
+    main: `two pieces of furniture overlap (often at a corner between perpendicular walls), a piece stands on a partition, or a sink or cooktop reaches out of the worktop it is set into or overlaps another in it; a wall_cabinet, hood or mirror overlaps only tall furniture under it and other pieces hung on the wall, and a mirror also the mirror of a vanity desk in front of it; a piece stands within ${BEFORE_TALL_MIRROR}mm in front of a \"tall\":true mirror and hides it`,
     coveredTerraces: "a piece stands on a post of a covered terrace's roof",
     fireplaces: "a piece stands on a chimney or vent channel, on its own storey or one it rises through; a fireplace may stand into a chimney",
     buildings: "a carport's car stands on a post of its roof",

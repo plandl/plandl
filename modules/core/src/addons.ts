@@ -313,7 +313,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     ],
     text: `- A fireplace is furniture, in its room: "width" along its wall from "offset", "depth" out into the room. It stands
   against its wall, its fire in the middle of its front. "corner":"start" or "end" stands it in the corner at that end
-  of its wall, its front cut across the corner ("depth" defaults to "width"). "type":"freestanding" is a metal stove on
+  of its wall, its front cut across the corner ("depth" defaults to "width"), its back and that end against walls
+  (FIREPLACE_NOT_IN_CORNER). "type":"freestanding" is a metal stove on
   legs, ${STOVE_PADDING}mm off its wall unless "padding" says, its flue pipe rising from its top and running back into the wall. In
   the 3D view a click lights its fire. In Living, a fireplace, a corner one and a stove:
     "fireplace:1":{"wall":"top","offset":1600,"width":1200}
@@ -357,8 +358,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   (GARAGE_NO_DOOR). A carport is no part of a plan: it stands on the plot (see BUILDINGS, CARPORTS AND POOLS).
 - A door with "type" "sectional", "roller" or "tilt" is a garage door. It opens overhead, so it has no "hinge",
   "opening" or swing: drawings show the shut door on the inside face and, dashed, where it lies open. A car may stand
-  in its landing. It is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide for one car, 4800mm for two (GARAGE_DOOR_TOO_NARROW), and joins a
-  garage to the outside or a terrace (GARAGE_DOOR_MISPLACED).
+  in its landing. It is at least ${GARAGE_DOOR_MIN_WIDTH}mm wide, for one car (GARAGE_DOOR_TOO_NARROW). Two side by side need one of
+  4800mm or a door each, which check leaves to you. It joins a garage to the outside or a terrace
+  (GARAGE_DOOR_MISPLACED).
     "door:outside-Garage":{"between":["outside","Garage"],"side":"bottom","width":2500,"at":"center","type":"sectional"}
 - A garage may be on the basement just below the ground storey, at least ${m(RAMP_MIN_HEIGHT)} high. Its garage door to "outside" comes
   with a ramp, which is not written: straight out from the door, open to the sky, ${1 / RAMP_SLOPE} times the storey's height and
@@ -450,7 +452,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
   the plot, two leaves above 1.5m.
 - A path is a paved path or drive from a gate, building or terrace to another, by name (UNKNOWN_PATH_END), "width"
-  across (${1.2}m by default; a drive to a carport ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y
+  across (${1.2}m by default; a drive to a carport or a garage ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y
   round the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
   square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
   goes to the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
@@ -482,6 +484,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   "padding" out from its edge.
   Each stands inside the fence (OUTSIDE_PLOT), off the buildings, carports and pools (ON_BUILDING) and within what it
   stands along (FURNITURE_OUTSIDE_WALL, UNKNOWN_FURNITURE_WALL).
+- Garden furniture keeps the clearances it keeps on a terrace. Another piece, a bush, flowers or a tree's trunk in one
+  is CLEARANCE_BLOCKED, a building's wall CLEARANCE_INTO_WALL. A fence may stand in one. It takes no "clearance".
 - Trees and bushes are round: "width" across, no "depth". "type" says what kind: "deciduous", the default, is a
   broadleaf that drops its leaves (oak, maple, rowan). A tree is "conifer" (pine, spruce, fir), "birch", "fruit"
   (apple, pear, cherry) or "palm"; a bush is "evergreen" (box, holly, laurel) or "flowering" (lilac, hydrangea, rose).
@@ -503,7 +507,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   open onto it. It is no way in: a house needs a door to "outside", or to a terrace that lies open (NO_ENTRANCE), and
   on a plot the path comes to that door.
 - A barbecue is a grill: below 900mm "width" a round kettle, wider a gas grill with side shelves. On a plot it stands
-  ${BARBECUE_HOUSE_DISTANCE}mm from every building (BARBECUE_NEAR_HOUSE). A plan may have one on an open terrace; indoors or under
+  ${BARBECUE_HOUSE_DISTANCE}mm from every building's outer walls (BARBECUE_NEAR_HOUSE); a terrace may be nearer. A plan may have one on an open terrace; indoors or under
   a roof "over" a terrace it is MISPLACED_FIXTURE. Anything that burns keeps ${BARBECUE_CLEARANCE}mm from it: a house wall is
   CLEARANCE_INTO_WALL, which says the "padding" to give it; on the terrace it stands ${BARBECUE_HOUSE_DISTANCE}mm from the outer walls
   (BARBECUE_NEAR_HOUSE). On Patio:
@@ -540,8 +544,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     heading: "BUILDINGS, CARPORTS AND POOLS ON A PLOT",
     lines: [
       `"building:<name>":{"plan":name | "hash":plan_id,"at":[x,y],"width"?:length,"depth"?:length,"label"?:text,"from"?:Name.corner,"anchor"?:"bottom_left|bottom_right|top_left|top_right","entrance"?:side,"entrance_offset"?:length,"surround"?:length,"rotate"?:0|90|180|270,"mirror"?:true}`,
-      `"carport:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"roof"?:{"type"?:"shed|flat|hip|gable","pitch"?:degrees,"overhang"?:length,"down"?:side}}`,
-      `"pool:<name>":{"width":length,"depth":length,"at":[x,y],"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
+      `"carport:<name>":{"width":length,"depth":length,"at":[x,y],"label"?:text,"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"roof"?:{"type"?:"shed|flat|hip|gable","pitch"?:degrees,"overhang"?:length,"down"?:side}}`,
+      `"pool:<name>":{"width":length,"depth":length,"at":[x,y],"label"?:text,"from"?:...,"anchor"?:...,"entrance"?:side,"surround"?:length,"steps"?:"start|end","deck"?:length}`
     ],
     text: `- A building stands on the plot: a house, a shed, a sauna, a garage. It is built to a plan: "plan":"House" builds
   it to the file's own "plan:House", beside the plot. Two buildings may be built to the same plan. A building's "plan"
@@ -550,9 +554,13 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - "hash" names a plan kept apart instead, a file of its own, by its plandl.com id, which plandl hash <file> prints.
   A building takes "plan" or "hash", not both. "width" (along x) and "depth" (along y) are its size until a plan is
   found for it; with "plan" they may be left out, and with only them it reserves the ground before a plan is chosen. With its
-  plan, the building takes the plan's size, its outer walls and terraces, and its front door: the door to the outside
-  from a hall first, a garage door last. "entrance" (the side, "bottom" by default) and "entrance_offset" (along it
-  from its bottom or left end, the middle by default) stand in for the door while it has no plan.
+  plan, the building takes the plan's size, its outer walls and terraces, and its front door. A "width" and "depth" that
+  are not the plan's are BUILDING_SIZE_MISMATCH. Where its "hash" is not found (PLAN_NOT_FOUND), it stands with them.
+- A building's front door is one of the ground storey's doors to the outside or to an open terrace. A hall's comes
+  first and a garage's last, a doorless opening only before a garage's. Of those as fitting it is the one on the side
+  "entrance" names, then one to the outside before one to a terrace, then the widest, then the lowest and leftmost.
+  Until a building has a plan, its way in is on the side "entrance" ("bottom" by default), "entrance_offset" along it
+  from its bottom or left end (the middle by default).
     "building:House":{"hash":"CEE1omWfpnsVKFmYGsKWcSKJYc8xndmnLHWjvrY8L31W","width":10000,"depth":10000,"at":[8000,6000],"entrance":"bottom","surround":1000}
 - "at" places its "anchor" corner ("bottom_left" by default): at a point of the plot, or, with "from", that far from a
   corner of another building, carport or pool, so it moves when that one grows or shrinks. One placed from another is
@@ -562,29 +570,35 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   path to it follows. Its anchor corner's way matters: a building placed from "House.top_left" with "anchor":"bottom_left"
   sits on the house's top side whatever its depth.
 - "surround" is paving all round it, that wide: a path round the house.
+- A building takes the ground its ground storey's walls and terraces stand on, not the rectangle round it: plants,
+  furniture and paths go into the recess of an L and under a balcony. Trees' trunks and other buildings keep off what
+  its other storeys cover too. "at", "from", "surround" and a side as "wall" ("House.left") go by the rectangle.
 - Each stands on the plot (BUILDING_OUTSIDE_PLOT, which gives its corners past the fence), off the others
   (BUILDING_OVERLAP, which says how far to move) and off the trees' trunks (BUILDING_ON_TREE).
 - The plan is mirrored left to right ("mirror":true), then turned clockwise by "rotate" degrees, as plandl orient
   does, before the building is placed. A plot finds each "hash" in the .plandl.json files in its folder and the
   folders below, then in the plan cache (~/.cache/plandl/plans), then on plandl.com, checking every text against its
   hash; --offline skips plandl.com. Any edit to the plan gives it a new hash: write the new one in "hash". plandl
-  check --building House=house.plandl.json builds the plot's building House to that file's plan instead, to try a
-  house on the plot before it is saved. PLAN_NOT_FOUND says where it looked. A stored plan's errors are one PLAN_INVALID
+  check --building House=house.plandl.json builds the plot's building House to that file's plan instead of its "hash" or
+  "plan", to try a house on the plot before it is saved. PLAN_NOT_FOUND says where it looked. A stored plan's errors are one PLAN_INVALID
   error, and its warnings one warning, PLAN_WARNINGS, each quoting the first with its line; a "hash" naming a plot is
   PLAN_NESTED.
     plandl hash <file>...   (a plan's id, for a building's "hash")
 - plandl infer writes a building's "outer_dimensions" and "area", from its plan (net, all storeys), and infers the
   file's plans as it does any plan.
 - A carport is a roof on ${CARPORT_POST}mm posts over "width" x "depth", open on every side, where a car parks nose to the side away
-  from "entrance", the side it drives in from ("bottom" by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000} x ${CARPORT_MIN_SIZE.long / 1000}m
-  (CARPORT_TOO_SMALL). One ${CARPORT_TWO_CARS.across / 1000}m or more across its entrance side and ${CARPORT_TWO_CARS.deep / 1000}m deep parks two, side by side, and never
+  from "entrance", the side it drives in from ("bottom" by default). One car needs at least ${CARPORT_MIN_SIZE.narrow / 1000}m across that side
+  and ${CARPORT_MIN_SIZE.long / 1000}m deep from it (CARPORT_TOO_SMALL). One ${CARPORT_TWO_CARS.across / 1000}m or more across its entrance side and ${CARPORT_TWO_CARS.deep / 1000}m deep parks two, side by side, and never
   more. The cars are not written. No span between posts is over ${CARPORT_POST_SPACING / 1000}m, the posts keep clear of the cars' doors and ways,
-  and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in (CARPORT_NO_ENTRY). A drive to it, a path, is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm wide and starts at a gate as wide
-  (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD).
+  and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in (CARPORT_NO_ENTRY).
+- A path to a carport is a drive, and so is one to a building whose front door is a garage door. It is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm
+  wide and starts at a gate as wide (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD). One such drive is enough:
+  other paths there may be walks.
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
 - A carport's roof is flat. "roof" gives it another, with the parameters and defaults of a roof "over" a terrace (see
-  COVERED TERRACES), so "roof":{} is a lean-to. That one falls away from a building beside the carport. "overhang" is 0
+  COVERED TERRACES), so "roof":{} is a lean-to. That one falls away from a building less than 300mm from the carport, or else
+  towards "bottom": beside a house further off, write "down". "overhang" is 0
   by default where the eaves would reach a building or another roof on posts, and written, one that reaches them is
   ROOF_OVERHANG_RANGE. The 3D view makes a roof under a building's eaves flatter, to pass below them.
     "carport:Guests":{"width":3500,"depth":6000,"at":[15000,3000],"roof":{"type":"hip","pitch":30}}
