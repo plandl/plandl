@@ -415,7 +415,7 @@ function edgeDistance(point: Point, polygon: Point[]): number {
 }
 
 /** The nearest two polygons that do not overlap come to each other, mm. */
-function polygonDistance(a: Point[], b: Point[]): number {
+export function polygonDistance(a: Point[], b: Point[]): number {
   return Math.min(...a.map((point) => edgeDistance(point, b)), ...b.map((point) => edgeDistance(point, a)));
 }
 

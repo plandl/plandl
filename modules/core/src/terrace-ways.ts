@@ -24,8 +24,6 @@ export interface TerraceWay {
   fixed: number;
   from: number;
   to: number;
-  /** The edge of the building's rectangle straight out from it: `fixed` itself but in a recess. */
-  exit: number;
   /** At the foot of steps, not at a free edge. */
   steps: boolean;
 }
@@ -42,7 +40,7 @@ const spanOf = (points: readonly Point[], side: WallSide): [number, number] => {
   return [Math.min(...values), Math.max(...values)];
 };
 
-type Stretch = Omit<TerraceWay, "exit" | "steps"> & { offset: number; beyond: "OUTSIDE" };
+type Stretch = Omit<TerraceWay, "steps"> & { offset: number; beyond: "OUTSIDE" };
 
 /** The stretches of some terraces' edges open to the outside, those that run on in one line as one. */
 function openStretches(terraces: readonly ResolvedRoom[]): Stretch[] {
@@ -84,7 +82,7 @@ export function terraceWays(plan: ResolvedPlan, name: string, only?: WallSide, w
     const edge = side === "BOTTOM" ? bounds.minY : side === "TOP" ? bounds.maxY : side === "LEFT" ? bounds.minX : bounds.maxX;
     return sign(side) > 0 ? Math.max(fixed, edge) : Math.min(fixed, edge);
   };
-  // What of the building stands between a line and the edge of its rectangle, along the line.
+  // What of the building stands before a line, in the ground one needs there to turn off along it.
   const reach = plan.defaults.outerThickness - plan.defaults.innerThickness / 2;
   const grown = (points: readonly Point[]): Point[] => {
     const [x0, x1] = spanOf(points, "BOTTOM");
@@ -92,9 +90,8 @@ export function terraceWays(plan: ResolvedPlan, name: string, only?: WallSide, w
     return [{ x: x0 - reach, y: y0 - reach }, { x: x1 + reach, y: y0 - reach }, { x: x1 + reach, y: y1 + reach }, { x: x0 - reach, y: y1 + reach }];
   };
   const inTheWay = ({ side, fixed, from, to }: Pick<TerraceWay, "side" | "fixed" | "from" | "to">, flight?: ResolvedSteps): Array<[number, number]> => {
-    const exit = exitOf(side, fixed);
-    if (Math.abs(exit - fixed) < 1) return [];
-    const [near, far] = [Math.min(exit, fixed), Math.max(exit, fixed)];
+    if (Math.abs(exitOf(side, fixed) - fixed) < 1) return [];
+    const [near, far] = [fixed, fixed + sign(side) * WALKWAY_MIN_WIDTH].sort((p, q) => p - q) as [number, number];
     const strip = flat(side) ? [{ x: from, y: near }, { x: to, y: near }, { x: to, y: far }, { x: from, y: far }] : [{ x: near, y: from }, { x: far, y: from }, { x: far, y: to }, { x: near, y: to }];
     const shapes = [
       ...allSpaces(part).filter((space) => space.type !== "TERRACE").map((space) => (space.half ? spaceOutline(space) : grown(spaceOutline(space)))),
@@ -111,7 +108,7 @@ export function terraceWays(plan: ResolvedPlan, name: string, only?: WallSide, w
     });
   };
   const wide = ({ from, to }: { from: number; to: number }): boolean => to - from >= WALKWAY_MIN_WIDTH - EPSILON;
-  const toWay = ({ side, fixed, from, to }: Pick<TerraceWay, "side" | "fixed" | "from" | "to">, steps: boolean): TerraceWay => ({ side, fixed, from, to, exit: exitOf(side, fixed), steps });
+  const toWay = ({ side, fixed, from, to }: Pick<TerraceWay, "side" | "fixed" | "from" | "to">, steps: boolean): TerraceWay => ({ side, fixed, from, to, steps });
 
   // Where steps could go, for a fix: the longest stretch with open ground before it, one in no recess first.
   const recessed = ({ side, fixed }: Stretch): boolean => Math.abs(exitOf(side, fixed) - fixed) >= 1;
@@ -135,16 +132,15 @@ export function terraceWays(plan: ResolvedPlan, name: string, only?: WallSide, w
       const sides = [...new Set(feet.map(({ side }) => side))].sort();
       return { why: `${name} has no steps${onSide}, but on its ${listed(sides)}`, fix: `Name ${sides.length > 1 ? "one of those sides" : "that side"}, or leave the side out` };
     }
-    // The middle of the flight, as wide as one walks, clear out to the edge of the building's rectangle.
+    // The middle of the flight, as wide as one walks, with room before it.
     const clear = wanted.filter((foot) => {
       const middle = (foot.from + foot.to) / 2;
       const half = Math.min(WALKWAY_MIN_WIDTH, foot.to - foot.from) / 2;
       return !inTheWay(foot, foot.steps).some(([low, high]) => high > middle - half + 1 && low < middle + half - 1);
     });
     if (clear.length > 0) return { ways: clear.map((foot) => toWay(foot, true)) };
-    const { side, fixed } = wanted[0]!;
     return {
-      why: `the steps of ${name} on its ${listed([...new Set(wanted.map((foot) => foot.side))])} side go down into a corner of the building: within the ${mm(Math.abs(exitOf(side, fixed) - fixed))} from their foot to the building's edge another part of it stands in the way`,
+      why: `the steps of ${name} on its ${listed([...new Set(wanted.map((foot) => foot.side))])} side go down into a corner of the building: another part of it stands less than ${mm(WALKWAY_MIN_WIDTH)} before their foot`,
       ...(place && !wanted.some((foot) => foot.side === place.side) ? { fix: `Put steps on a side with open ground before it, STEPS WALL=${name}_${written(place.side)}` } : { fix: "Put them on a side with open ground before it" })
     };
   }

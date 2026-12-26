@@ -60,7 +60,8 @@ function holds(box: Box, point: Point): boolean {
   return point.x > box.minX && point.x < box.maxX && point.y > box.minY && point.y < box.maxY;
 }
 
-function sorted(values: number[]): number[] {
+/** The values in order, each once. */
+export function sorted(values: number[]): number[] {
   const out: number[] = [];
   for (const value of [...values].sort((a, b) => a - b)) {
     if (out.length === 0 || value - out[out.length - 1]! > NEAR) out.push(value);
@@ -69,7 +70,7 @@ function sorted(values: number[]): number[] {
 }
 
 /** The cells of a compressed grid joined into rectangles: runs along X, then runs of equal rows along Y. */
-function rectanglesOf(xs: number[], ys: number[], filled: (a: number, b: number) => boolean): Box[] {
+export function rectanglesOf(xs: number[], ys: number[], filled: (a: number, b: number) => boolean): Box[] {
   const open: Array<{ a0: number; a1: number; b0: number; b1: number }> = [];
   const done: typeof open = [];
   for (let b = 0; b < ys.length - 1; b += 1) {
@@ -219,7 +220,19 @@ export function outlines(input: OutlineInput): ResolvedOutline[] {
     x[space.i[1]]! + (grows(space, "RIGHT") ? input.outside("X", space.i[1]) : 0),
     y[space.j[1]]! + (grows(space, "TOP") ? input.outside("Y", space.j[1]) : 0)
   ));
-  const isBuilding = (point: Point): boolean => input.indoor.some((space, index) => {
+  // The walls along a half room's legs run on past its sharp corners, where they meet its diagonal wall, by as much.
+  const tips = input.indoor.flatMap((space) => {
+    if (!space.legs) return [];
+    const box = gridBox(space);
+    const [left, right, bottom, top] = [input.outside("X", space.i[0]), input.outside("X", space.i[1]), input.outside("Y", space.j[0]), input.outside("Y", space.j[1])];
+    const flat = space.legs.includes("BOTTOM") ? [box.minY - bottom, box.minY] as const : [box.maxY, box.maxY + top] as const;
+    const upright = space.legs.includes("LEFT") ? [box.minX - left, box.minX] as const : [box.maxX, box.maxX + right] as const;
+    return [
+      space.legs.includes("LEFT") ? boxOf(box.maxX, flat[0], box.maxX + right, flat[1]) : boxOf(box.minX - left, flat[0], box.minX, flat[1]),
+      space.legs.includes("BOTTOM") ? boxOf(upright[0], box.maxY, upright[1], box.maxY + top) : boxOf(upright[0], box.minY - bottom, upright[1], box.minY)
+    ];
+  });
+  const isBuilding = (point: Point): boolean => tips.some((tip) => holds(tip, point)) || input.indoor.some((space, index) => {
     if (!holds(building[index]!, point)) return false;
     if (!space.triangle) return true;
     return !holds(gridBox(space), point) || inTriangle(point, space.triangle);
@@ -253,7 +266,7 @@ export function outlines(input: OutlineInput): ResolvedOutline[] {
   });
 
   // One compressed grid over every coordinate that matters, so each cell is wholly in or out of every box.
-  const all = [...reaches.flat(), ...building, ...grids, ...paths, ...(input.clip ? [input.clip] : [])];
+  const all = [...reaches.flat(), ...building, ...tips, ...grids, ...paths, ...(input.clip ? [input.clip] : [])];
   const xs = sorted([...x, ...all.flatMap((box) => [box.minX, box.maxX])]);
   const ys = sorted([...y, ...all.flatMap((box) => [box.minY, box.maxY])]);
   const centre = (a: number, b: number): Point => ({ x: (xs[a]! + xs[a + 1]!) / 2, y: (ys[b]! + ys[b + 1]!) / 2 });
@@ -268,7 +281,7 @@ export function outlines(input: OutlineInput): ResolvedOutline[] {
         if (!reaches[index]!.some((box) => holds(box, middle))) continue;
         if (input.clip && !holds(input.clip, middle)) continue;
         // Surfaces never reach into a half room's rectangle: its open half is shaped by the diagonal wall.
-        if (building.some((box) => holds(box, middle))) continue;
+        if (building.some((box) => holds(box, middle)) || tips.some((tip) => holds(tip, middle))) continue;
         if (grids.some((box, other) => other !== index && holds(box, middle)) || paths.some((box) => holds(box, middle))) continue;
         if (claimed.some((cells) => cells.has(`${a},${b}`))) continue;
         own.add(`${a},${b}`);

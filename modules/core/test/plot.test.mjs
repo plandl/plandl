@@ -103,7 +103,7 @@ test("sockets placed from each other, from a socket not there, or past the fence
   assert.match(message, /\(35m,2m\), \(35m,12m\) are past the fence/);
   const [[overlap, says]] = errors(resolve(lot("BUILDING NAME=House WIDTH=10m DEPTH=10m AT=(5m,5m)", "BUILDING NAME=Shed WIDTH=3m DEPTH=3m AT=(14m,6m)")));
   assert.equal(overlap, "BUILDING_OVERLAP");
-  assert.match(says, /Move one of them 1m apart on X or 3m on Y/);
+  assert.match(says, /Move one of them 1m apart on X or 4m on Y/);
   assert.deepEqual(codes(resolve(lot("TREE AT=(10m,10m) WIDTH=4m", "BUILDING NAME=House WIDTH=10m DEPTH=10m AT=(5m,5m)")), "error"), ["BUILDING_ON_TREE"]);
 });
 
@@ -251,7 +251,7 @@ test("what stands on a path, a barbecue by a building, and two pieces on one spo
   const blocked = resolve(lot("GATE NAME=Front EDGE=1", "BUILDING NAME=House WIDTH=8m DEPTH=8m AT=(6m,8m)", "PATH FROM=Front TO=House", "GATE NAME=Side EDGE=2", "PATH NAME=Walk FROM=Side TO=House", "BUSH WALL=Walk_LEFT OFFSET=19.2m WIDTH=1m"));
   assert.match(messages(blocked, "PATH_BLOCKED")[0], /The bush on line 9 stands on PATH from Front to House/);
   const near = resolve(lot("GATE NAME=Front EDGE=1", "BUILDING NAME=House WIDTH=8m DEPTH=8m AT=(6m,8m)", "PATH FROM=Front TO=House", "BARBECUE AT=(16m,12m) WIDTH=1.4m"));
-  assert.deepEqual(messages(near, "BARBECUE_NEAR_HOUSE"), ["The barbecue on line 7 stands 1.3m from House, and its smoke and heat should stay 3m from a building: move it 1.7m further away."]);
+  assert.deepEqual(messages(near, "BARBECUE_NEAR_HOUSE"), ["The barbecue on line 7 stands 1.3m from the outer walls of House, and its smoke and heat should stay 3m from them: move it 1.7m further away."]);
   const together = resolve(lot("LOUNGER AT=(10m,10m) WIDTH=700mm", "TABLE AT=(10.5m,10.5m) WIDTH=1.2m DEPTH=800mm"));
   assert.match(messages(together, "FURNITURE_OVERLAP")[0], /The lounger on line 4 and the table on line 5 overlap by 450mm x 800mm/);
 });

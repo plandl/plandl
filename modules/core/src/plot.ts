@@ -1,15 +1,17 @@
 import { turnFootprint } from "./turn.js";
-import { BARBECUE_HOUSE_DISTANCE, CARPORT_TWO_CARS, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_CLEARANCES, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { BARBECUE_HOUSE_DISTANCE, CARPORT_TWO_CARS, DEFAULT_WALLS, DRIVEWAY_GATE_MIN_WIDTH, FURNITURE_CLEARANCES, FURNITURE_DEFAULT_WIDTHS, FURNITURE_DEPTHS, POOL_DECK, ROUND_PLANTS, tableChairs, TREE_TRUNK, WALKWAY_MIN_WIDTH } from "./defaults.js";
+import { polygonDistance } from "./analyze.js";
 import { fitCarportRoofs } from "./carport-roofs.js";
 import { outerBounds } from "./compose.js";
 import type { ResolveOptions } from "./compose.js";
 import { openingInward } from "./half.js";
+import { boxed, buildingGround, coveredArea } from "./ground.js";
+import type { BuildingGround } from "./ground.js";
 import { didYouMean } from "./names.js";
 import { area, clipConvex, signedArea } from "./polygons.js";
 import { RAMP_MIN_HEIGHT, rampGround } from "./ramps.js";
-import { alongLine, boxOf, boxOverlap, boxPoints, convexInside, convexPieces, insidePolygon, lineLength, pathPolygons, routeCost, routePath, selfCrossing } from "./route.js";
+import { alongLine, band, boxOf, boxOverlap, boxPoints, convexInside, convexPieces, insidePolygon, lineLength, pathPolygons, routeCost, routePath, selfCrossing } from "./route.js";
 import type { Box, RouteEnd } from "./route.js";
-import { unionOutline } from "./skeleton.js";
 import { groundStorey, storeyPlan } from "./storeys.js";
 import { enclosedCourtyards } from "./courtyards.js";
 import { selectionsFor } from "./options.js";
@@ -122,6 +124,62 @@ function sideLine(bounds: Bounds, side: WallSide): { start: Point; along: Point;
   return { start: { x: bounds.maxX, y: bounds.minY }, along: { x: 0, y: 1 }, length: bounds.maxY - bounds.minY, out: SIDE_OUT.RIGHT };
 }
 
+/** Whether two sets of convex pieces overlap by more than a hair. */
+const overlapping = (a: readonly Point[][], b: readonly Point[][]): boolean =>
+  a.some((one) => b.some((other) => boxOverlap(boxed(one), boxed(other)) > 1 && area(clipConvex(one, other)) > 1));
+
+/** How far some pieces move each way to clear others: right, left, up and down. */
+function movesClear(moving: readonly Point[][], fixed: readonly Point[][]): Record<"right" | "left" | "up" | "down", number> {
+  const moves = { right: 0, left: 0, up: 0, down: 0 };
+  for (const a of moving.map(boxed)) {
+    for (const b of fixed.map(boxed)) {
+      if (Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) > EPSILON) {
+        moves.right = Math.max(moves.right, b.maxX - a.minX);
+        moves.left = Math.max(moves.left, a.maxX - b.minX);
+      }
+      if (Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > EPSILON) {
+        moves.up = Math.max(moves.up, b.maxY - a.minY);
+        moves.down = Math.max(moves.down, a.maxY - b.minY);
+      }
+    }
+  }
+  return moves;
+}
+
+/**
+ * Straight out from a point of a building, through what stands there, to the open: the point on the edge of the boxes
+ * a path goes round, and, `foot`, the wall itself where it lies further in, a half room's diagonal one.
+ */
+function wayOut(from: Point, side: WallSide, ground: readonly Point[][]): { point: Point; foot?: Point } {
+  const out = SIDE_OUT[side];
+  const flat = out.x === 0;
+  const along = flat ? from.x : from.y;
+  const at = (line: number): Point => (flat ? { x: along, y: line } : { x: line, y: along });
+  let line = flat ? from.y : from.x;
+  let wall = line;
+  for (let guard = 0; guard <= ground.length; guard += 1) {
+    const probe = at(line + (out.x + out.y));
+    const piece = ground.find((candidate) => {
+      const box = boxed(candidate);
+      return probe.x > box.minX - EPSILON && probe.x < box.maxX + EPSILON && probe.y > box.minY - EPSILON && probe.y < box.maxY + EPSILON;
+    });
+    if (!piece) break;
+    const box = boxed(piece);
+    const edge = side === "LEFT" ? box.minX : side === "RIGHT" ? box.maxX : side === "BOTTOM" ? box.minY : box.maxY;
+    if ((edge - line) * (out.x + out.y) <= EPSILON) break;
+    const hits = piece.flatMap((a, index) => {
+      const b = piece[(index + 1) % piece.length]!;
+      const [a0, b0] = flat ? [a.x, b.x] : [a.y, b.y];
+      if (Math.abs(a0 - b0) < EPSILON || (along - a0) * (along - b0) > EPSILON) return [];
+      const share = (along - a0) / (b0 - a0);
+      return [(flat ? a.y : a.x) + ((flat ? b.y : b.x) - (flat ? a.y : a.x)) * share];
+    });
+    wall = hits.length === 0 ? edge : out.x + out.y > 0 ? Math.max(...hits) : Math.min(...hits);
+    line = edge;
+  }
+  return { point: at(line), ...(Math.abs(wall - line) >= 1 ? { foot: at(wall) } : {}) };
+}
+
 /**
  * How far a lone terrace's ground reaches past its grid lines, mm: an outer wall's outside part. A carport's or pool's
  * grid is this much smaller on every side, so its ground is WIDTH x DEPTH.
@@ -183,18 +241,20 @@ function builtinSource(definition: SocketDefinition, size: [number, number], dec
 
 /**
  * The front door of a building plugged into a socket, in the plot's coordinates: of the doors from a room of its first
- * storey to the outside or to a terrace, a hall's first, a garage's last; on the side ENTRANCE names, when two are as
- * fitting. Undefined for a building without one.
+ * storey to the outside or to a terrace, a hall's first and a garage's last; of those as fitting, the one on the side
+ * ENTRANCE names, then one to the outside before one to a terrace, then the widest, then the lowest and leftmost,
+ * whatever order they are written in. `point` is where the way in meets the open ground: the outer face of its wall, the edge of the terrace it
+ * opens onto, or the foot of the steps up to it. Undefined for a building without one.
  */
-function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred: WallSide | undefined): { side: WallSide; point: Point; terrace?: string } | undefined {
+function frontDoor(plan: ResolvedPlan, offset: Point, ground: readonly Point[][], preferred: WallSide | undefined): { side: WallSide; point: Point; foot?: Point; terrace?: string } | undefined {
   const storey = groundStorey(plan);
   const part = storey ? storeyPlan(plan, storey.name) : plan;
   const rooms = new Map(part.rooms.filter((room) => room.type === "ROOM").map((room) => [room.name, room]));
   // Nobody comes from the plot into a courtyard the building closes in.
   const courtyards = enclosedCourtyards(plan);
   const terraces = new Set(part.terraces.filter((terrace) => !courtyards.has(terrace.compound)).map((terrace) => terrace.name));
-  const found: Array<{ side: WallSide; point: Point; rank: number; order: number; opening: ResolvedOpening; terrace?: string }> = [];
-  part.openings.forEach((opening, order) => {
+  const found: Array<{ side: WallSide; middle: Point; rank: number; opening: ResolvedOpening; terrace?: string }> = [];
+  part.openings.forEach((opening) => {
     if (opening.type === "WINDOW") return;
     const connection = part.connections.find((candidate) => candidate.location.line === opening.location.line && candidate.type === opening.type);
     if (!connection) return;
@@ -206,17 +266,16 @@ function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred:
     const out = rooms.has(opening.room) || rooms.has(opening.component) ? { x: -inward.x, y: -inward.y } : inward;
     const side = sideOf(out);
     const middle = { x: (opening.start.x + opening.end.x) / 2 + offset.x, y: (opening.start.y + opening.end.y) / 2 + offset.y };
-    const line = sideLine(bounds, side);
-    const along = side === "BOTTOM" || side === "TOP" ? middle.x - line.start.x : middle.y - line.start.y;
-    const at = Math.max(0, Math.min(line.length, along));
-    const point = { x: line.start.x + line.along.x * at, y: line.start.y + line.along.y * at };
-    const rank = (indoor.roomType === "CIRCULATION" ? 2 : 0) + (opening.type === "OPENING" ? -2 : 0)
-      + (opening.overhead || indoor.roomType === "GARAGE" ? -8 : 0) + (outdoor === "OUTSIDE" ? 0 : -1) + (side === preferred ? 1 : 0);
-    found.push({ side, point, rank, order, opening, ...(outdoor === "OUTSIDE" ? {} : { terrace: outdoor }) });
+    // Each counts for more than all that follow it.
+    const rank = (opening.overhead || indoor.roomType === "GARAGE" ? -16 : 0) + (opening.type === "OPENING" ? -8 : 0)
+      + (indoor.roomType === "CIRCULATION" ? 4 : 0) + (side === preferred ? 2 : 0) + (outdoor === "OUTSIDE" ? 1 : 0);
+    found.push({ side, middle, rank, opening, ...(outdoor === "OUTSIDE" ? {} : { terrace: outdoor }) });
   });
-  found.sort((a, b) => b.rank - a.rank || a.order - b.order);
+  found.sort((a, b) => b.rank - a.rank || b.opening.width - a.opening.width || a.middle.y - b.middle.y || a.middle.x - b.middle.x);
   const door = found[0];
-  if (!door || !part.steps) return door;
+  if (!door) return undefined;
+  const straight = { side: door.side, ...wayOut(door.middle, door.side, ground), ...(door.terrace === undefined ? {} : { terrace: door.terrace }) };
+  if (!part.steps) return straight;
   // Where steps go up to the front door, or to its terrace, the way in is at their foot: those on the door's own side
   // first, then the nearest.
   const root = (name: string): string => part.terraces.find((terrace) => terrace.name === name)?.compound ?? name;
@@ -237,19 +296,18 @@ function frontDoor(plan: ResolvedPlan, offset: Point, bounds: Bounds, preferred:
     })
     .sort((a, b) => Number(b.side === door.side) - Number(a.side === door.side) || a.away - b.away);
   const way = ways[0];
-  if (!way) return door;
-  // In a recess the way out starts at the edge of the building's ground, as it does from a door there.
-  const { side, foot } = way;
-  const point = {
-    x: side === "LEFT" ? Math.min(foot.x, bounds.minX) : side === "RIGHT" ? Math.max(foot.x, bounds.maxX) : foot.x,
-    y: side === "BOTTOM" ? Math.min(foot.y, bounds.minY) : side === "TOP" ? Math.max(foot.y, bounds.maxY) : foot.y
-  };
-  return { side, point, ...(door.terrace === undefined ? {} : { terrace: door.terrace }) };
+  if (!way) return straight;
+  return { side: way.side, point: way.foot, ...(door.terrace === undefined ? {} : { terrace: door.terrace }) };
 }
 
-/** The end of a path: where it is routed from, and the foot it is paved on to when that is in a recess of the building. */
+/**
+ * The end of a path: where it is routed from, and the foot it is paved on to when that is further in. `building` is
+ * whose edge it is at: where no route gets to it, in a recess too narrow to turn in, one to the edge of the rectangle
+ * round that building does, and is paved straight on from there.
+ */
 interface PathEnd extends RouteEnd {
   foot?: Point;
+  building?: string;
 }
 
 /** A path's end that is a terrace of a building, House.Deck, or one side of it, House.Deck.left. */
@@ -473,6 +531,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   const byName = new Map(socketDefinitions.map((definition) => [definition.name, definition]));
   const sockets = new Map<string, ResolvedSocket>();
   const placements: ResolvedPlacement[] = [];
+  /** What each socket covers: a building its own outline, an empty one, a carport or a pool its rectangle. */
+  const grounds = new Map<string, BuildingGround>();
+  /** Where a way in is paved on to, for one past the edge its path is routed to. */
+  const doorFeet = new Map<string, Point>();
   /** The terrace a building's front door opens onto, by the building's name. */
   const doorTerraces = new Map<string, string>();
   const failed = new Set<string>();
@@ -623,8 +685,14 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const written = definition.entrance ?? "BOTTOM";
     let entrance: ResolvedSocket["entrance"] | undefined;
     const offset = childBounds ? { x: socketBounds.minX - childBounds.minX, y: socketBounds.minY - childBounds.minY } : { x: 0, y: 0 };
+    const moved = (pieces: Point[][]): Point[][] => pieces.map((piece) => piece.map((point) => ({ x: point.x + offset.x, y: point.y + offset.y })));
+    const own = child && definition.socketType === "BUILDING" ? buildingGround(child) : undefined;
+    const all = [boxPoints(socketBounds)];
+    const covers: BuildingGround = own ? { indoor: moved(own.indoor), ground: moved(own.ground), whole: moved(own.whole) } : { indoor: definition.socketType === "BUILDING" ? all : [], ground: all, whole: all };
+    grounds.set(definition.name, covers);
     if (child && definition.socketType === "BUILDING") {
-      const door = frontDoor(child, offset, socketBounds, definition.entrance);
+      const door = frontDoor(child, offset, covers.ground, definition.entrance);
+      if (door?.foot) doorFeet.set(definition.name, door.foot);
       if (door) entrance = { side: door.side, point: door.point, door: true };
       if (door?.terrace !== undefined) doorTerraces.set(definition.name, door.terrace);
     }
@@ -647,6 +715,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       type: definition.socketType,
       size,
       bounds: socketBounds,
+      ...(covers.ground.reduce((sum, piece) => sum + area(piece), 0) < area(all[0]!) - 1 ? { ground: covers.ground } : {}),
       anchor: definition.anchor,
       entrance,
       ...(surroundWidth > 0 ? { surround: { width: surroundWidth, polygons: surroundOf(socketBounds, surroundWidth) } } : {}),
@@ -714,11 +783,15 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
 
   diagnostics.push(...fitCarportRoofs(plan, carportRoofs));
 
+  const groundOf = (socket: ResolvedSocket): Point[][] => grounds.get(socket.name)!.ground;
+  const wholeOf = (socket: ResolvedSocket): Point[][] => grounds.get(socket.name)!.whole;
+
   // Each socket on the plot, clear of the others and of the trees' trunks.
   for (const socket of placed) {
     const what = `${socket.type} ${socket.name}${socket.filled && socket.type === "BUILDING" ? ` (${sizeText(socket.bounds)} with its plan)` : ` (${sizeText(socket.bounds)})`}`;
-    if (!convexInside(boxPoints(socket.bounds), points)) {
-      const outside = boxPoints(socket.bounds).filter((corner) => !insidePolygon(corner, points));
+    if (!wholeOf(socket).every((piece) => convexInside(piece, points))) {
+      const corners = wholeOf(socket).length === 1 ? wholeOf(socket)[0]! : wholeOf(socket).flat();
+      const outside = corners.filter((corner, index) => !insidePolygon(corner, points) && corners.findIndex((other) => Math.hypot(other.x - corner.x, other.y - corner.y) < 1) === index);
       report(
         diagnostics,
         "BUILDING_OUTSIDE_PLOT",
@@ -740,8 +813,8 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         report(diagnostics, "BUILDING_OUTSIDE_PLOT", `${what}, reaches ${past > 1 ? `${metres(Math.ceil(past / 10) * 10)} past the edge of` : "outside"} ${where}. Move ${socket.name} away from that edge with AT${lower}, or turn the garage door to a longer side of the plot, with its SIDE or the building's ROTATE.`, socket.location);
       }
       for (const other of placed) {
-        const grounds = other === socket ? [] : [{ box: other.bounds, name: `${other.type} ${other.name}` }, ...(other.ramps ?? []).filter(() => placed.indexOf(other) < placed.indexOf(socket)).map((beside) => ({ box: beside.ground, name: `the ramp of ${other.type} ${other.name}` }))];
-        for (const { box, name } of grounds) {
+        const beside = other === socket ? [] : [...wholeOf(other).filter((piece) => overlapping([piece], [boxPoints(ramp.ground)])).map((piece) => ({ box: boxed(piece), name: `${other.type} ${other.name}` })).slice(0, 1), ...(other.ramps ?? []).filter(() => placed.indexOf(other) < placed.indexOf(socket)).map((near) => ({ box: near.ground, name: `the ramp of ${other.type} ${other.name}` }))];
+        for (const { box, name } of beside) {
           if (boxOverlap(box, ramp.ground) <= 1) continue;
           badRamps.add(socket.name);
           const dx = Math.min(box.maxX, ramp.ground.maxX) - Math.max(box.minX, ramp.ground.minX);
@@ -763,7 +836,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       }
       for (const other of placed) {
         if (other === socket) continue;
-        const blocked = boxOverlap(other.bounds, ground) > 1 ? `${other.type} ${other.name}` : other.ramps?.some((ramp) => boxOverlap(ramp.ground, ground) > 1) ? `the ramp of ${other.type} ${other.name}` : undefined;
+        const blocked = overlapping(wholeOf(other), [boxPoints(ground)]) ? `${other.type} ${other.name}` : other.ramps?.some((ramp) => boxOverlap(ramp.ground, ground) > 1) ? `the ramp of ${other.type} ${other.name}` : undefined;
         if (!blocked) continue;
         badSteps.add(socket.name);
         report(diagnostics, "BUILDING_OVERLAP", `${what}, run into ${blocked}. Move one of them with AT.`, other.location.line > socket.location.line ? other.location : socket.location);
@@ -774,10 +847,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     for (let j = i + 1; j < placed.length; j += 1) {
       const a = placed[i]!;
       const b = placed[j]!;
-      const shared = { minX: Math.max(a.bounds.minX, b.bounds.minX), maxX: Math.min(a.bounds.maxX, b.bounds.maxX), minY: Math.max(a.bounds.minY, b.bounds.minY), maxY: Math.min(a.bounds.maxY, b.bounds.maxY) };
-      if (shared.maxX - shared.minX <= EPSILON || shared.maxY - shared.minY <= EPSILON) continue;
-      const dx = shared.maxX - shared.minX;
-      const dy = shared.maxY - shared.minY;
+      if (!overlapping(wholeOf(a), wholeOf(b))) continue;
+      const clear = movesClear(wholeOf(b), wholeOf(a));
+      const dx = Math.min(clear.right, clear.left);
+      const dy = Math.min(clear.up, clear.down);
       report(
         diagnostics,
         "BUILDING_OVERLAP",
@@ -797,18 +870,12 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       if (socket.steps?.some(({ ground }) => boxOverlap(trunk, ground) > 1)) {
         report(diagnostics, "BUILDING_ON_TREE", `The outside steps of ${socket.name} are where the tree at ${pointText(center)} grows, line ${definition.location.line}. Move ${socket.name} with AT, or remove the tree.`, socket.location);
       }
-      if (boxOverlap(trunk, socket.bounds) <= 1) continue;
-      const room = {
-        left: center.x - TREE_TRUNK / 2 - socket.bounds.minX,
-        right: socket.bounds.maxX - (center.x + TREE_TRUNK / 2),
-        down: center.y - TREE_TRUNK / 2 - socket.bounds.minY,
-        up: socket.bounds.maxY - (center.y + TREE_TRUNK / 2)
-      };
-      const nearest = Object.entries(room).sort((p, q) => p[1] - q[1])[0]!;
+      if (!overlapping(wholeOf(socket), [boxPoints(trunk)])) continue;
+      const [way, by] = Object.entries(movesClear(wholeOf(socket), [boxPoints(trunk)])).sort((p, q) => p[1] - q[1])[0]!;
       report(
         diagnostics,
         "BUILDING_ON_TREE",
-        `${socket.type} ${socket.name} (${sizeText(socket.bounds)}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })}) covers the trunk of the tree at ${pointText(center)}, line ${definition.location.line}. A tree stands where it grows: move ${socket.name} ${metres(nearest[1] + TREE_TRUNK)} ${({ left: "right", right: "left", down: "up", up: "down" } as Record<string, string>)[nearest[0]]} with AT${socket.filled ? ", give it a smaller plan" : ""}, or remove the tree.`,
+        `${socket.type} ${socket.name} (${sizeText(socket.bounds)}, from ${pointText({ x: socket.bounds.minX, y: socket.bounds.minY })}) covers the trunk of the tree at ${pointText(center)}, line ${definition.location.line}. A tree stands where it grows: move ${socket.name} ${metres(by)} ${way} with AT${socket.filled ? ", give it a smaller plan" : ""}, or remove the tree.`,
         socket.location
       );
     }
@@ -828,10 +895,13 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   for (const definition of lands) if (!pathFirst(definition)) placeLand(definition);
 
   // Paths: routed from end to end round the sockets, the trunks and what stands on the land.
-  const ends = new Map<string, () => RouteEnd | undefined>();
+  const ends = new Map<string, () => PathEnd | undefined>();
   const gateEnd = (gate: ResolvedGate): RouteEnd => ({ point: { x: (gate.start.x + gate.end.x) / 2, y: (gate.start.y + gate.end.y) / 2 }, out: gate.inward });
   for (const gate of plot.gates) if (gate.name) ends.set(gate.name, () => gateEnd(gate));
-  for (const socket of placed) ends.set(socket.name, () => ({ point: socket.entrance.point, out: SIDE_OUT[socket.entrance.side] }));
+  for (const socket of placed) {
+    const foot = doorFeet.get(socket.name);
+    ends.set(socket.name, () => ({ point: socket.entrance.point, out: SIDE_OUT[socket.entrance.side], building: socket.name, ...(foot ? { foot } : {}) }));
+  }
   // The ways onto a building's terrace, for a path this wide: the middle of each flight of steps' foot, or of each free
   // stretch of its edge that nothing on the plot stands before. The lowest and leftmost first, whatever order they are
   // written in.
@@ -843,17 +913,16 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const flat = way.side === "BOTTOM" || way.side === "TOP";
       const out = SIDE_OUT[way.side];
       const [along, across] = flat ? [offset.x, offset.y] : [offset.y, offset.x];
-      const exit = way.exit + across;
-      const before = [exit, exit + (out.x + out.y) * width].sort((p, q) => p - q) as [number, number];
+      const edge = way.fixed + across;
+      const before = [edge, edge + (out.x + out.y) * width].sort((p, q) => p - q) as [number, number];
       const taken = way.steps ? [] : obstacles().flatMap((box): Array<[number, number]> => {
         const [low, high, near, far] = flat ? [box.minX, box.maxX, box.minY, box.maxY] : [box.minY, box.maxY, box.minX, box.maxX];
         return near < before[1] - 1 && far > before[0] + 1 ? [[low, high]] : [];
       });
-      const stretch = { side: way.side, fixed: exit, from: way.from + along, to: way.to + along, offset: 0, beyond: "OUTSIDE" as const };
+      const stretch = { side: way.side, fixed: edge, from: way.from + along, to: way.to + along, offset: 0, beyond: "OUTSIDE" as const };
       return without(stretch, taken).filter(({ from, to }) => way.steps || to - from >= WALKWAY_MIN_WIDTH - EPSILON).map(({ from, to }): PathEnd => {
         const at = (from + to) / 2;
-        const point = (line: number): Point => (flat ? { x: at, y: line } : { x: line, y: at });
-        return { point: point(exit), out, ...(Math.abs(way.exit - way.fixed) >= 1 ? { foot: point(way.fixed + across) } : {}) };
+        return { point: flat ? { x: at, y: edge } : { x: edge, y: at }, out, building: ref.building };
       });
     }).sort((p, q) => p.point.y - q.point.y || p.point.x - q.point.x);
   };
@@ -871,25 +940,42 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const ramp = [...socket.ramps].sort((a, b) => near(a.top) - near(b.top))[0]!;
     return [{ point: ramp.top, out: SIDE_OUT[ramp.side] }];
   };
+  /** An end at the edge of the rectangle round its building, straight out from where it is, paved on to it; the end itself where there is no way straight on. */
+  const atEdge = (end: PathEnd): PathEnd => {
+    const socket = end.building === undefined ? undefined : sockets.get(end.building);
+    if (!socket) return end;
+    const side = sideOf(end.out);
+    const point = {
+      x: side === "LEFT" ? Math.min(end.point.x, socket.bounds.minX) : side === "RIGHT" ? Math.max(end.point.x, socket.bounds.maxX) : end.point.x,
+      y: side === "BOTTOM" ? Math.min(end.point.y, socket.bounds.minY) : side === "TOP" ? Math.max(end.point.y, socket.bounds.maxY) : end.point.y
+    };
+    if (Math.hypot(point.x - end.point.x, point.y - end.point.y) < 1) return end;
+    const strip = boxed(band(end.point, point, 50));
+    if (obstacles().some((box) => boxOverlap(box, strip) > 1)) return end;
+    return { ...end, point, foot: end.foot ?? end.point };
+  };
   /** The cheapest route between any of the ends at one place and any at another; the first of those that cost the same. */
   const routeBetween = (froms: readonly PathEnd[], tos: readonly PathEnd[], width: number): { from: PathEnd; to: PathEnd; route: Point[]; cost: number } | undefined => {
     const extra = ({ point, foot }: PathEnd): number => (foot ? Math.hypot(foot.x - point.x, foot.y - point.y) : 0);
-    let best: ReturnType<typeof routeBetween>;
-    for (const from of froms) {
-      for (const to of tos) {
-        const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
-        if (!route) continue;
-        const cost = routeCost(route) + extra(from) + extra(to);
-        if (!best || cost < best.cost - EPSILON) best = { from, to, route, cost };
+    const among = (starts: readonly PathEnd[], goals: readonly PathEnd[]): ReturnType<typeof routeBetween> => {
+      let best: ReturnType<typeof routeBetween>;
+      for (const from of starts) {
+        for (const to of goals) {
+          const route = routePath({ from, to, width, obstacles: obstacles(), polygon: points });
+          if (!route) continue;
+          const cost = routeCost(route) + extra(from) + extra(to);
+          if (!best || cost < best.cost - EPSILON) best = { from, to, route, cost };
+        }
       }
-    }
-    return best;
+      return best;
+    };
+    return among(froms, tos) ?? among(froms.map(atEdge), tos.map(atEdge));
   };
   const pathWidth = (definition: PathDefinition): number => {
     const target = sockets.get(definition.to) ?? sockets.get(definition.from);
     return definition.width ? length(definition.width, "PATH WIDTH", []) : target?.type === "CARPORT" ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
   };
-  const obstacles = (): Bounds[] => [...placed.map((socket) => socket.bounds), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => ramp.ground)), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => steps.ground)), ...furniture.map((entry) => entry.ground)];
+  const obstacles = (): Bounds[] => [...placed.flatMap((socket) => groundOf(socket).map(boxed)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => ramp.ground)), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => steps.ground)), ...furniture.map((entry) => entry.ground)];
 
   // A gate without OFFSET stands where its paths come out of the fence: of the places along its edge, the one whose
   // paths are shortest, with fewest turns; the nearest its edge's first corner of those that cost the same.
@@ -949,7 +1035,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
   buildFence();
   const paths: ResolvedPath[] = [];
-  /** The paths' paving outside the buildings' ground, which the garden loses. */
+  /** The paths' paving, which the garden loses. */
   const paving: Point[][] = [];
   for (const definition of pathDefinitions) {
     if (!claim(definition.name, "PATH", definition.location)) continue;
@@ -996,12 +1082,12 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       else report(diagnostics, "PATH_NO_ROUTE", `${label} finds no way ${metres(width)} wide from ${pointText(froms[0]!.point)} to ${pointText(tos[0]!.point)}: buildings, trees or the fence close it off. Move what stands in the way, or make the path narrower.`, definition.location);
       continue;
     }
-    // Paved on to the steps where they are in a recess of the building, straight on from the edge of its ground.
+    // Paved on to the door or the steps where they lie further in, straight on.
     const { route } = found;
     const line = [...route];
     if (found.from.foot) line[0] = found.from.foot;
     if (found.to.foot) line[line.length - 1] = found.to.foot;
-    paving.push(...pathPolygons(route, width));
+    paving.push(...pathPolygons(line, width));
     const path: ResolvedPath = {
       ...(definition.name ? { name: definition.name } : {}),
       from: definition.from,
@@ -1130,7 +1216,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       return;
     }
     if (type !== "TREE") {
-      const on = placed.find((socket) => boxOverlap(socket.bounds, ground) > 1 && (!definition.rotate || area(clipConvex(footprint, boxPoints(socket.bounds))) > 1));
+      const on = placed.find((socket) => overlapping(groundOf(socket), [footprint]));
       if (on) {
         report(diagnostics, "ON_BUILDING", `${label} stands on ${on.type} ${on.name} (${sizeText(on.bounds)}, from ${pointText({ x: on.bounds.minX, y: on.bounds.minY })}). Plants and garden furniture stand on the land round the buildings: move it clear${definition.wall && !/^EDGE/.test(definition.wall) ? `, with a larger PADDING` : ""}.`, definition.location);
         return;
@@ -1158,7 +1244,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       ...(definition.rotate ? { rotate: definition.rotate } : {}),
       footprint,
       clearance: [],
-      ...(type === "TABLE" ? { chairs: definition.chairs ?? (depth >= 1200 ? ["FRONT", "BACK", "START", "END"] : ["FRONT", "BACK"]) } : {}),
+      ...(type === "TABLE" ? { chairs: tableChairs(width, depth, definition.chairs).sides } : {}),
       ...(definition.flowers ? { flowers: true as const } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       location: definition.location
@@ -1167,11 +1253,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   }
 
   // The garden: the land the sockets, their surrounds and the paths leave.
-  const paved = [...placed.map((socket) => boxPoints(socket.bounds)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => boxPoints(ramp.ground))), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => boxPoints(steps.ground))), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...clipToPlot(paving)];
-  const covered = paved.length === 0 ? 0 : unionOutline(paved).reduce((sum, ring) => sum + signedArea(ring), 0);
-  plot.gardenArea = Math.max(0, plot.area - covered);
+  const boxesOn = (pick: (socket: ResolvedSocket) => Array<{ ground: Bounds }> | undefined): Point[][] => placed.flatMap((socket) => (pick(socket) ?? []).map(({ ground }) => boxPoints(ground)));
+  const paved = [...placed.flatMap(groundOf), ...boxesOn(({ ramps }) => ramps), ...boxesOn(({ steps }) => steps), ...placed.flatMap((socket) => socket.surround?.polygons ?? []), ...paving];
+  plot.gardenArea = Math.max(0, plot.area - coveredArea(clipToPlot(paved)));
 
-  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })), doorTerraces);
+  if (!diagnostics.some((diagnostic) => diagnostic.severity === "error")) checkPlot(plan, furniture.map((entry) => ({ item: entry.item, ground: entry.ground })), doorTerraces, grounds);
   return plan;
 }
 
@@ -1189,11 +1275,12 @@ function firstOf(diagnostics: Diagnostic[]): string {
 }
 
 function netArea(plan: ResolvedPlan): number {
-  return plan.rooms.filter((room) => room.type === "ROOM").reduce((sum, room) => sum + room.area, 0) + plan.stairs.filter((stair) => stair.stair?.part !== "TOP").reduce((sum, stair) => sum + stair.area, 0);
+  // Of merged rooms the one they are named after has the area of them all.
+  return plan.rooms.filter((room) => room.type === "ROOM" && room.compound === room.name).reduce((sum, room) => sum + room.area, 0) + plan.stairs.filter((stair) => stair.stair?.part !== "TOP").reduce((sum, stair) => sum + stair.area, 0);
 }
 
 /** The warnings of a plot spec: gates, paths to every building, drives, and what stands on the paths. */
-function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>, doorTerraces: ReadonlyMap<string, string>): void {
+function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurniture; ground: Bounds }>, doorTerraces: ReadonlyMap<string, string>, grounds: ReadonlyMap<string, BuildingGround>): void {
   const plot = plan.plot!;
   const diagnostics = plan.diagnostics;
   const sockets = plan.sockets ?? [];
@@ -1286,9 +1373,9 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
     }
     if (item.type === "BARBECUE") {
       for (const socket of sockets.filter((candidate) => candidate.type === "BUILDING")) {
-        const gap = Math.max(socket.bounds.minX - ground.maxX, ground.minX - socket.bounds.maxX, socket.bounds.minY - ground.maxY, ground.minY - socket.bounds.maxY, 0);
+        const gap = Math.min(...grounds.get(socket.name)!.indoor.map((piece) => (area(clipConvex(piece, item.footprint)) > 1 ? 0 : polygonDistance(piece, item.footprint))));
         if (gap + EPSILON < BARBECUE_HOUSE_DISTANCE) {
-          warn(diagnostics, "BARBECUE_NEAR_HOUSE", `The barbecue on line ${item.location.line} stands ${metres(gap)} from ${socket.name}, and its smoke and heat should stay ${metres(BARBECUE_HOUSE_DISTANCE)} from a building: move it ${metres(BARBECUE_HOUSE_DISTANCE - gap)} further away.`, item.location);
+          warn(diagnostics, "BARBECUE_NEAR_HOUSE", `The barbecue on line ${item.location.line} stands ${metres(gap)} from the outer walls of ${socket.name}, and its smoke and heat should stay ${metres(BARBECUE_HOUSE_DISTANCE)} from them: move it ${metres(BARBECUE_HOUSE_DISTANCE - gap)} further away.`, item.location);
           break;
         }
       }

@@ -115,11 +115,13 @@ import type { FramedRoof } from "./carport.js";
 import { doorSteps, openSides, terraceRailings, terraceSteps } from "./terrace-edges.js";
 import type { StepsLevel, TerraceEdge, TerraceSides } from "./terrace-edges.js";
 import { edgeSide, outlineHolds, outlines } from "./outline.js";
+import type { Box, OutlineIndoor } from "./outline.js";
 import { diagonalEnds, halfLegs, halfTriangle, isDiagonal, leftAtEnd as leftAtEndOf, openingInward, otherHalf } from "./half.js";
 import { overlapArea } from "./analyze.js";
 import { area as polygonArea } from "./polygons.js";
 import { insidePolygon } from "./route.js";
 import { recordOuterBounds } from "./compose.js";
+import { halfGround, recordGround, recordStoreyGrids } from "./ground.js";
 import { resolvePlot } from "./plot.js";
 import type { ResolveOptions } from "./compose.js";
 import { CAR_DOOR_SPAN } from "./defaults.js";
@@ -954,22 +956,31 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const outsideOf = (axis: "X" | "Y", index: number): number => outsideAt(axis, index);
   const terraces = spaces.filter((space) => space.type === "TERRACE");
   const rangeOf = ([low, high]: readonly [number, number]): number[] => Array.from({ length: high - low }, (_, at) => low + at);
+  // Of a stair with a terrace over its first steps, the cells it keeps.
+  const housed: OutlineIndoor[] = spaces.filter((space) => space.type !== "TERRACE").flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
+    ? rangeOf(space.x).flatMap((i) => rangeOf(space.y).filter((j) => !givenUp(space, i, j)).map((j) => ({ i: [i, i + 1] as [number, number], j: [j, j + 1] as [number, number] })))
+    : [{
+      i: space.x,
+      j: space.y,
+      ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
+    }]);
   const grounds = outlines({
     x,
     y,
     outside: outsideOf,
-    // Of a stair with a terrace over its first steps, the cells it keeps.
-    indoor: spaces.filter((space) => space.type !== "TERRACE").flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
-      ? rangeOf(space.x).flatMap((i) => rangeOf(space.y).filter((j) => !givenUp(space, i, j)).map((j) => ({ i: [i, i + 1] as [number, number], j: [j, j + 1] as [number, number] })))
-      : [{
-        i: space.x,
-        j: space.y,
-        ...(space.half ? { legs: halfLegs(space.half), triangle: halfTriangle(space.bounds, space.half) } : {})
-      }]),
+    indoor: housed,
     items: terraces.map((space) => ({ i: space.x, j: space.y, compound: space.compound })),
     walkways: []
   });
   terraces.forEach((space, index) => { space.outline = grounds[index]!; });
+  // What the building itself stands on, for the plot it is put on.
+  const grownBox = ({ x: [i0, i1], y: [j0, j1] }: { x: readonly [number, number]; y: readonly [number, number] }): Box => ({
+    minX: x[i0]! - outsideOf("X", i0), maxX: x[i1]! + outsideOf("X", i1), minY: y[j0]! - outsideOf("Y", j0), maxY: y[j1]! + outsideOf("Y", j1)
+  });
+  recordGround(grid, {
+    boxes: housed.filter((space) => !space.triangle).map((space) => grownBox({ x: space.i, y: space.j })),
+    cut: spaces.filter((space) => space.half && space.type !== "TERRACE").map((space) => halfGround(space.bounds, space.half!, grownBox(space), defaults.outerThickness - defaults.innerThickness / 2))
+  });
 
   const ownAreas = new Map<string, number>();
   const invalidInterior = new Set<string>();
@@ -3118,6 +3129,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     connections: [],
     diagnostics
   };
+  if (first.grid) recordStoreyGrids(first.grid, new Map(layouts.flatMap((layout, index) => (layout.grid ? [[storeyNames[index]!, layout.grid] as const] : []))));
   // The ground storey's floor is at 0, and the basements' below it.
   let elevation = 0 - heights.slice(0, groundIndex).reduce((sum, height) => sum + height, 0);
   layouts.forEach((layout, index) => {

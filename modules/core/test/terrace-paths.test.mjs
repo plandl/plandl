@@ -93,19 +93,19 @@ test('"House.Deck.left" is the steps on one side, as the building stands on the 
   assert.match(message, /Deck has no steps on its right side, as it stands on the plot, but on its left and top\. Name one of those sides, or leave the side out\./);
 });
 
-test("steps beside the house, inside its rectangle, are paved to straight from its edge, and the garden loses that ground once", () => {
+test("steps beside the house, inside its rectangle, are paved up to, and the garden loses that ground once", () => {
   const resolved = resolve(lot(house(steps("right")), back()));
   assert.deepEqual(errors(resolved), []);
   const { points, polygons } = path(resolved);
   assert.deepEqual(points.at(-1), { x: 14300, y: 13200 });
   assert.equal(points.at(-2).y, 13200);
   assert.ok(polygons.some((ring) => Math.min(...ring.map(({ x }) => x)) === 14300));
-  // From a gate straight across, only what is outside the rectangle, which ends at x 15700, is taken from the garden.
+  // From a gate straight across, all of it is taken from the garden, the part in the rectangle's corner too.
   const gate = { "gate:Side": { edge: 2, offset: 12600 } };
   const [without, straight] = [gate, { ...gate, ...back() }].map((plot) => resolve(lot(house(steps("right")), plot)));
   assert.deepEqual(path(straight).points, [{ x: 24000, y: 13200 }, { x: 14300, y: 13200 }]);
   assert.equal(path(straight).length, 9700);
-  assert.equal(Math.round(without.plot.gardenArea - straight.plot.gardenArea), (24000 - 15700) * 1200);
+  assert.equal(Math.round(without.plot.gardenArea - straight.plot.gardenArea), (24000 - 14300) * 1200);
 });
 
 test("a building turned or mirrored has its terraces where they stand", () => {
@@ -207,10 +207,10 @@ test("a terrace on an upper storey, in a closed courtyard or between the house a
   assert.match(refusal(lot(inner, back()))[1], /Deck has no steps, and every side of it meets the house or another terrace\. A path reaches House\.Outer and House, its front door\./);
 });
 
-test("steps that go down into a corner the building closes are not reached", () => {
+test("steps that go down into a corner of the building are reached round it, where there is room before them", () => {
   // A house in a U, open to the top, its terrace at the bottom of it with steps to the side.
-  const u = (deck) => ({
-    grid: { lines_x: [3000, 6000, 9000, 12000], lines_y: [4000, 7000, 10000] },
+  const u = (deck, gap = 3000) => ({
+    grid: { lines_x: [3000, 6000, 6000 + gap, 9000 + gap], lines_y: [4000, 7000, 10000] },
     "room:Hall": { type: "circulation", x: [0, 4], y: [0, 1] },
     "room:West": { type: "living", x: [0, 1], y: [1, 3] },
     "room:East": { type: "bedroom", x: [3, 4], y: [1, 3] },
@@ -219,9 +219,16 @@ test("steps that go down into a corner the building closes are not reached", () 
     "door:Hall-West": { between: ["Hall", "West"], width: 900 },
     "door:Hall-East": { between: ["Hall", "East"], width: 900 }
   });
-  const [code, message] = refusal(lot(u(steps("right")), back()));
+  // In at the top of the U, down beside the terrace and across to its steps.
+  const open = resolve(lot(u(steps("right")), back()));
+  assert.deepEqual(errors(open), []);
+  const { points } = path(open);
+  const [last, turn] = [points.at(-1), points.at(-2)];
+  assert.equal(last.y, turn.y);
+  assert.ok(turn.x > last.x && turn.x < last.x + 3000, `${turn.x}`);
+  const [code, message] = refusal(lot(u(steps("right"), 1500), back()));
   assert.equal(code, "PATH_NO_ROUTE");
-  assert.match(message, /the steps of Deck on its right side go down into a corner of the building: within the \d+ mm from their foot to the building's edge another part of it stands in the way\. Put steps on a side with open ground before it, "terrace:Deck":\{"steps":\{"wall":"top"\}\}\./);
+  assert.match(message, /the steps of Deck on its right side go down into a corner of the building: another part of it stands less than 900 mm before their foot\. Put steps on a side with open ground before it, "terrace:Deck":\{"steps":\{"wall":"top"\}\}\./);
   assert.equal(end(lot(u(steps("top")), back()))[1], 14300);
 });
 

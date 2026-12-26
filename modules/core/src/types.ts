@@ -1414,6 +1414,8 @@ export interface ResolvedSocket {
   size: [number, number];
   /** Where it lies, mm: its building's outer size, or SIZE while empty. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
+  /** The ground its building stands on, its ground storey with its walls and terraces, as convex pieces that do not overlap. Only where that is not all of `bounds`. */
+  ground?: Point[][];
   anchor: Corner;
   /** The way in: on this side, at this point of its edge; from the building's front door when one is plugged in. */
   entrance: { side: WallSide; point: Point; door: boolean };
