@@ -4,6 +4,7 @@ import { spaceOutline } from "./half.js";
 import { anticlockwise, area as polygonArea, subtractConvex } from "./polygons.js";
 import { straightSkeleton, unionOutline } from "./skeleton.js";
 import { allSpaces, storeyPlan } from "./storeys.js";
+import { stairFloor } from "./under-stair.js";
 import type { Diagnostic, GableWall, Point, ResolvedPlan, ResolvedRoof, ResolvedRoom, ResolvedTerraceRoof, RoofType, WallName, WallSide } from "./types.js";
 
 // Where the roofs go, and the ROOF checks that need their shape. Over each storey, the part with nothing above it is
@@ -42,11 +43,21 @@ function roofedSpaces(part: ResolvedPlan): ResolvedRoom[] {
   return [...allSpaces(part).filter((space) => ROOFED.has(space.type)), ...joinedTerraces(part)];
 }
 
-/** What is left of a space's outline on the grid outside the storey above. */
+/** What a space holds on the grid, as convex pieces: its outline, or for a stair the cells no other space has taken. */
+function heldParts(space: ResolvedRoom): Point[][] {
+  return space.type === "STAIR" ? stairFloor(space) : [anticlockwise(spaceOutline(space))];
+}
+
+/** What is left of what a space holds outside the storey above. */
 function openParts(space: ResolvedRoom, above: readonly ResolvedRoom[]): Point[][] {
-  let open = [anticlockwise(spaceOutline(space))];
-  for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));
+  let open = heldParts(space);
+  for (const cover of above.flatMap(heldParts)) open = open.flatMap((polygon) => subtractConvex(polygon, cover));
   return open;
+}
+
+/** Whether a point lies in what a space holds. */
+function holds(space: ResolvedRoom, point: Point): boolean {
+  return heldParts(space).some((part) => containsStrictly(part, point));
 }
 
 /**
@@ -105,7 +116,7 @@ export function roofOutlines(plan: ResolvedPlan): RoofOutline[] {
 /** Where on the storey above a point lies. */
 function coverAt(spaces: readonly ResolvedRoom[], point: Point): RoofEdgeKind | undefined {
   for (const space of spaces) {
-    if (!containsStrictly(spaceOutline(space), point)) continue;
+    if (!holds(space, point)) continue;
     return space.type === "TERRACE" ? "terrace" : "abut";
   }
   return undefined;
@@ -123,7 +134,7 @@ function containsStrictly(polygon: readonly Point[], point: Point): boolean {
 
 /** Splits each ring edge where what lies outside it changes, and labels the pieces; runs of one kind join again. */
 function classify(rings: Point[][], above: readonly ResolvedRoom[]): { rings: Point[][]; kinds: RoofEdgeKind[][] } {
-  const cuts = above.flatMap((space) => spaceOutline(space));
+  const cuts = above.flatMap(heldParts).flat();
   const outRings: Point[][] = [];
   const outKinds: RoofEdgeKind[][] = [];
   for (const ring of rings) {
@@ -283,11 +294,12 @@ function sideEdges(part: ResolvedPlan, room: string, side: WallName): Array<[Poi
   const edges: Array<[Point, Point]> = [];
   for (const space of allSpaces(part)) {
     if (space.name !== room && space.compound !== room) continue;
-    const outline = anticlockwise(spaceOutline(space));
-    outline.forEach((a, i) => {
-      const b = outline[(i + 1) % outline.length]!;
-      if (sideOf(a, b) === side) edges.push([a, b]);
-    });
+    for (const outline of unionOutline(heldParts(space))) {
+      outline.forEach((a, i) => {
+        const b = outline[(i + 1) % outline.length]!;
+        if (sideOf(a, b) === side) edges.push([a, b]);
+      });
+    }
   }
   return edges;
 }
@@ -420,10 +432,10 @@ function checkJoined(part: ResolvedPlan, roof: ResolvedRoof, outlines: readonly 
   const diagnostics: Diagnostic[] = [];
   for (const name of roof.covers ?? []) {
     const members = part.terraces.filter((terrace) => terrace.compound === name);
-    if (size(members.flatMap((member) => openParts(member, above))) <= 1e4) {
+    if (upper && size(members.flatMap((member) => openParts(member, above))) <= 1e4) {
       diagnostics.push({
         code: "ROOF_NOTHING_TO_COVER",
-        message: `ROOF COVERS names ${name}, but STOREY ${upper!.name} stands over all of it, and that storey's floor is the roof there. Take ${name} out of COVERS.`,
+        message: `ROOF COVERS names ${name}, but STOREY ${upper.name} stands over all of it, and that storey's floor is the roof there. Take ${name} out of COVERS.`,
         severity: "warning",
         location: roof.location,
         place: { ...(roof.storey !== undefined ? { storey: roof.storey } : {}), outlines: members.map((member) => anticlockwise(spaceOutline(member))) }
@@ -432,10 +444,10 @@ function checkJoined(part: ResolvedPlan, roof: ResolvedRoof, outlines: readonly 
     }
     if (members.some((member) => outlinesOf(member).some((outline) => housed.has(outline)))) continue;
     // A room beside it, under the storey above, is under that storey's roof, not this one.
-    const beside = rooms.find((room) => members.some((member) => sharedEdge(spaceOutline(room), spaceOutline(member)) > 1));
+    const beside = upper && rooms.find((room) => members.some((member) => heldParts(room).some((part) => sharedEdge(part, spaceOutline(member)) > 1)));
     diagnostics.push({
       code: "ROOF_TERRACE_APART",
-      message: `ROOF COVERS names ${name}, but ${name} is not beside any room this roof covers${beside ? `: STOREY ${upper!.name} stands over ${beside.name}` : ""}. Give ${name} a roof of its own, ROOF OVER=${name}, and take it out of COVERS${beside ? "" : ", or move it against the house"}.`,
+      message: `ROOF COVERS names ${name}, but ${name} is not beside any room this roof covers${beside ? `: STOREY ${upper.name} stands over ${beside.name}` : ""}. Give ${name} a roof of its own, ROOF OVER=${name}, and take it out of COVERS${beside ? "" : ", or move it against the house"}.`,
       severity: "error",
       location: roof.location
     });
@@ -610,16 +622,88 @@ function groundKinds(rings: Point[][], edges: ReadonlyArray<{ start: Point; end:
   return { rings: outRings, kinds: outKinds };
 }
 
-/** Which edges of a terrace roof slope up from their eave: every open edge, or for a lean-to the open edges facing DOWN. */
-export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
+/** The way an outline's edge from `a` to `b` faces, the inside on its left. */
+function facing(a: Point, b: Point): Point {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length };
+}
+
+/**
+ * The eaves a SHED roof's slope rises from: those that face DOWN squarely. A diagonal wall at the end of such an eave cuts
+ * its slope off, as an upright side. A diagonal has an eave and a slope of its own only where that slope would not end at
+ * it: where no square eave lies at its lower end, or where the house goes on past its upper one, as beside a bay, and an
+ * upright side would run on into the roof. One parallel to it then slopes too, as in a sawtooth: the skeleton cannot part
+ * a face that moves from one in line with it that stands.
+ */
+export function shedEaves(rings: readonly (readonly Point[])[], kinds: readonly (readonly RoofEdgeKind[])[], down: WallSide): boolean[][] {
   const want = ROOF_GROUND_SIDES.find(([side]) => side === down)![1];
-  return rings.map((ring, r) => ring.map((a, i) => {
-    if (type === "FLAT" || kinds[r]![i] !== "eave") return false;
-    if (type !== "SHED") return true;
+  const outs = rings.map((ring) => ring.map((a, i) => facing(a, ring[(i + 1) % ring.length]!)));
+  // How far each eave faces DOWN: 1 squarely, 0 or less not at all, between them a diagonal.
+  const faces = outs.map((ring, r) => ring.map((out, i) => (kinds[r]![i] === "eave" ? out.x * want.x + out.y * want.y : 0)));
+  const square = (face: number): boolean => face > 0.999;
+  const diagonal = (face: number): boolean => face > 1e-6 && !square(face);
+  const own: Point[] = [];
+  rings.forEach((ring, r) => {
+    const n = ring.length;
+    const face = faces[r]!;
+    const out = outs[r]!;
+    // Whether an edge's far end is its lower one, and whether the corner at its far end is an inside one.
+    const falls = ring.map((a, i) => (ring[(i + 1) % n]!.x - a.x) * want.x + (ring[(i + 1) % n]!.y - a.y) * want.y > 0);
+    const inside = out.map((from, i) => from.x * out[(i + 1) % n]!.y - from.y * out[(i + 1) % n]!.x < -1e-6);
+    /** From a diagonal along any more that go on the same way: the edge after them, and whether an inside corner is passed. */
+    const follow = (i: number, step: 1 | -1): { end: number; turns: boolean } => {
+      let end = i;
+      let turns = false;
+      do {
+        turns ||= inside[step > 0 ? end : (end + n - 1) % n]!;
+        end = (end + step + n) % n;
+      } while (end !== i && diagonal(face[end]!) && falls[end] === falls[i]);
+      return { end, turns };
+    };
+    ring.forEach((_, i) => {
+      if (!diagonal(face[i]!)) return;
+      const lower = follow(i, falls[i] ? 1 : -1);
+      const upper = follow(i, falls[i] ? -1 : 1);
+      if (!square(face[lower.end]!) || lower.turns || upper.turns) own.push(out[i]!);
+    });
+  });
+  return faces.map((ring, r) => ring.map((face, i) => square(face)
+    || (diagonal(face) && own.some((out) => out.x * outs[r]![i]!.x + out.y * outs[r]![i]!.y > 1 - 1e-6))));
+}
+
+/**
+ * The open edges of a GABLE roof over a terrace against the house that end in a gable: the front, opposite the side where
+ * most of the terrace meets the house, and any other edge parallel to it, so the ridge runs straight out from the wall
+ * and the roof slopes up from the open sides between. None for a terrace standing free, whose gables are at its short
+ * ends, nor where the front is a wall too or nothing would be left to slope.
+ */
+export function terraceGables(rings: readonly (readonly Point[])[], kinds: readonly (readonly RoofEdgeKind[])[]): Set<string> {
+  const edges = rings.flatMap((ring, r) => ring.map((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
-    const outward = { x: b.y - a.y, y: -(b.x - a.x) };
-    return outward.x * want.x + outward.y * want.y > 1e-6 * Math.hypot(outward.x, outward.y);
+    return { key: `${r}:${i}`, out: facing(a, b), length: Math.hypot(b.x - a.x, b.y - a.y), open: kinds[r]![i] === "eave" };
   }));
+  let house: Point | undefined;
+  let most = 1;
+  for (const [, side] of ROOF_GROUND_SIDES) {
+    const along = edges.reduce((sum, { out, length, open }) => sum + (open ? 0 : length * Math.max(0, out.x * side.x + out.y * side.y)), 0);
+    if (along > most + 1) [house, most] = [side, along];
+  }
+  if (!house) return new Set();
+  const { x, y } = house;
+  const across = edges.filter(({ out, open }) => open && Math.abs(out.x * x + out.y * y) > 0.999);
+  const front = across.some(({ out }) => out.x * x + out.y * y < 0);
+  const slopes = edges.filter(({ open }) => open).length > across.length;
+  return new Set(front && slopes ? across.map(({ key }) => key) : []);
+}
+
+/**
+ * Which edges of a terrace roof slope up from their eave: every open edge, for a lean-to those its slope falls to, and for a
+ * GABLE roof against the house those that are no gable.
+ */
+export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
+  if (type === "SHED") return shedEaves(rings, kinds, down);
+  const gables = type === "GABLE" ? terraceGables(rings, kinds) : new Set<string>();
+  return kinds.map((ring, r) => ring.map((kind, i) => type !== "FLAT" && kind === "eave" && !gables.has(`${r}:${i}`)));
 }
 
 /**
@@ -684,7 +768,7 @@ function fitTerraceRoof(
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     // Just inside the house, beyond the edge (the ground is on the edge's left).
     const probe = { x: (a.x + b.x) / 2 + ((b.y - a.y) / length) * reach, y: (a.y + b.y) / 2 - ((b.x - a.x) / length) * reach };
-    const over = above.find((space) => containsStrictly(spaceOutline(space), probe));
+    const over = above.find((space) => holds(space, probe));
     const cap = over && over.type !== "TERRACE"
       ? storey.top + WINDOW_SILL - 150
       : over || house.type === "FLAT" ? storey.top - TERRACE_ROOF_GAP
@@ -738,11 +822,33 @@ function fitTerraceRoof(
 }
 
 /**
- * The checks on roofs over terraces that need the storeys: a ROOF OVER a terrace whose cells the storey above
- * stands over completely, whose floor is its roof already.
+ * The checks on roofs over terraces that need their shape or the storeys: a GABLE roof over a terrace with fewer than two
+ * open sides, which leaves no place for a gable, and a ROOF OVER a terrace whose cells the storey above stands over
+ * completely, whose floor is its roof already.
  */
 export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  const open = new Map<ResolvedRoom, Set<WallName>>();
+  for (const { terrace, rings, kinds } of terraceRoofs(plan)) {
+    if (terrace.roof?.type !== "GABLE" || !terrace.roof.location) continue;
+    const sides = open.get(terrace) ?? new Set<WallName>();
+    open.set(terrace, sides);
+    rings.forEach((ring, r) => ring.forEach((a, i) => {
+      if (kinds[r]![i] === "eave") sides.add(sideOf(a, ring[(i + 1) % ring.length]!));
+    }));
+  }
+  for (const [{ name, roof }, sides] of open) {
+    if (sides.size > 1) continue;
+    const [side] = sides;
+    diagnostics.push({
+      code: "ROOF_GABLE_NOT_EAVE",
+      message: `ROOF OVER=${name} TYPE=GABLE has no place for a gable: ${side
+        ? `${name} is open on 1 side, ${side}, and has walls of the house on the others, so its roof is one slope falling towards ${side}. Write TYPE=SHED DOWN=${side}.`
+        : `${name} has walls of the house on every side, with none for a slope to fall to. Write TYPE=FLAT.`}`,
+      severity: "error",
+      location: roof!.location!
+    });
+  }
   if (!plan.storeys) return diagnostics;
   plan.storeys.forEach((storey, index) => {
     const upper = plan.storeys![index + 1];
@@ -753,7 +859,7 @@ export function checkTerraceRoofs(plan: ResolvedPlan): Diagnostic[] {
       if (!root.roof?.location || root.roof.joined || root.compound !== root.name) continue;
       // Its cells, not the 350mm its ground reaches past them: a storey over the cells leaves only that lip outside.
       let open = part.terraces.filter((space) => space.compound === root.name).map((member) => anticlockwise(spaceOutline(member)));
-      for (const cover of above) open = open.flatMap((polygon) => subtractConvex(polygon, anticlockwise(spaceOutline(cover))));
+      for (const cover of above.flatMap(heldParts)) open = open.flatMap((polygon) => subtractConvex(polygon, cover));
       if (open.reduce((sum, polygon) => sum + polygonArea(polygon), 0) > 1e4) continue;
       diagnostics.push({
         code: "ROOF_NOTHING_TO_COVER",

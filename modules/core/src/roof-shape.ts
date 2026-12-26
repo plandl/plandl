@@ -1,6 +1,6 @@
 import { DEFAULT_STOREY_HEIGHT, ROOF_OVERHANG } from "./defaults.js";
 import { WINDOW_SILL } from "./heights.js";
-import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines } from "./roofs.js";
+import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines, shedEaves, terraceGables } from "./roofs.js";
 import type { RoofEdgeKind } from "./roofs.js";
 import { offsetRingsWithSources, straightSkeleton } from "./skeleton.js";
 import type { OffsetRing, SkeletonResult } from "./skeleton.js";
@@ -163,28 +163,28 @@ export function roofShape(
   const eaves = eaveRings.map((ring) => ring.points);
   let pitch = options.pitch;
   const leans = kinds.some((ring) => ring.some((kind) => kind !== "eave"));
-  const down = options.down;
-  const want = down === "BOTTOM" ? { x: 0, y: -1 } : down === "TOP" ? { x: 0, y: 1 } : down === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
-  /** Whether an edge of an offset ring slopes: an eave, not a gable, and for a shed only on the side it falls to. */
+  // For a shed, the outline's edges its slope rises from, as "ring:edge".
+  const low = new Set<string>();
+  if (type === "SHED") shedEaves(outline, kinds, options.down).forEach((ring, r) => ring.forEach((slope, i) => slope && low.add(`${r}:${i}`)));
+  /** Whether an edge of an offset ring slopes: an eave, not a gable, and for a shed only where its slope begins. */
   const slopes = (ring: OffsetRing, i: number, gables: ReadonlySet<string>): boolean => {
     const source = ring.sources[i]!;
-    if (kindOf(source) !== "eave" || gables.has(source.join(":"))) return false;
-    if (type !== "SHED") return true;
-    const a = ring.points[i]!;
-    const b = ring.points[(i + 1) % ring.points.length]!;
-    const outward = { x: b.y - a.y, y: -(b.x - a.x) };
-    return outward.x * want.x + outward.y * want.y > 1e-6 * Math.hypot(outward.x, outward.y);
+    const key = source.join(":");
+    return kindOf(source) === "eave" && !gables.has(key) && (type !== "SHED" || low.has(key));
   };
   const weightsFor = (rings: OffsetRing[], gables: ReadonlySet<string>, cot: number): number[][] =>
     rings.map((ring) => ring.points.map((_, i) => (slopes(ring, i, gables) ? cot : 0)));
   const none = new Set<string>();
   // First with a 45° slope (rise = run), to see the shape: its height is the deepest run from any eave.
   const probe = straightSkeleton(eaves, { weights: weightsFor(eaveRings, none, 1) });
-  // The gables: those the ROOF line names, or for a GABLE roof without them, the ends chosen here. A shed roof's
-  // sides are gables already.
+  // The gables: those the ROOF line names, or for a GABLE roof without them, the ends chosen here, and over a terrace
+  // against the house its front. A shed roof's sides are gables already.
   let gables: ReadonlySet<string> = none;
   if (type !== "SHED" && named.size > 0) gables = named;
-  else if (type === "GABLE") gables = chooseGables(eaveRings, eaveKinds, probe.ends);
+  else if (type === "GABLE") {
+    const front = options.open ? terraceGables(outline, kinds) : none;
+    gables = front.size > 0 ? front : chooseGables(eaveRings, eaveKinds, probe.ends);
+  }
   shape.gables = gables;
   const run = (gables.size > 0 ? straightSkeleton(eaves, { weights: weightsFor(eaveRings, gables, 1) }) : probe).height;
   if (leans) {
