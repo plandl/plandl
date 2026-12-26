@@ -1,5 +1,5 @@
 // node --test modules/core/test/*.test.mjs (after npm run build) — roofs over what a storey really holds: a stair whose
-// cells another space has taken.
+// cells another space has taken, and a shed roof cut off by a diagonal wall.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkRoofs, resolveSource, roofOutlines } from "@plandl/core/internal";
@@ -17,6 +17,7 @@ const at = (x, y, more = {}) => ({ x, y, ...more });
 const corners = (rings) => rings.map((ring) => ring.map(({ x, y }) => `${x},${y}`).sort());
 const outlines = (plan, storey) => roofOutlines(plan).filter((outline) => outline.storey === storey).map(({ rings }) => corners(rings));
 const box = (x0, y0, x1, y1) => [[`${x0},${y0}`, `${x0},${y1}`, `${x1},${y0}`, `${x1},${y1}`].sort()];
+const area = (ring) => ring.reduce((sum, a, i) => sum + (a.x * ring[(i + 1) % ring.length].y - ring[(i + 1) % ring.length].x * a.y) / 2, 0);
 
 // --- a stair whose cells another space has taken ---
 
@@ -109,4 +110,61 @@ test("a terrace apart from the house is an error that names no storey where none
   plan.terraces[0].bounds = { minX: 0, maxX: 50, minY: 2950, maxY: 3000 };
   assert.deepEqual(checkRoofs(plan).map(({ code }) => code), ["ROOF_TERRACE_APART"]);
   assert.doesNotMatch(checkRoofs(plan)[0].message, /STOREY|undefined/);
+});
+
+// --- a shed roof and diagonal walls ---
+
+/** The sloping faces of a plan's one roof, each as the outline edge it rises from, checked to cover all of it. */
+function slopes(plan) {
+  const built = roofShapes(plan);
+  assert.equal(built.length, 1);
+  const { shape } = built[0];
+  const sloping = shape.skeleton.facets.filter(({ ring, edge }) => shape.weights[ring][edge] > 0);
+  const under = shape.eaveRings.reduce((sum, { points }) => sum + area(points), 0);
+  assert.ok(Math.abs(sloping.reduce((sum, { points }) => sum + area(points), 0) - under) < 100, "the slopes cover the roof");
+  assert.deepEqual(shape.skeleton.tops, []);
+  const from = [...new Set(sloping.map(({ ring, edge }) => shape.eaveRings[ring].sources[edge].join(":")))].map((key) => key.split(":").map(Number));
+  return { shape, sloping, eaves: from.map(([r, i]) => [shape.outline[r][i], shape.outline[r][(i + 1) % shape.outline[r].length]].map(({ x, y }) => [x, y])) };
+}
+
+// A 9 x 7m house: its front is 5m wide, between two corners of 2 x 3m.
+const CORNERS = { grid: { lines_x: [2000, 7000, 9000], lines_y: [3000, 7000] }, "room:Main": at([0, 3], [1, 2], { merge: ["Left", "Front", "Right"] }), "room:Left": at([0, 1], [0, 1]), "room:Front": at([1, 2], [0, 1]), "room:Right": at([2, 3], [0, 1]) };
+const cornered = (halves, roof) => {
+  const house = structuredClone(CORNERS);
+  for (const [room, half] of Object.entries(halves)) house[`room:${room}`].half = half;
+  return load({ ...house, roof: { type: "shed", pitch: 15, ...roof } });
+};
+const LEFT = { Left: "top_right" };
+const RIGHT = { Right: "top_left" };
+
+test("a shed roof is one plane, cut off along a diagonal wall at either end of its low side, or both", () => {
+  for (const [halves, front] of [[LEFT, [[2000, 0], [9000, 0]]], [RIGHT, [[0, 0], [7000, 0]]], [{ ...LEFT, ...RIGHT }, [[2000, 0], [7000, 0]]]]) {
+    for (const overhang of [0, 400, 1000]) {
+      const { shape, sloping, eaves } = slopes(cornered(halves, { overhang }));
+      assert.deepEqual(eaves, [front]);
+      // One plane: every point as high as it is far back from the eaves.
+      const low = Math.min(...shape.eaveRings[0].points.map(({ y }) => y));
+      for (const { x, y, z } of sloping.flatMap(({ points }) => points)) assert.ok(Math.abs(z - (y - low) * Math.tan((15 * Math.PI) / 180)) < 0.01, `${x},${y},${z}`);
+    }
+  }
+});
+
+test("a diagonal wall on a shed roof's high side or beside it cuts the one plane off too", () => {
+  assert.deepEqual(slopes(cornered({ ...LEFT, ...RIGHT }, { down: "top" })).eaves, [[[9000, 7000], [0, 7000]]]);
+  assert.deepEqual(slopes(cornered(LEFT, { down: "right" })).eaves, [[[9000, 0], [9000, 7000]]]);
+  assert.deepEqual(slopes(cornered(LEFT, { down: "left" })).eaves, [[[0, 7000], [0, 3000]]]);
+});
+
+test("with no straight wall at its low end, a shed roof falls to the diagonal", () => {
+  const plan = load({ grid: { lines_x: [8000], lines_y: [3000, 7000] }, "room:Main": at([0, 1], [1, 2], { merge: ["Front"] }), "room:Front": at([0, 1], [0, 1], { half: "top_left" }), roof: { type: "shed" } });
+  assert.deepEqual(slopes(plan).eaves, [[[0, 0], [8000, 3000]]]);
+});
+
+test("beside a bay, where the house goes on past them, the diagonals keep slopes of their own", () => {
+  const plan = load({
+    grid: { lines_x: [3000, 5000, 8000, 10000, 13000], lines_y: [2000, 7000] },
+    "room:Main": at([0, 5], [1, 2], { merge: ["Left", "Front", "Right"] }), "room:Left": at([1, 2], [0, 1], { half: "top_right" }), "room:Front": at([2, 3], [0, 1]), "room:Right": at([3, 4], [0, 1], { half: "top_left" }),
+    roof: { type: "shed" }
+  });
+  assert.equal(slopes(plan).eaves.length, 5);
 });

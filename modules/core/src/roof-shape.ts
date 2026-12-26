@@ -1,6 +1,6 @@
 import { DEFAULT_STOREY_HEIGHT, ROOF_OVERHANG } from "./defaults.js";
 import { WINDOW_SILL } from "./heights.js";
-import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines } from "./roofs.js";
+import { defaultPitch, gableEdges, joinedGroundEdges, roofOf, roofOutlines, shedEaves } from "./roofs.js";
 import type { RoofEdgeKind } from "./roofs.js";
 import { offsetRingsWithSources, straightSkeleton } from "./skeleton.js";
 import type { OffsetRing, SkeletonResult } from "./skeleton.js";
@@ -163,17 +163,14 @@ export function roofShape(
   const eaves = eaveRings.map((ring) => ring.points);
   let pitch = options.pitch;
   const leans = kinds.some((ring) => ring.some((kind) => kind !== "eave"));
-  const down = options.down;
-  const want = down === "BOTTOM" ? { x: 0, y: -1 } : down === "TOP" ? { x: 0, y: 1 } : down === "LEFT" ? { x: -1, y: 0 } : { x: 1, y: 0 };
-  /** Whether an edge of an offset ring slopes: an eave, not a gable, and for a shed only on the side it falls to. */
+  // For a shed, the outline's edges its slope rises from, as "ring:edge".
+  const low = new Set<string>();
+  if (type === "SHED") shedEaves(outline, kinds, options.down).forEach((ring, r) => ring.forEach((slope, i) => slope && low.add(`${r}:${i}`)));
+  /** Whether an edge of an offset ring slopes: an eave, not a gable, and for a shed only where its slope begins. */
   const slopes = (ring: OffsetRing, i: number, gables: ReadonlySet<string>): boolean => {
     const source = ring.sources[i]!;
-    if (kindOf(source) !== "eave" || gables.has(source.join(":"))) return false;
-    if (type !== "SHED") return true;
-    const a = ring.points[i]!;
-    const b = ring.points[(i + 1) % ring.points.length]!;
-    const outward = { x: b.y - a.y, y: -(b.x - a.x) };
-    return outward.x * want.x + outward.y * want.y > 1e-6 * Math.hypot(outward.x, outward.y);
+    const key = source.join(":");
+    return kindOf(source) === "eave" && !gables.has(key) && (type !== "SHED" || low.has(key));
   };
   const weightsFor = (rings: OffsetRing[], gables: ReadonlySet<string>, cot: number): number[][] =>
     rings.map((ring) => ring.points.map((_, i) => (slopes(ring, i, gables) ? cot : 0)));

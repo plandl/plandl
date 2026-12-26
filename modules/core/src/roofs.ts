@@ -622,16 +622,61 @@ function groundKinds(rings: Point[][], edges: ReadonlyArray<{ start: Point; end:
   return { rings: outRings, kinds: outKinds };
 }
 
-/** Which edges of a terrace roof slope up from their eave: every open edge, or for a lean-to the open edges facing DOWN. */
-export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
+/** The way an outline's edge from `a` to `b` faces, the inside on its left. */
+function facing(a: Point, b: Point): Point {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  return { x: (b.y - a.y) / length, y: -(b.x - a.x) / length };
+}
+
+/**
+ * The eaves a SHED roof's slope rises from: those that face DOWN squarely. A diagonal wall at the end of such an eave cuts
+ * its slope off, as an upright side. A diagonal has an eave and a slope of its own only where that slope would not end at
+ * it: where no square eave lies at its lower end, or where the house goes on past its upper one, as beside a bay, and an
+ * upright side would run on into the roof. One parallel to it then slopes too, as in a sawtooth: the skeleton cannot part
+ * a face that moves from one in line with it that stands.
+ */
+export function shedEaves(rings: readonly (readonly Point[])[], kinds: readonly (readonly RoofEdgeKind[])[], down: WallSide): boolean[][] {
   const want = ROOF_GROUND_SIDES.find(([side]) => side === down)![1];
-  return rings.map((ring, r) => ring.map((a, i) => {
-    if (type === "FLAT" || kinds[r]![i] !== "eave") return false;
-    if (type !== "SHED") return true;
-    const b = ring[(i + 1) % ring.length]!;
-    const outward = { x: b.y - a.y, y: -(b.x - a.x) };
-    return outward.x * want.x + outward.y * want.y > 1e-6 * Math.hypot(outward.x, outward.y);
-  }));
+  const outs = rings.map((ring) => ring.map((a, i) => facing(a, ring[(i + 1) % ring.length]!)));
+  // How far each eave faces DOWN: 1 squarely, 0 or less not at all, between them a diagonal.
+  const faces = outs.map((ring, r) => ring.map((out, i) => (kinds[r]![i] === "eave" ? out.x * want.x + out.y * want.y : 0)));
+  const square = (face: number): boolean => face > 0.999;
+  const diagonal = (face: number): boolean => face > 1e-6 && !square(face);
+  const own: Point[] = [];
+  rings.forEach((ring, r) => {
+    const n = ring.length;
+    const face = faces[r]!;
+    const out = outs[r]!;
+    // Whether an edge's far end is its lower one, and whether the corner at its far end is an inside one.
+    const falls = ring.map((a, i) => (ring[(i + 1) % n]!.x - a.x) * want.x + (ring[(i + 1) % n]!.y - a.y) * want.y > 0);
+    const inside = out.map((from, i) => from.x * out[(i + 1) % n]!.y - from.y * out[(i + 1) % n]!.x < -1e-6);
+    /** From a diagonal along any more that go on the same way: the edge after them, and whether an inside corner is passed. */
+    const follow = (i: number, step: 1 | -1): { end: number; turns: boolean } => {
+      let end = i;
+      let turns = false;
+      do {
+        turns ||= inside[step > 0 ? end : (end + n - 1) % n]!;
+        end = (end + step + n) % n;
+      } while (end !== i && diagonal(face[end]!) && falls[end] === falls[i]);
+      return { end, turns };
+    };
+    ring.forEach((_, i) => {
+      if (!diagonal(face[i]!)) return;
+      const lower = follow(i, falls[i] ? 1 : -1);
+      const upper = follow(i, falls[i] ? -1 : 1);
+      if (!square(face[lower.end]!) || lower.turns || upper.turns) own.push(out[i]!);
+    });
+  });
+  return faces.map((ring, r) => ring.map((face, i) => square(face)
+    || (diagonal(face) && own.some((out) => out.x * outs[r]![i]!.x + out.y * outs[r]![i]!.y > 1 - 1e-6))));
+}
+
+/**
+ * Which edges of a terrace roof slope up from their eave: every open edge, or for a lean-to those its slope falls to.
+ */
+export function terraceRoofSlopes(rings: Point[][], kinds: RoofEdgeKind[][], type: RoofType, down: WallSide): boolean[][] {
+  if (type === "SHED") return shedEaves(rings, kinds, down);
+  return kinds.map((ring) => ring.map((kind) => type !== "FLAT" && kind === "eave"));
 }
 
 /**

@@ -152,6 +152,9 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - "type":"hip" (the default) slopes up from every eave. "gable" ends some eaves in an upright gable: those "gables"
   names, or without "gables" the short ends of each wing, never two side by side. "shed" is one slope falling towards
   "down" (default "bottom"), its other sides gables. "flat" is flat behind a parapet, with no eaves.
+- A "shed" roof has its eaves on the walls that face "down". A diagonal wall at the end of one cuts the slope off, like
+  its other sides. Only a diagonal with no such wall at its low end, or with more of the house past its high end, as
+  beside a bay, has eaves and a slope of its own.
 - "pitch" is the slope in degrees, a number from ${ROOF_PITCH_MIN} to ${ROOF_PITCH_MAX} (ROOF_PITCH_RANGE); default ${ROOF_PITCH}, or ${ROOF_SHED_PITCH} for "shed".
   "overhang" is how far the eaves stand out past the outer walls, 0 to ${ROOF_OVERHANG_MAX / 1000}m (ROOF_OVERHANG_RANGE).
 - "gables":["Living.left","Bed2.right"] names the walls whose eaves end in a gable, with "type" "gable" or "hip" (a hip
