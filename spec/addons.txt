@@ -378,7 +378,7 @@ In a plan:
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every 2.4m and each gate open into
   the plot, two leaves above 1.5m.
 - A path is a paved path or drive from a gate, building or terrace to another, by name (UNKNOWN_PATH_END), "width"
-  across (1.2m by default; a drive to a carport or a garage 3m). It has no shape of its own: the compiler routes it, along x and y
+  across (1.2m by default; a drive from a gate to a carport or a garage 3m). It has no shape of its own: the compiler routes it, along x and y
   round the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
   square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
   goes to the new door. No way through is PATH_NO_ROUTE. A path is at least 900mm wide (PATH_TOO_NARROW) and
@@ -533,9 +533,10 @@ ADD-ON: BUILDINGS, CARPORTS AND POOLS ON A PLOT
   and 5.5m deep from it (CARPORT_TOO_SMALL). One 5.5m or more across its entrance side and 5.5m deep parks two, side by side, and never
   more. The cars are not written. No span between posts is over 6m, the posts keep clear of the cars' doors and ways,
   and 2400mm stays clear between them to drive in (CARPORT_NO_ENTRY).
-- A path to a carport is a drive, and so is one to a building whose front door is a garage door. It is at least 3000mm
+- A path from a gate to a carport is a drive, and so is one to a building whose front door is a garage door. It is at least 3000mm
   wide and starts at a gate as wide (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD). One such drive is enough:
-  other paths there may be walks.
+  other paths there may be walks. A walk, narrower than 3000mm, leaves a carport by whichever open side gives the
+  shortest way, not where the car drives in: "path:Back":{"from":"Cars","to":"House.Deck"}. Name no side.
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
 - A carport's roof is flat. "roof" gives it another, with the parameters and defaults of a roof "over" a terrace (see
