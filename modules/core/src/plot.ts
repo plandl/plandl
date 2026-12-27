@@ -964,11 +964,16 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
   };
   // Where a path may end at a name: a gate, a way in, or any of a terrace's ways. A path as wide as a car's drive to a
   // building with a garage in its basement is that garage's drive: it ends at the top of the ramp, the nearest to where
-  // it comes from when there are more. A narrower one leads to the front door.
+  // it comes from when there are more. A narrower one leads to the front door. At a carport, open on every side, a path
+  // too narrow for a car is a walk: it leaves by any side with room between the posts, not only where the car drives in.
   const pathEnds = (name: string, width: number, other: string): PathEnd[] => {
     const ref = terraceRef(name);
     if (ref) return terraceEnds(ref, width);
     const socket = sockets.get(name);
+    if (socket?.type === "CARPORT" && width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
+      const sides = terraceEnds({ building: name, terrace: name }, width);
+      if (sides.length > 0) return sides;
+    }
     if (!socket?.ramps || width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) return [ends.get(name)?.()].filter((end) => end !== undefined);
     const otherRef = terraceRef(other);
     const start = (otherRef ? terraceEnds(otherRef, width)[0] : ends.get(other)?.())?.point ?? socket.entrance.point;
@@ -1007,9 +1012,11 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     };
     return among(froms, tos) ?? among(froms.map(atEdge), tos.map(atEdge));
   };
+  // A drive starts at a gate: a path from a carport or a garage to the house or the garden is a walk.
+  const gateNames = new Set(definitions.flatMap((definition) => (definition.kind === "gate" && definition.name ? [definition.name] : [])));
   const pathWidth = (definition: PathDefinition): number => {
     const target = sockets.get(definition.to) ?? sockets.get(definition.from);
-    return definition.width ? length(definition.width, "PATH WIDTH", []) : target && (target.type === "CARPORT" || garages.has(target.name)) ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
+    return definition.width ? length(definition.width, "PATH WIDTH", []) : target && (gateNames.has(definition.from) || gateNames.has(definition.to)) && (target.type === "CARPORT" || garages.has(target.name)) ? DRIVEWAY_GATE_MIN_WIDTH : PATH_WIDTH;
   };
   const obstacles = (): Bounds[] => [...placed.flatMap((socket) => groundOf(socket).map(boxed)), ...placed.flatMap((socket) => (socket.ramps ?? []).map((ramp) => ramp.ground)), ...placed.flatMap((socket) => (socket.steps ?? []).map((steps) => steps.ground)), ...furniture.map((entry) => entry.ground)];
 
@@ -1085,7 +1092,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
       const side = /^(.+)_(TOP|BOTTOM|LEFT|RIGHT|TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT)$/.exec(unknownName)?.[1];
       const knownElsewhere = byName.has(base) || plot.gates.some((gate) => gate.name === base);
       if (!knownElsewhere || !failed.has(base)) {
-        const hint = side !== undefined && ends.has(side) ? ` A path ends at the way in, not at a side: write ${side}${placements.some(({ name, plan: child }) => name === side && child.terraces.length > 0) ? `, or one of its terraces, ${side}.${placements.find(({ name }) => name === side)!.plan.terraces[0]!.name}` : ""}.` : didYouMean(base, known);
+        const hint = side !== undefined && ends.has(side) ? ` A path ends at the way in, not at a side: write ${side}${sockets.get(side)?.type === "BUILDING" && placements.some(({ name, plan: child }) => name === side && child.terraces.length > 0) ? `, or one of its terraces, ${side}.${placements.find(({ name }) => name === side)!.plan.terraces[0]!.name}` : ""}.${sockets.get(side)?.type === "CARPORT" ? " A walk leaves a carport by whichever open side is nearest." : ""}` : didYouMean(base, known);
         report(diagnostics, "UNKNOWN_PATH_END", `${label}: ${base} is no named gate, building, carport or pool. A path runs from a gate (GATE NAME=...), a building's entrance or its terrace to another.${hint}`, definition.location);
       }
       continue;
@@ -1412,9 +1419,13 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
   // A carport, a garage or a ramp is driven into from a road, through a gate and along a drive a car's width. Of
   // several paths to one, one good drive is enough, and the others are walks.
   const drivesIn = (socket: ResolvedSocket): boolean => socket.type === "CARPORT" || garages.has(socket.name);
-  const problemOf = (drive: ResolvedPath, target: string): { rank: number; report?: () => void } => {
+  const problemOf = (drive: ResolvedPath, target: string, socketName: string): { rank: number; report?: () => void } => {
     const gate = gates.find((candidate) => candidate.name !== undefined && (candidate.name === drive.from || candidate.name === drive.to));
     const least = metres(DRIVEWAY_GATE_MIN_WIDTH);
+    if (!gate && drive.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
+      const start = gates.find((candidate) => candidate.name && candidate.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH) ?? gates.find((candidate) => candidate.name);
+      return { rank: 4, report: () => warn(diagnostics, "PLOT_NO_DRIVEWAY", `No drive leads from a gate to ${target}: PATH${drive.name ? ` ${drive.name}` : ""} from ${drive.from} to ${drive.to} is a walk. Add PATH FROM=${start?.name ?? "Front"} TO=${socketName} WIDTH=${least}.`, drive.location) };
+    }
     if (drive.width + EPSILON < DRIVEWAY_GATE_MIN_WIDTH) {
       return { rank: 3, report: () => warn(diagnostics, "PLOT_NO_DRIVEWAY", `PATH${drive.name ? ` ${drive.name}` : ""} to ${target} is ${metres(drive.width)} wide, and a car needs ${least}: make its WIDTH at least ${least}.`, drive.location) };
     }
@@ -1430,7 +1441,7 @@ function checkPlot(plan: ResolvedPlan, furniture: Array<{ item: ResolvedFurnitur
   for (const socket of sockets.filter((candidate) => drivesIn(candidate) || candidate.ramps)) {
     const target = socket.type === "CARPORT" ? `CARPORT ${socket.name}` : garages.has(socket.name) ? `the garage door of ${socket.name}` : `${socket.name}'s ramp`;
     paths.filter((path) => (path.to === socket.name || path.from === socket.name) && (drivesIn(socket) || path.width + EPSILON >= DRIVEWAY_GATE_MIN_WIDTH))
-      .map((path) => problemOf(path, target)).sort((x, y) => x.rank - y.rank)[0]?.report?.();
+      .map((path) => problemOf(path, target, socket.name)).sort((x, y) => x.rank - y.rank)[0]?.report?.();
   }
 
   // Nothing stands on a path; a barbecue keeps its smoke away from the buildings.

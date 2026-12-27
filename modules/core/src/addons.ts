@@ -452,7 +452,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   gate). A fence needs a gate (PLOT_NO_GATE). Drawings show the fence with posts every ${FENCE_POST_SPACING / 1000}m and each gate open into
   the plot, two leaves above 1.5m.
 - A path is a paved path or drive from a gate, building or terrace to another, by name (UNKNOWN_PATH_END), "width"
-  across (${1.2}m by default; a drive to a carport or a garage ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y
+  across (${1.2}m by default; a drive from a gate to a carport or a garage ${DRIVEWAY_GATE_MIN_WIDTH / 1000}m). It has no shape of its own: the compiler routes it, along x and y
   round the buildings, the trees' trunks and what stands on the land, inside the fence, the shortest way with few turns,
   square out of the gate and into the building's entrance. Place another house with its door elsewhere, and the path
   goes to the new door. No way through is PATH_NO_ROUTE. A path is at least ${WALKWAY_MIN_WIDTH}mm wide (PATH_TOO_NARROW) and
@@ -592,9 +592,10 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   and ${CARPORT_MIN_SIZE.long / 1000}m deep from it (CARPORT_TOO_SMALL). One ${CARPORT_TWO_CARS.across / 1000}m or more across its entrance side and ${CARPORT_TWO_CARS.deep / 1000}m deep parks two, side by side, and never
   more. The cars are not written. No span between posts is over ${CARPORT_POST_SPACING / 1000}m, the posts keep clear of the cars' doors and ways,
   and ${CARPORT_MIN_ENTRY}mm stays clear between them to drive in (CARPORT_NO_ENTRY).
-- A path to a carport is a drive, and so is one to a building whose front door is a garage door. It is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm
+- A path from a gate to a carport is a drive, and so is one to a building whose front door is a garage door. It is at least ${DRIVEWAY_GATE_MIN_WIDTH}mm
   wide and starts at a gate as wide (PLOT_NO_DRIVEWAY), on a road (DRIVE_NOT_FROM_ROAD). One such drive is enough:
-  other paths there may be walks.
+  other paths there may be walks. A walk, narrower than ${DRIVEWAY_GATE_MIN_WIDTH}mm, leaves a carport by whichever open side gives the
+  shortest way, not where the car drives in: "path:Back":{"from":"Cars","to":"House.Deck"}. Name no side.
     "carport:Cars":{"width":3500,"depth":6000,"at":[11000,3000],"entrance":"bottom"},
     "path:Drive":{"from":"Gate","to":"Cars","width":3000}
 - A carport's roof is flat. "roof" gives it another, with the parameters and defaults of a roof "over" a terrace (see
