@@ -49,7 +49,7 @@ export const COMMANDS = [...new Set([...BUILDING_COMMANDS, ...PLOT_COMMANDS, "PO
  */
 export const VALUE_WORDS = [
   "OUTSIDE", "TOP", "BOTTOM", "LEFT", "RIGHT", "DIAGONAL", "START", "CENTER", "END", "BOTH", "FRONT", "BACK",
-  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "L", "U", "C", "RECTANGLE", "FREESTANDING", "ONE", "ANY",
+  "INWARD", "OUTWARD", "TRUE", "FALSE", "CEILING", "STRAIGHT", "SPIRAL", "L", "U", "C", "RECTANGLE", "FREESTANDING", "ONE", "ANY",
   "BOTTOM_LEFT", "BOTTOM_RIGHT", "TOP_LEFT", "TOP_RIGHT"
 ] as const;
 
@@ -157,10 +157,10 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "GRID") return { explicit: ["LINES_X", "LINES_Y"], inferred: ["OUTER_DIMENSIONS", "OUTER_AREA", "PERIMETER", "TOTAL_AREA"] };
   if (command === "GRIDLINE") return { explicit: ["NAME", "X", "Y", "FROM"], inferred: [] };
   if (command === "STOREY") return { explicit: ["NAME", "LABEL", "HEIGHT", "BASEMENT"], inferred: ["ELEVATION", "AREA"] };
-  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS"], inferred: [] };
+  if (command === "ROOF") return { explicit: ["OVER", "TYPE", "PITCH", "OVERHANG", "DOWN", "GABLES", "COVERS", "KNEE_WALL"], inferred: [] };
   if (command === "ROOM") return { explicit: ROOM_FIELDS, inferred: ROOM_INFERENCE };
   if (command === "TERRACE") return { explicit: TERRACE_FIELDS, inferred: ROOM_INFERENCE };
-  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH", "FIRST", "LAST"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "FLIGHTS", "ACCESS"] };
+  if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH", "FIRST", "LAST", "OUTSIDE"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "FLIGHTS", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
@@ -837,9 +837,14 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
         : type === "SHED" ? "a shed roof's sides are gables already" : "DOWN is the side a SHED roof falls towards";
       parser.error("CONFLICTING_PARAMETERS", `ROOF${over !== undefined && !carportRoof ? ` OVER=${formatString(over)}` : ""} TYPE=${type} takes no ${written.join(" or ")}: ${why}. Remove ${written.join(" and ")}${type === "SHED" || type === "FLAT" ? "" : ", or write TYPE=SHED"}.`, keywordToken);
     }
+    const kneeWall = scalar(fields.KNEE_WALL);
+    if (fields.KNEE_WALL !== undefined && (!kneeWall || over !== undefined || type === "FLAT")) {
+      invalid("KNEE_WALL", "a height on a pitched house roof, such as KNEE_WALL=1100mm. Leave it out on a flat or terrace roof");
+    }
     if (diagnostics.length > initialDiagnostics) return null;
     return {
       kind: "roof",
+      ...(kneeWall ? { kneeWall } : {}),
       ...(over !== undefined ? { over } : {}),
       ...(typeValue !== undefined ? { type } : {}),
       ...(pitch ? { pitch } : {}),
@@ -873,12 +878,15 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     }
     // TURN alone means a U stair, so SHAPE is only needed for L and C (or to be explicit).
     const shapeValue = stringValue(fields.SHAPE);
-    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U" && shapeValue !== "C") invalid("SHAPE", "STRAIGHT, L, U, or C");
+    if (fields.SHAPE !== undefined && shapeValue !== "STRAIGHT" && shapeValue !== "L" && shapeValue !== "U" && shapeValue !== "C" && shapeValue !== "SPIRAL") invalid("SHAPE", "STRAIGHT, L, U, C or SPIRAL");
     const shape = (shapeValue ?? (turn ? "U" : "STRAIGHT")) as StairShape;
     if (keyword === "STAIR" && shape !== "STRAIGHT" && fields.TURN === undefined) {
       parser.error("MISSING_PARAMETER", `STAIR SHAPE=${shape} requires TURN=LEFT or TURN=RIGHT: the way you turn between the flights.`, keywordToken);
     }
     if (shape === "STRAIGHT" && fields.TURN !== undefined && fields.SHAPE !== undefined) invalid("TURN", "omitted for SHAPE=STRAIGHT");
+    const outside = stringValue(fields.OUTSIDE);
+    if (fields.OUTSIDE !== undefined && outside !== "TRUE" && outside !== "FALSE") invalid("OUTSIDE", "TRUE or FALSE");
+    if (shape === "SPIRAL" && fields.WINDERS !== undefined) invalid("WINDERS", "omitted for a SPIRAL, whose treads already turn");
     const winders = stringValue(fields.WINDERS);
     if (fields.WINDERS !== undefined && winders !== "TRUE" && winders !== "FALSE") invalid("WINDERS", "TRUE or FALSE");
     if (winders === "TRUE" && shape === "STRAIGHT") invalid("WINDERS", "used only with SHAPE=L, U, or C, which turn");
@@ -903,6 +911,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       up: keyword === "STAIR" ? up as WallSide : undefined,
       turn: turn as "LEFT" | "RIGHT" | undefined,
       shape: keyword === "STAIR" ? shape : undefined,
+      ...(outside === "TRUE" ? { outside: true as const } : {}),
       winders: winders === "TRUE" ? true : undefined,
       stairWidth,
       shortFlight: first ? { flight: "FIRST", length: first } : last ? { flight: "LAST", length: last } : undefined,
@@ -1476,7 +1485,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (value && (BEYOND_TYPES as readonly string[]).includes(value)) return value as BeyondType;
     const meant = value ? BEYOND_SYNONYMS[value] : undefined;
     const hint = meant ? ` Write BEYOND=${meant}.` : "";
-    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest or a neighbour's plot${hint}`);
+    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest, a cliff or a neighbour's plot${hint}`);
     return undefined;
   };
   const edgeOf = (): Scalar | undefined => {

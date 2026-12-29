@@ -103,8 +103,8 @@ The language goes on from there, each part with its page and examples:
 | | |
 | --- | --- |
 | [Rooms](https://plandl.org/docs/language/) | L-shaped rooms, diagonal walls, terraces, columns, partitions, fireplaces and chimneys |
-| [Storeys](https://plandl.org/examples/storeys/) | Straight, L, U and C stairs, voids, balconies, basements, garages, and roofs of every storey |
-| [Plots](https://plandl.org/examples/plot-and-garden/) | The land round the house: fence, gates, paths, trees, a pool, a carport, and buildings each with a plan of its own |
+| [Storeys](https://plandl.org/examples/storeys/) | Straight, L, U, C and spiral stairs, exterior flights, voids, balconies, basements, habitable attics and roofs on each storey |
+| [Plots](https://plandl.org/examples/plot-and-garden/) | The land round the house: fences with a road, footpath, field, forest, cliff or neighbour beyond each edge, gates, paths, trees, pools, carports and buildings |
 | [Options](https://plandl.org/examples/options/) | Alternatives in one plan, such as a room for a couple or for a child |
 | [Changes](https://plandl.org/docs/changes/) | A patch with only the part that changes, so a model never writes the whole plan again |
 | [Checks](https://plandl.org/docs/checks/) | Every error, warning and piece of advice |

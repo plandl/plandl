@@ -317,6 +317,10 @@ export function flightRailings(plan: Pick<ResolvedPlan, "openings">, stair: Reso
       return rising === (end === "FOOT") ? [Math.max(from, start + WAY_OFF), to] : [from, Math.min(to, start - WAY_OFF)];
     };
     if (outer) {
+      if (flight.outside) {
+        add(whole, {});
+        continue;
+      }
       for (const opening of here) {
         const [start, end] = upright ? [opening.start.y, opening.end.y] : [opening.start.x, opening.end.x];
         const lines = upright ? [opening.start.x, opening.end.x] : [opening.start.y, opening.end.y];

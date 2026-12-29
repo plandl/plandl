@@ -18,6 +18,7 @@ export { openingOutline } from "./place.js";
 export { EPSILON, anticlockwise, area, clipConvex, rectangle, signedArea, subtractConvex, tidy } from "./polygons.js";
 export { rampGround, rampHeight } from "./ramps.js";
 export { openingHostWalls, wallPoints } from "./resolve.js";
+export { atticProfile, gableHead, GABLE_HEAD_CLEARANCE, type GableHead } from "./attic.js";
 export { ROOF_BUILD, roofShape, roofShapes } from "./roof-shape.js";
 export type { RoofOptions, RoofSettings, RoofShape } from "./roof-shape.js";
 export { defaultPitch, joinedTerraces, ringGroups, roofOutlines, terraceRoofs } from "./roofs.js";
@@ -30,7 +31,7 @@ export { offsetRings, offsetRingsWithSources, straightSkeleton } from "./skeleto
 export type { Point3 } from "./skeleton.js";
 export { slidingLeaves } from "./sliding.js";
 export { stackedWith, stairCut } from "./stacked-stairs.js";
-export { freeDepth, givenUp, openingReaches, stairDrawing, stairFrame, stairUnderside, takenCells, treadsPerFlight, undersideAbove, undersideAt, wallInStair, wayOntoStair } from "./stairs.js";
+export { freeDepth, givenUp, openingReaches, spiralGeometry, stairDrawing, stairFrame, stairUnderside, takenCells, treadsPerFlight, undersideAbove, undersideAt, wallInStair, wayOntoStair } from "./stairs.js";
 export { outward, tableGeometry } from "./table.js";
 export { railingSlats } from "./terrace-edges.js";
 export { flightsAcross, lowCeilings, lowestOver, openEdges, stairFloor, wallUnderFlight } from "./under-stair.js";

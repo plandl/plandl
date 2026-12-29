@@ -1,3 +1,4 @@
+import { GABLE_HEAD_CLEARANCE, GABLE_MIN_HEIGHT } from "./attic.js";
 import {
   BARBECUE_CLEARANCE,
   BASEMENT_SOURCE,
@@ -74,7 +75,7 @@ import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, PARTITION_TYPES, POTTED_PLANT_TY
 // compiler's own tables, and leaves its types out of the main specification's lists. To add one, add an entry here,
 // give its warnings its id in WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "roofs" | "coveredTerraces" | "terraceEdges" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
+export type AddonId = "basements" | "openStairs" | "roofs" | "coveredTerraces" | "terraceEdges" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -138,10 +139,26 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
     sources: [`Basements: ${BASEMENT_SOURCE}`]
   },
 
+  openStairs: {
+    heading: "EXTERIOR AND SPIRAL STAIRS",
+    lines: [
+      `"stair:<name>":{"x":[i,j],"y":[i,j],"up":side,"outside"?:true,"shape"?:"spiral","turn"?:"left|right"}`
+    ],
+    text: `- "outside":true puts a stair in the open air. Use the usual grid spans and "up". The stair has no walls
+  or roof of its own and adds no indoor floor area. A wall against a room is an outer wall. Leave the foot open
+  to the land on the ground storey, put a terrace at either end or use a door through an adjoining house wall.
+  A high end needs a landing or doorway. Keep at least 600mm of the edge clear where a terrace joins it.
+- "shape":"spiral" winds round a 130mm centre post in a square on the grid. Use equal spans, for example
+  2200mm by 2200mm, at least 1000mm clear. Give "turn" as seen going up. Approach facing "up". Both ends
+  meet that same wall, like a U. For "turn":"right", enter its left half and leave its right half. Reverse for
+  "left". The going is measured two thirds of the way from the post to the rim. Leave out "winders", "width",
+  "first" and "last". A spiral can also have "outside":true.`
+  },
+
   roofs: {
     heading: "ROOFS",
     lines: [
-      `"roof:<n>":{"type"?:"hip|gable|shed|flat","pitch"?:degrees,"overhang"?:length,"down"?:side,"gables"?:[Name.side,...],"covers"?:[terrace,...]}`
+      `"roof:<n>":{"type"?:"hip|gable|shed|flat","pitch"?:degrees,"overhang"?:length,"down"?:side,"gables"?:[Name.side,...],"covers"?:[terrace,...],"knee_wall"?:length}`
     ],
     text: `- Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
@@ -165,7 +182,14 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
 - "flat" takes no "pitch", "overhang", "down" or "gables"; "shed" takes no "gables"; "hip" and "gable" take no "down".
 - Errors: two roofs on one storey, a "pitch" or "overhang" out of range, parameters that do not fit the type, a wall in
   "gables" that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
-- The roof is drawn in 3D only. plandl orient turns "down" and the sides in "gables" with the plan.
+- For a habitable attic put "knee_wall":1100 on the top storey's pitched roof. The slope starts 1100mm
+  above that floor at the outside wall face. The ceiling follows the roof. Use a positive length less than
+  the storey's height, only above ground and without "over". The plan marks 2m headroom with dashed lines.
+  Keep doors, windows and tall furniture where the slope leaves enough height. Floor area still counts the full floor.
+- An attic gable window is five-sided if it spans the ridge and trapezoidal under one slope. Keep at
+  least ${GABLE_MIN_HEIGHT}mm between sill and slope. The frame leaves ${GABLE_HEAD_CLEARANCE}mm above it for a curtain track. With
+  "curtains":true the track follows the slope. A window around a door keeps its rectangular head.
+- plandl orient turns "down" and the sides in "gables" with the plan.
 - Each kind of roof, one of these to a storey: hipped at ${ROOF_PITCH} degrees, the same as no roof object; gables at the short
   ends of each wing; one slope falling towards the top; flat, behind a parapet:
     "roof":{}
@@ -443,7 +467,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   a see-through one of rails, pickets or mesh. A fence object sets one edge's "type" and what lies "beyond" it, over
   the plot's own (DUPLICATE_FENCE for a second one on an edge).
 - "beyond" says what lies past the fence: "road" (a street cars drive on), "footpath" (a pavement or a walkway),
-  "field", "forest", or "neighbour" (a neighbour's garden). Drawings show it as a ${3}m band outside the edge. A gate opens
+  "field", "forest", "cliff" (a drop outside the fence that leaves the plot level) or "neighbour" (a neighbour's garden).
+  Drawings show it as a ${3}m band outside the edge. A gate opens
   onto a road or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
 - A gate stands in the fence of edge "edge", where the path from it comes out of the fence: the compiler places it,
   on that edge, where its paths to the buildings are shortest with fewest turns, and moves it when a building brings
@@ -520,6 +545,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
         "beyond":"neighbour",
         "north":20,
         "fence:1":{"edge":1,"type":"open","beyond":"road"},
+        "fence:3":{"edge":3,"beyond":"cliff"},
         "gate:Front":{"edge":1,"width":1200},
         "building:House":{"plan":"House","at":[4000,4000]},
         "path:Walk":{"from":"Front","to":"House","width":1200},

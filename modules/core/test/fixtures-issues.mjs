@@ -154,6 +154,7 @@ export const PLACED = {
     "STOREY NAME=Upper HEIGHT=3m", "ROOM NAME=Landing X=[1,2] Y=[0,2]", "ROOM NAME=Bedroom X=[0,1] Y=[1,2]", "OPENING BETWEEN=[Landing,Stair] WIDTH=900mm AT=START"),
   STAIR_TOO_STEEP: storeys({ lines: "GRID LINES_X=[5m,6.2m] LINES_Y=[3m]" }),
   STAIR_TOO_NARROW: storeys({ lines: "GRID LINES_X=[5m,5.7m] LINES_Y=[5m]" }),
+  ATTIC_HEADROOM: storeys({ upper: ["ROOF TYPE=HIP KNEE_WALL=1100mm", "WINDOW WALL=Landing_LEFT OFFSET=1000mm WIDTH=1000mm"] }),
   LOW_HEADROOM: underStair("ROOM NAME=Under TYPE=WC X=[2,3] Y=[1,2]", "TOILET WALL=Under_RIGHT OFFSET=2.8m WIDTH=450mm"),
   LOW_FLOOR_EMPTY: underStair("ROOM NAME=Under TYPE=UTILITY X=[2,3] Y=[1,2]"),
   STEPS_BLOCKED: plan("GRID LINES_X=[4m,8m] LINES_Y=[2m,6m]", "ROOM NAME=Hall X=[0,2] Y=[1,2]", "ROOM NAME=Wing X=[1,2] Y=[0,1]", "DOOR WALL=Wing_BOTTOM OFFSET=1m WIDTH=900mm",

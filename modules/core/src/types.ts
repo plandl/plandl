@@ -183,9 +183,11 @@ export interface RoomDefinition extends DefinitionBase {
   half?: HalfCorner;
   /** STAIR UP: the direction of travel going up (along the first flight). */
   up?: WallSide;
-  /** STAIR SHAPE: one straight flight, an L (quarter turn), a U (half turn) or a C (two quarter turns). TURN alone means U. */
+  /** An exterior stair is open to the air and adds no indoor floor area. */
+  outside?: true;
+  /** One straight flight, an L, U or C stair, or a spiral. TURN alone means U. */
   shape?: StairShape;
-  /** STAIR TURN: for L, U and C stairs, the way you turn between the flights. */
+  /** Direction of the turn between flights or around a spiral's centre post. */
   turn?: "LEFT" | "RIGHT";
   /** STAIR WINDERS=TRUE: turn with winder steps instead of a flat landing. */
   winders?: boolean;
@@ -569,9 +571,9 @@ export type FenceType = (typeof FENCE_TYPES)[number];
 
 /**
  * What lies past a side of the plot, beyond its fence (FENCE BEYOND=, or PLOT BEYOND= for every side): a ROAD, a
- * FOOTPATH (a pavement or a lane for people on foot), a FIELD, a FOREST or a NEIGHBOUR's plot.
+ * FOOTPATH (a pavement or a lane for people on foot), a FIELD, a FOREST, a CLIFF dropping away from the plot or a NEIGHBOUR's plot.
  */
-export const BEYOND_TYPES = ["ROAD", "FOOTPATH", "FIELD", "FOREST", "NEIGHBOUR"] as const;
+export const BEYOND_TYPES = ["ROAD", "FOOTPATH", "FIELD", "FOREST", "CLIFF", "NEIGHBOUR"] as const;
 export type BeyondType = (typeof BEYOND_TYPES)[number];
 
 /** A corner of a rectangle: of a socket, as its ANCHOR or in FROM=Name_CORNER. */
@@ -708,6 +710,7 @@ export type RoofType = (typeof ROOF_TYPES)[number];
  * otherwise. COVERS=[Terrace]: the storey's roof carries on over these terraces, one roof over them and the rooms.
  */
 export interface RoofDefinition extends DefinitionBase {
+  kneeWall?: Scalar;
   kind: "roof";
   /** OVER: the terrace this roof covers, instead of its storey; on a plot, the carport whose "roof" it is. */
   over?: string;
@@ -840,11 +843,12 @@ export interface ResolvedGrid {
 }
 
 export type SpaceKind = "ROOM" | "TERRACE" | "STAIR" | "VOID";
-export type StairShape = "STRAIGHT" | "L" | "U" | "C";
+export type StairShape = "STRAIGHT" | "L" | "U" | "C" | "SPIRAL";
 
 /** Stair geometry. The flight is drawn on both storeys; its floor area counts on the lower one. */
 export interface ResolvedStairFlight {
   up: WallSide;
+  outside?: true;
   shape: StairShape;
   /** L, U and C stairs: the way you turn between the flights, so each flight lies on that side of the one before. */
   turn?: "LEFT" | "RIGHT";
@@ -1350,6 +1354,8 @@ export interface ResolvedRamp {
 
 /** A door or opening joining two spaces. Names are room or terrace names, or OUTSIDE. */
 export interface ResolvedConnection {
+  /** Walkable edge of an exterior stair, kept free of terrace guards. */
+  passage?: { start: Point; end: Point };
   storey?: string;
   type: "DOOR" | "OPENING";
   rooms: [string, string];
@@ -1458,6 +1464,8 @@ export interface GableWall {
 
 /** A storey's ROOF, with every default filled in. */
 export interface ResolvedRoof {
+  /** Height of a habitable attic at the outside wall face, from its finished floor, mm. */
+  kneeWall?: number;
   type: RoofType;
   /** Degrees from horizontal; 0 for FLAT. */
   pitch: number;
