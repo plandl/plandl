@@ -60,7 +60,7 @@ inside and 250-450 mm outside is usual). It never overwrites a trace: to try aga
 
 ## 3. Complete the trace
 
-Read the language first if you have not: `npx -y plandl@0.16.0 spec` (15 KB), then `spec <section>` for `doors-windows`,
+Read the language first if you have not: `npx -y plandl@0.16.1 spec` (15 KB), then `spec <section>` for `doors-windows`,
 `furniture` and `defaults` (usual sizes), and as needed `merge`, `storeys-stairs`, `roofs` (porches, outside steps), `indoor-plants`.
 
 The trace is a PlanDL plan with two differences: grid lines have names, and a door, window or piece of furniture has a `"box"`,
@@ -104,7 +104,7 @@ node S/trace.mjs build house.trace.json    # writes house.plandl.json and house.
 
 It prints what the compiler says, each area beside the printed one, and where plan and picture differ. **Open the overlay every
 time**: blue walls should hide the drawn ones, and red doors, green windows and violet furniture should lie on theirs. It does not
-show chairs, curtains, steps, roofs or a stair's direction: for those, draw the plan with `npx -y plandl@0.16.0 png house.plandl.json` and look at it beside
+show chairs, curtains, steps, roofs or a stair's direction: for those, draw the plan with `npx -y plandl@0.16.1 png house.plandl.json` and look at it beside
 the picture. Correct the trace, never the plan, which is written anew.
 
 Done is: no errors; every printed area within 1-2%, or a reason; every difference listed explained (furniture and words are false ones); every room of the overlay
