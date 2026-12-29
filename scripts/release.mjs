@@ -2,7 +2,7 @@
 // drawing packages (@plandl/svg, @plandl/3d, @plandl/viewer) have their own, in plandl/plandl-render, and accept any
 // @plandl/core of the same major version. This script does everything but publish:
 //   1. sets the version in every workspace and in packages/plandl, their dependency on @plandl/core and the commands of
-//      the skill, and writes the agent-host plugin manifests that carry it (scripts/gen-manifests.mjs);
+//      the skills, and writes the agent-host plugin manifests that carry it (scripts/gen-manifests.mjs);
 //   2. refreshes package-lock.json, builds and runs the tests;
 //   3. builds the plandl package and packs both into release/<version>/;
 //   4. installs those tarballs into an empty project and checks them (scripts/check-packages.mjs);
@@ -35,9 +35,11 @@ for (const dir of manifests) {
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`${manifest.name} ${version}`);
 }
-// The skill runs the CLI at the version it was written for.
-const skill = join(root, "skills/plandl/SKILL.md");
-writeFileSync(skill, readFileSync(skill, "utf8").replace(/\bplandl@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g, `plandl@${version}`));
+// The skills run the CLI at the version they were written for.
+for (const name of ["plandl/SKILL.md", "trace-floor-plan/SKILL.md", "trace-floor-plan/scripts/lib/runtime.mjs"]) {
+  const file = join(root, "skills", name);
+  writeFileSync(file, readFileSync(file, "utf8").replace(/\bplandl@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g, `plandl@${version}`));
+}
 run(process.execPath, ["scripts/gen-manifests.mjs"]);
 
 step("Building and testing");

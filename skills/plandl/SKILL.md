@@ -62,6 +62,10 @@ user wants a link.
 picture on disk can't be sent from the shell, since the call needs the user's sign-in: ask them to bring it in on
 plandl.com themselves (Import a picture, in the editor's menu) and to give you the plan's link, or to start remote control.
 
+For an accurate plan from a picture, use the `trace-floor-plan` skill instead, which `npx skills add plandl/plandl` installs beside
+this one. It needs a shell, and nothing else: scripts measure the walls, doors and windows on this computer, you say what they are,
+and the plan is laid over the picture and compared. `import_picture` is quicker and rougher.
+
 ## Workflow
 
 1. List the rooms the brief needs, each with a `type` and a target size.

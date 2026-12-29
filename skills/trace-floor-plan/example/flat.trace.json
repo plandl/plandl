@@ -1,0 +1,65 @@
+{
+  "note": "Traced from flat.png. The lines, windows and doors are as draft wrote them; the names, types, areas and furniture were added by eye, their boxes read off with look.",
+  "pictures": {
+    "Plan": {"file":"flat-trace","x":[[214,0],[1520,8200]],"y":[[1281,0],[214,6700]]}
+  },
+  "walls": {"inner":100,"outer":400},
+  "lines": {
+    "x": {
+      "A": {"faces":[213.6,277.3],"outside":"left"},
+      "B": [644,659.8],
+      "C": [834.8,851],
+      "D": {"faces":[1456.2,1520.2],"outside":"right"}
+    },
+    "y": {
+      "1": {"edge":213.5,"outside":"top"},
+      "2": [739.6,757.5],
+      "3": {"faces":[1217.2,1281],"outside":"bottom"}
+    }
+  },
+  "snap": 50,
+  "plan:House": {
+    "room:Bedroom": {
+      "type": "bedroom",
+      "area": 10.15,
+      "x": ["A","C"],
+      "y": ["1","2"],
+      "window:1": {"box":[214,389,277,611]},
+      "bed:1": {"wall":"top","box":[428,279,685,597],"nightstands":"both"}
+    },
+    "room:Living": {
+      "type": "living",
+      "area": 22.42,
+      "x": ["C","D"],
+      "y": ["2","3"],
+      "merge": ["Kitchen"],
+      "window:1": {"box":[1456,867,1520,1089]},
+      "sofa:1": {"wall":"bottom","box":[993,1073,1347,1217]}
+    },
+    "room:Kitchen": {
+      "type": "kitchen",
+      "x": ["C","D"],
+      "y": ["1","2"],
+      "window:1": {"box":[1456,429,1520,619]},
+      "fridge:1": {"wall":"top","box":[851,279,947,374]},
+      "cabinet:1": {"wall":"top","box":[947,279,1042,374]},
+      "sink:1": {"wall":"top","box":[1042,279,1186,374]},
+      "oven:1": {"wall":"top","box":[1186,279,1281,374]},
+      "cabinet:2": {"wall":"top","box":[1281,279,1377,374]}
+    },
+    "room:Bathroom": {
+      "type": "bathroom",
+      "area": 6.67,
+      "x": ["A","B"],
+      "y": ["2","3"],
+      "shower:1": {"wall":"top","box":[277,757,421,899]},
+      "sink:1": {"wall":"top","box":[468,757,564,851]},
+      "toilet:1": {"wall":"left","box":[277,1078,390,1146]}
+    },
+    "room:Hall": {"type":"circulation","area":3.19,"x":["B","C"],"y":["2","3"]},
+    "door:Hall-Bedroom": {"between":["Hall","Bedroom"],"box":[683,740,812,758],"hinge_side":"right"},
+    "door:outside-Hall": {"between":["outside","Hall"],"box":[675,1217,819,1281],"hinge_side":"left"},
+    "door:Hall-Bathroom": {"between":["Hall","Bathroom"],"box":[644,1074,660,1202],"hinge_side":"bottom"},
+    "opening:Hall-Living": {"between":["Hall","Living"],"box":[835,772,851,914]}
+  }
+}
