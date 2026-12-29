@@ -571,9 +571,9 @@ export type FenceType = (typeof FENCE_TYPES)[number];
 
 /**
  * What lies past a side of the plot, beyond its fence (FENCE BEYOND=, or PLOT BEYOND= for every side): a ROAD, a
- * FOOTPATH (a pavement or a lane for people on foot), a FIELD, a FOREST, a CLIFF dropping away from the plot or a NEIGHBOUR's plot.
+ * FOOTPATH (a pavement or a lane for people on foot), a FIELD, a FOREST, a CLIFF dropping away from the plot, a sandy BEACH or a NEIGHBOUR's plot.
  */
-export const BEYOND_TYPES = ["ROAD", "FOOTPATH", "FIELD", "FOREST", "CLIFF", "NEIGHBOUR"] as const;
+export const BEYOND_TYPES = ["ROAD", "FOOTPATH", "FIELD", "FOREST", "CLIFF", "BEACH", "NEIGHBOUR"] as const;
 export type BeyondType = (typeof BEYOND_TYPES)[number];
 
 /** A corner of a rectangle: of a socket, as its ANCHOR or in FROM=Name_CORNER. */

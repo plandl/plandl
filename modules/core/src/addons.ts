@@ -467,7 +467,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   a see-through one of rails, pickets or mesh. A fence object sets one edge's "type" and what lies "beyond" it, over
   the plot's own (DUPLICATE_FENCE for a second one on an edge).
 - "beyond" says what lies past the fence: "road" (a street cars drive on), "footpath" (a pavement or a walkway),
-  "field", "forest", "cliff" (a drop outside the fence that leaves the plot level) or "neighbour" (a neighbour's garden).
+  "field", "forest", "cliff" (a drop outside the fence that leaves the plot level),
+  "beach" (a sandy shore with water beyond it) or "neighbour" (a neighbour's garden).
   Drawings show it as a ${3}m band outside the edge. A gate opens
   onto a road or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
 - A gate stands in the fence of edge "edge", where the path from it comes out of the fence: the compiler places it,
@@ -545,6 +546,7 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
         "beyond":"neighbour",
         "north":20,
         "fence:1":{"edge":1,"type":"open","beyond":"road"},
+        "fence:2":{"edge":2,"beyond":"beach"},
         "fence:3":{"edge":3,"beyond":"cliff"},
         "gate:Front":{"edge":1,"width":1200},
         "building:House":{"plan":"House","at":[4000,4000]},
