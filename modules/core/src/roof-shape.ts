@@ -66,7 +66,7 @@ export function roofSettings(plan: ResolvedPlan, storey: string | undefined, opt
 
 export function roofStoreys(plan: ResolvedPlan): Array<{ name?: string; part: ResolvedPlan; top: number }> {
   if (!plan.storeys) return [{ part: plan, top: DEFAULT_STOREY_HEIGHT }];
-  return plan.storeys.map((storey) => ({ name: storey.name, part: storeyPlan(plan, storey.name), top: storey.elevation + storey.height }));
+  return plan.storeys.map((storey) => ({ name: storey.name, part: storeyPlan(plan, storey.name), top: storey.elevation + (roofOf(plan, storey.name).kneeWall ?? storey.height) }));
 }
 
 /** An outer wall, or the edge of a covered terrace's ground, on the grid, and how far it stands out past its line. */

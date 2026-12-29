@@ -40,7 +40,7 @@ export function joinedTerraces(part: ResolvedPlan): ResolvedRoom[] {
 
 /** What a storey's roof covers: its rooms, stairs and voids, and the terraces it carries on over. */
 function roofedSpaces(part: ResolvedPlan): ResolvedRoom[] {
-  return [...allSpaces(part).filter((space) => ROOFED.has(space.type)), ...joinedTerraces(part)];
+  return [...allSpaces(part).filter((space) => ROOFED.has(space.type) && !space.stair?.outside), ...joinedTerraces(part)];
 }
 
 /** What a space holds on the grid, as convex pieces: its outline, or for a stair the cells no other space has taken. */

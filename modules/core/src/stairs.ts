@@ -30,6 +30,7 @@ export function winderCount(shape: ResolvedStairFlight["shape"]): number {
 
 /** Steps taken in the turns: one for each flat landing (two in a C), or the winders. */
 function turnSteps(flight: ResolvedStairFlight): number {
+  if (flight.shape === "SPIRAL") return 2; // two end platforms
   if (flight.shape === "STRAIGHT") return 0;
   return flight.winders > 0 ? flight.winders : flight.shape === "C" ? 2 : 1;
 }
@@ -45,7 +46,11 @@ export function firstSide(flight: ResolvedStairFlight): WallSide {
  * allows, risers are added while twice the riser plus the going comes closer to a comfortable stride.
  */
 export function layOutFlights(flight: ResolvedStairFlight, length: number, across: number, requestedWidth?: number, short?: { flight: "FIRST" | "LAST"; length: number }): void {
-  if (flight.shape === "STRAIGHT") {
+  if (flight.shape === "SPIRAL") {
+    const radius = Math.min(length, across) / 2;
+    flight.width = radius - SPIRAL_POST;
+    flight.run = 1.5 * Math.PI * (SPIRAL_POST + 2 * flight.width / 3);
+  } else if (flight.shape === "STRAIGHT") {
     flight.width = across;
     flight.landing = 0;
     flight.run = length;
@@ -125,6 +130,19 @@ export function freeDepth(flight: ResolvedStairFlight, end: "FOOT" | "HEAD"): nu
   return flight.short?.flight === (end === "FOOT" ? "FIRST" : "LAST") ? flight.short.free : 0;
 }
 
+/** The part of the grid edge through which an open flight meets the land or a terrace. */
+export function stairPassage(stair: ResolvedRoom, inset: number) {
+  const { world, across, length } = stairFrame(stair);
+  const { shape, width, part } = stair.stair!;
+  if (shape === "STRAIGHT") {
+    const at = part === "BOTTOM" ? 0 : length;
+    return { start: world(at, inset), end: world(at, across - inset) };
+  }
+  if (part === "BOTTOM") return { start: world(0, inset), end: world(0, inset + width) };
+  if (shape === "L") return { start: world(length - inset - width, across), end: world(length - inset, across) };
+  return { start: world(0, across - inset - width), end: world(0, across - inset) };
+}
+
 /** The lengths of a U or C stair's flights with a short one, first flight first, mm. */
 export function flightLengths(flight: ResolvedStairFlight): number[] {
   const { length, free, flight: which } = flight.short!;
@@ -141,7 +159,7 @@ export function straightTreads(flight: ResolvedStairFlight): number {
 /** Straight treads in each flight, first flight first, shared in proportion to the flights' lengths. */
 export function treadsPerFlight(flight: ResolvedStairFlight, length: number, across: number): number[] {
   const total = straightTreads(flight);
-  if (flight.shape === "STRAIGHT") return [total];
+  if (flight.shape === "STRAIGHT" || flight.shape === "SPIRAL") return [total];
   if (flight.short) return [...flight.short.treads];
   const runs = flight.shape === "U" ? [length - flight.landing, length - flight.landing]
     : flight.shape === "C" ? [length - flight.width, across - 2 * flight.width, length - flight.width]
@@ -228,7 +246,7 @@ export function stairLevelAt(stair: ResolvedRoom, point: Point): boolean {
     if (wall === "OTHER") return a < freeDepth(flight, "HEAD");
     if (wall === "START" && freeDepth(flight, "FOOT") > 0) return true;
   }
-  if (shape === "U") return wall === "START" && c >= across / 2;
+  if (shape === "U" || shape === "SPIRAL") return wall === "START" && c >= across / 2;
   if (shape === "L") return wall === "OTHER" || wall === "START" && c >= width;
   return wall === "START" && c >= width;
 }
@@ -242,7 +260,7 @@ export function stairEdgeBreaks(stair: ResolvedRoom): Point[] {
   const across = alongX ? clearY : clearX;
   const length = alongX ? clearX : clearY;
   const beside = short ? [frame.world(short.free + (frame.length - length) / 2, short.flight === "FIRST" ? 0 : frame.across)] : [];
-  const at = shape === "U" ? across / 2 : shape === "L" || shape === "C" ? width : undefined;
+  const at = shape === "U" || shape === "SPIRAL" ? across / 2 : shape === "L" || shape === "C" ? width : undefined;
   // Beside the cells other spaces take, any part of the stair may begin or end.
   const inside = takenCells(stair).length > 0 ? stairUnderside(stair).flatMap(({ box }) => [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.maxY }]) : [];
   return [...at === undefined ? [] : [frame.world(0, at + (frame.across - across) / 2)], ...beside, ...inside];
@@ -267,6 +285,7 @@ export function stairReaches(stair: ResolvedRoom, point: Point, end: "FOOT" | "H
     if (wall === "FAR") return !foot;
     return foot ? a <= going : a >= length - going;
   }
+  if (flight.shape === "SPIRAL") return wall === "START" && (foot ? c <= across * 0.6 : c >= across * 0.4);
   if (flight.shape === "U") {
     // An opening across the middle line of the start end serves both flights; the far end is the landing at the turn.
     if (wall === "START") return foot ? c <= across * 0.6 : c >= across * 0.4;
@@ -339,7 +358,7 @@ export function describeStairEnd(stair: ResolvedRoom, end: "FOOT" | "HEAD"): str
   if (flight.shape === "STRAIGHT") return `the ${end === "FOOT" ? start : flight.up} end`;
   const free = freeDepth(flight, end);
   const inward = free > 0 ? `, ${Math.round(free)}mm in from the wall` : "";
-  if (flight.shape === "U") return `the ${start} end of its ${end === "FOOT" ? first : OPPOSITE[first]} half${inward}`;
+  if (flight.shape === "U" || flight.shape === "SPIRAL") return `the ${start} end of its ${end === "FOOT" ? first : OPPOSITE[first]} half${inward}`;
   if (flight.shape === "C") return `the ${start} end of the flight along its ${end === "FOOT" ? first : OPPOSITE[first]} side${inward}`;
   return end === "FOOT"
     ? `the ${start} end of the flight along its ${first} side`
@@ -357,9 +376,51 @@ export interface StairDrawing {
   going: number;
 }
 
+/** A circular flight with two splayed platforms at the approach wall. The frame mirrors
+ * the whole flight for a left turn, including the side used for each landing. */
+const SPIRAL_POST = 65;
+export function spiralGeometry(stair: ResolvedRoom, inset: number) {
+  const frame = stairFrame(stair, inset);
+  const { world, length, across } = frame;
+  const a = length / 2, c = across / 2, radius = Math.min(a, c);
+  const point = (t: number, r: number): Point => {
+    const angle = Math.PI * (0.25 + 1.5 * t);
+    return world(a - Math.cos(angle) * r, c - Math.sin(angle) * r);
+  };
+  const count = stair.stair!.risers - 3;
+  const inner = (t: number) => point(t, SPIRAL_POST);
+  const outer = (t: number) => point(t, radius);
+  const walk = (t: number) => point(t, SPIRAL_POST + 2 * (radius - SPIRAL_POST) / 3);
+  const steps: Point[][] = [];
+  const treads: StairDrawing["treads"] = [];
+  const edges: StairDrawing["edges"] = [];
+  const path: Point[] = [world(0, c / 2)];
+  const rail = [world(0, 0)];
+  const end = (t: number, side: number) => [world(0, side), world(0, c), world(a - SPIRAL_POST, c), inner(t), outer(t)];
+  steps.push(end(0, 0));
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    treads.push([inner(t), outer(t)]);
+    path.push(walk(t));
+    rail.push(outer(t));
+    if (i === count) break;
+    const next = (i + 1) / count;
+    steps.push([inner(t), outer(t), outer((t + next) / 2), outer(next), inner(next)]);
+  }
+  steps.push(end(1, across));
+  rail.push(world(0, across));
+  path.push(world(0, c * 1.5));
+  const post = Array.from({ length: 24 }, (_, i) => point(i / 18, SPIRAL_POST));
+  for (let i = 1; i < rail.length; i++) edges.push([rail[i - 1]!, rail[i]!]);
+  for (let i = 0; i < post.length; i++) edges.push([post[i]!, post[(i + 1) % post.length]!]);
+  edges.push([world(0, c), world(a - SPIRAL_POST, c)]);
+  return { steps, post, rail, drawing: { edges, path, treads, going: stair.stair!.going } };
+}
+
 /** Lines that draw a stair, over its rectangle shrunk by `inset` (the half thickness of its walls). */
 export function stairDrawing(stair: ResolvedRoom, inset: number): StairDrawing {
   const flight = stair.stair!;
+  if (flight.shape === "SPIRAL") return spiralGeometry(stair, inset).drawing;
   const frame = stairFrame(stair, inset);
   const { length, across, world } = frame;
   const treads: Array<[Point, Point]> = [];
@@ -478,7 +539,7 @@ export interface StairUnderside {
  */
 export function stairUnderside(stair: ResolvedRoom, through = false): StairUnderside[] {
   const flight = stair.stair!;
-  if (flight.risers === 0 || !stair.innerDimensions) return [];
+  if (flight.shape === "SPIRAL" || flight.risers === 0 || !stair.innerDimensions) return [];
   const frame = stairFrame(stair);
   const alongX = flight.up === "RIGHT" || flight.up === "LEFT";
   const [length, across] = alongX ? stair.innerDimensions : [stair.innerDimensions[1], stair.innerDimensions[0]];

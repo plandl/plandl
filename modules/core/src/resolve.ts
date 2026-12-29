@@ -45,7 +45,7 @@ import { cornerFireplace, flueOf } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
 import { acrossWall, stackedCells, stackProblem, wallFrom, wallRooms } from "./stacked-stairs.js";
-import { describeFreeFloor, freeFloors, givenUp, layOutFlights, openingReaches, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
+import { stairPassage, describeFreeFloor, freeFloors, givenUp, layOutFlights, openingReaches, stairBeside, takenCells, wallInStair, winderCount } from "./stairs.js";
 import { placeOnWall, recordStretches, runOnFromWall, stretchOffsets } from "./stretches.js";
 import type { WallStretch } from "./stretches.js";
 import { claimOverStair, claimUnderStair, keptFloor } from "./under-stair.js";
@@ -485,7 +485,7 @@ interface LayoutContext {
   above?: ResolvedPlan;
 }
 
-const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined && room.type !== "TERRACE";
+const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined && room.type !== "TERRACE" && !room.stair?.outside;
 
 function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], context: LayoutContext): ResolvedPlan {
   const defaults: WallDefaults = { ...DEFAULT_WALLS };
@@ -676,7 +676,8 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         up: definition.up!,
         shape,
         ...(definition.turn ? { turn: definition.turn } : {}),
-        flights: shape === "STRAIGHT" ? 1 : shape === "C" ? 3 : 2,
+        ...(definition.outside ? { outside: true } : {}),
+        flights: shape === "STRAIGHT" || shape === "SPIRAL" ? 1 : shape === "C" ? 3 : 2,
         winders: definition.winders ? winderCount(shape) : 0,
         part: stairPart.part,
         from: stairPart.from,
@@ -725,6 +726,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         `STAIR ${room.name} WIDTH=${definition!.stairWidth!.raw} leaves no room for a C: its flights run along three sides of a ${Math.round(run)} x ${Math.round(across)}mm clear rectangle, so WIDTH must be less than half its width (${Math.round(across)}mm) and less than its length (${Math.round(run)}mm).`,
         room.location
       );
+      return false;
+    }
+    if (flight.shape === "SPIRAL" && Math.abs(room.bounds.maxX - room.bounds.minX - (room.bounds.maxY - room.bounds.minY)) > EPSILON) {
+      report(reported, "INVALID_STAIR", `STAIR ${room.name} SHAPE=SPIRAL needs a square on the grid. Make both spans ${Math.round(room.bounds.maxX - room.bounds.minX)}mm or change SHAPE.`, room.location);
+      return false;
+    }
+    if (flight.shape === "SPIRAL" && Math.min(run, across) < 1000) {
+      report(reported, "INVALID_STAIR", "A spiral stair needs at least 1000mm clear for the post and steps. Enlarge both grid spans.", room.location);
       return false;
     }
     if (run <= 0 || across <= 0) return false;
@@ -963,7 +972,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
   const terraces = spaces.filter((space) => space.type === "TERRACE");
   const rangeOf = ([low, high]: readonly [number, number]): number[] => Array.from({ length: high - low }, (_, at) => low + at);
   // Of a stair with a terrace over its first steps, the cells it keeps.
-  const housed: OutlineIndoor[] = spaces.filter((space) => space.type !== "TERRACE").flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
+  const housed: OutlineIndoor[] = spaces.filter(indoor).flatMap((space) => space.given?.some(({ room }) => terraces.some(({ name }) => name === room))
     ? rangeOf(space.x).flatMap((i) => rangeOf(space.y).filter((j) => !givenUp(space, i, j)).map((j) => ({ i: [i, i + 1] as [number, number], j: [j, j + 1] as [number, number] })))
     : [{
       i: space.x,
@@ -976,7 +985,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     outside: outsideOf,
     indoor: housed,
     items: terraces.map((space) => ({ i: space.x, j: space.y, compound: space.compound })),
-    walkways: []
+    walkways: spaces.filter(s => s.stair?.outside).map(s => ({ i: s.x, j: s.y }))
   });
   terraces.forEach((space, index) => { space.outline = grounds[index]!; });
   // What the building itself stands on, for the plot it is put on.
@@ -2187,7 +2196,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     let inside = 0;
     let outside = 0;
     for (const wall of hosts) {
-      const indoorSide = wall.type !== "OUTER" || space?.type !== "TERRACE";
+      const indoorSide = wall.type !== "OUTER" || indoor(space);
       inside = Math.max(inside, wall.type === "OUTER" ? (indoorSide ? wall.inside : wall.outside) : wall.thickness / 2);
       outside = Math.max(outside, wall.type === "OUTER" ? (indoorSide ? wall.outside : wall.inside) : wall.thickness / 2);
     }
@@ -2765,6 +2774,29 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
   }
 
+  // An exterior flight meets a terrace or the land directly. A head over open
+  // air is not an exit, nor is the foot of a stair above the ground.
+  for (const stair of plan.stairs) {
+    if (!stair.stair?.outside) continue;
+    const passage = stairPassage(stair, defaults.innerThickness / 2);
+    const axis = passage.start.y === passage.end.y ? "x" : "y";
+    const fixed = axis === "x" ? "y" : "x";
+    const low = Math.min(passage.start[axis], passage.end[axis]);
+    const high = Math.max(passage.start[axis], passage.end[axis]);
+    const spans = new Map<string, number>();
+    for (const wall of plan.walls) {
+      if (wall.thickness || !wall.rooms.includes(stair.name) || wall.start[fixed] !== passage.start[fixed] || wall.end[fixed] !== passage.start[fixed]) continue;
+      const adjacent = wall.rooms.find((name) => name !== stair.name);
+      if (adjacent ? spaceByName.get(adjacent)?.type !== "TERRACE" : stair.stair.part !== "BOTTOM" || context.level !== "GROUND") continue;
+      const other = adjacent ?? OUTSIDE;
+      const overlap = Math.min(high, wall.end[axis]) - Math.max(low, wall.start[axis]);
+      if (overlap > 0) spans.set(other, (spans.get(other) ?? 0) + overlap);
+    }
+    for (const [other, span] of spans) {
+      if (span >= 600) plan.connections.push({ type: "OPENING", rooms: [stair.name, other], passage, wall: stair.name, location: stair.location });
+    }
+  }
+
   if (outsideSteps.length > 0) plan.steps = outsideSteps;
   const railingLines = document.definitions.filter((definition) => definition.kind === "railing");
   if (railingLines.length > 0) {
@@ -2779,7 +2811,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const posts = [...framed.flatMap(({ root }) => root.roof?.posts ?? root.carport?.posts ?? []), ...columns.map((column) => column.outline),
       // A wall as high as a railing stands in its place.
       ...outsideWalls.filter(({ height }) => (height ?? Infinity) >= RAILING_HEIGHT).map(({ footprint }) => footprint)];
-    const railings = terraceRailings(railingLines, terraceSides, [...outsideSteps, ...gaps], posts, defaults.outerThickness);
+    const railings = terraceRailings(railingLines, terraceSides, [...outsideSteps, ...gaps, ...plan.connections.flatMap(c => c.passage ? [c.passage] : [])], posts, defaults.outerThickness);
     if (railings.length > 0) plan.railings = railings;
   }
 
@@ -2834,7 +2866,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       gables.push({ wall, room: space.compound, side: match[2] as WallName });
     }
+    const kneeWall = definition.kneeWall && length(definition.kneeWall, "ROOF KNEE_WALL", diagnostics);
+    if (kneeWall !== undefined && (context.above || context.level !== "ABOVE" || kneeWall >= context.height!)) {
+      report(diagnostics, "INVALID_KNEE_WALL", `Use KNEE_WALL only on the top storey above ground, below its ${context.height ?? DEFAULT_STOREY_HEIGHT}mm height. Move the roof there or leave KNEE_WALL out.`, definition.location);
+    }
     roofs.push({
+      ...(kneeWall !== undefined ? { kneeWall } : {}),
       type,
       pitch,
       overhang,
@@ -3176,9 +3213,9 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     if (layout.partitions) tag(layout.partitions, (plan.partitions ??= []));
     const definition = storeyDefinitions[index]!;
     const area = layout.rooms.filter((room) => room.compound === room.name).reduce((sum, room) => sum + room.area, 0)
-      + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM").reduce((sum, stair) => sum + stair.area, 0)
+      + layout.stairs.filter((stair) => stair.stair?.part === "BOTTOM" && !stair.stair.outside).reduce((sum, stair) => sum + stair.area, 0)
       // The floor inside an L stair is floor on the upper storey too.
-      + layout.stairs.filter((stair) => stair.stair?.part === "TOP").reduce((sum, stair) => sum + stair.stair!.floor, 0);
+      + layout.stairs.filter((stair) => stair.stair?.part === "TOP" && !stair.stair.outside).reduce((sum, stair) => sum + stair.stair!.floor, 0);
     const resolved: ResolvedStorey = {
       name: storey,
       ...(definition.label !== undefined ? { label: definition.label } : {}),

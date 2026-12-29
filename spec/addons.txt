@@ -50,8 +50,20 @@ ADD-ON: BASEMENTS
 - Sources:
   Basements: a basement window lights its room through a window well, a pit dug out of the ground in front of it with retaining walls round it. Its floor is at the sill, 1.1m up, so the whole glass sees the sky; it is 1m out from the wall and 200mm wider than the window on each side. The IRC asks an escape window in a basement bedroom to have its sill at most 44in (1118mm) up and a well at least 36in (914mm) out and 9 sq ft (0.84m²) in area, with a ladder when it is over 44in deep (R310.2); Germany's DIN 4095 and makers' light wells (Lichtschächte) are 400-1000mm deep out from the wall and up to about 1.5-2m deep. Only the storey just below the ground floor can have windows: a storey under it is too deep for a well to reach.
 
+ADD-ON: EXTERIOR AND SPIRAL STAIRS
+"stair:<name>":{"x":[i,j],"y":[i,j],"up":side,"outside"?:true,"shape"?:"spiral","turn"?:"left|right"}
+- "outside":true puts a stair in the open air. Use the usual grid spans and "up". The stair has no walls
+  or roof of its own and adds no indoor floor area. A wall against a room is an outer wall. Leave the foot open
+  to the land on the ground storey, put a terrace at either end or use a door through an adjoining house wall.
+  A high end needs a landing or doorway. Keep at least 600mm of the edge clear where a terrace joins it.
+- "shape":"spiral" winds round a 130mm centre post in a square on the grid. Use equal spans, for example
+  2200mm by 2200mm, at least 1000mm clear. Give "turn" as seen going up. Approach facing "up". Both ends
+  meet that same wall, like a U. For "turn":"right", enter its left half and leave its right half. Reverse for
+  "left". The going is measured two thirds of the way from the post to the rim. Leave out "winders", "width",
+  "first" and "last". A spiral can also have "outside":true.
+
 ADD-ON: ROOFS
-"roof:<n>":{"type"?:"hip|gable|shed|flat","pitch"?:degrees,"overhang"?:length,"down"?:side,"gables"?:[Name.side,...],"covers"?:[terrace,...]}
+"roof:<n>":{"type"?:"hip|gable|shed|flat","pitch"?:degrees,"overhang"?:length,"down"?:side,"gables"?:[Name.side,...],"covers"?:[terrace,...],"knee_wall"?:length}
 - Every part of a storey with nothing above it has a roof: its rooms, stairs and voids, less what the storey above
   stands on. Its edges are eaves where open air is outside; where a room or terrace of the storey above is, the roof
   stops at it and leans against that storey's wall, made flatter if need be to stay below the sills of its windows. A strip
@@ -74,7 +86,14 @@ ADD-ON: ROOFS
 - "flat" takes no "pitch", "overhang", "down" or "gables"; "shed" takes no "gables"; "hip" and "gable" take no "down".
 - Errors: two roofs on one storey, a "pitch" or "overhang" out of range, parameters that do not fit the type, a wall in
   "gables" that is unknown, on another storey or not along an eave, and two gables meeting at a corner.
-- The roof is drawn in 3D only. plandl orient turns "down" and the sides in "gables" with the plan.
+- For a habitable attic put "knee_wall":1100 on the top storey's pitched roof. The slope starts 1100mm
+  above that floor at the outside wall face. The ceiling follows the roof. Use a positive length less than
+  the storey's height, only above ground and without "over". The plan marks 2m headroom with dashed lines.
+  Keep doors, windows and tall furniture where the slope leaves enough height. Floor area still counts the full floor.
+- An attic gable window is five-sided if it spans the ridge and trapezoidal under one slope. Keep at
+  least 540mm between sill and slope. The frame leaves 300mm above it for a curtain track. With
+  "curtains":true the track follows the slope. A window around a door keeps its rectangular head.
+- plandl orient turns "down" and the sides in "gables" with the plan.
 - Each kind of roof, one of these to a storey: hipped at 35 degrees, the same as no roof object; gables at the short
   ends of each wing; one slope falling towards the top; flat, behind a parapet:
     "roof":{}
@@ -85,6 +104,7 @@ ADD-ON: ROOFS
     "roof":{"type":"gable","pitch":40,"gables":["Bedroom.left","Kitchen.right"]}
 - Warnings it adds, or adds to:
   ROOF_NOTHING_TO_COVER   a roof is on a storey with nothing open to the sky
+  ATTIC_HEADROOM          an opening or piece of furniture rises above the slope of an attic roof
 
 ADD-ON: COVERED TERRACES
 "roof:<n>":{"covers":[terrace,...], and the storey's roof parameters: "type", "pitch", "overhang", "down", "gables"}
@@ -337,9 +357,9 @@ ADD-ON: INDOOR PLANTS AND FLOWERS
 
 ADD-ON: PLOTS: THE LAND, ITS FENCE, PATHS AND GARDEN
 {"version":"1.0","plot:<name>":{plot},"plan:<name>":{plan},...}
-"plot:<name>":{"points":[[x,y],[x,y],[x,y],...],"label"?:text,"fence"?:"solid|open","beyond"?:"road|footpath|field|forest|neighbour","north"?:degrees, and its parts}
+"plot:<name>":{"points":[[x,y],[x,y],[x,y],...],"label"?:text,"fence"?:"solid|open","beyond"?:"road|footpath|field|forest|cliff|neighbour","north"?:degrees, and its parts}
 In the plot:
-"fence:<n>":{"edge":n,"type"?:"solid|open","beyond"?:"road|footpath|field|forest|neighbour"}
+"fence:<n>":{"edge":n,"type"?:"solid|open","beyond"?:"road|footpath|field|forest|cliff|neighbour"}
 "gate:<name>":{"edge":n,"width"?:length,"offset"?:length}
 "path:<name>":{"from":end,"to":end,"width"?:length}   (end: a gate, a building or its terrace, House.Deck)
 "tree:<n>":{"at":[x,y],"width":length,"type"?:"deciduous|conifer|birch|fruit|palm"}   (round: no "depth")
@@ -369,7 +389,8 @@ In a plan:
   a see-through one of rails, pickets or mesh. A fence object sets one edge's "type" and what lies "beyond" it, over
   the plot's own (DUPLICATE_FENCE for a second one on an edge).
 - "beyond" says what lies past the fence: "road" (a street cars drive on), "footpath" (a pavement or a walkway),
-  "field", "forest", or "neighbour" (a neighbour's garden). Drawings show it as a 3m band outside the edge. A gate opens
+  "field", "forest", "cliff" (a drop outside the fence that leaves the plot level) or "neighbour" (a neighbour's garden).
+  Drawings show it as a 3m band outside the edge. A gate opens
   onto a road or footpath where the plot meets one (PLOT_NO_STREET_GATE), and a drive comes from a road.
 - A gate stands in the fence of edge "edge", where the path from it comes out of the fence: the compiler places it,
   on that edge, where its paths to the buildings are shortest with fewest turns, and moves it when a building brings
@@ -446,6 +467,7 @@ In a plan:
         "beyond":"neighbour",
         "north":20,
         "fence:1":{"edge":1,"type":"open","beyond":"road"},
+        "fence:3":{"edge":3,"beyond":"cliff"},
         "gate:Front":{"edge":1,"width":1200},
         "building:House":{"plan":"House","at":[4000,4000]},
         "path:Walk":{"from":"Front","to":"House","width":1200},

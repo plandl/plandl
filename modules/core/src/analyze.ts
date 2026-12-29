@@ -26,6 +26,9 @@ import { enclosedCourtyards } from "./courtyards.js";
 import { rampGround } from "./ramps.js";
 import { wallsAlong } from "./terrace-edges.js";
 import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
+import { atticProfile } from "./attic.js";
+import { openingHeights, windowGlass, furnitureHeight } from "./heights.js";
+import { openingOutline as atticOpening } from "./place.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
 import { mergeAreas, openingOutline, openingPlace, pieceOutline, piecePlace, placeByLine, spaceOutlines, spacePlace, tidyPlace, wallPlace } from "./place.js";
 import { outlineHolds } from "./outline.js";
@@ -254,6 +257,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   STAIR_ENDS_AT_WALL: `a stair's foot or head is at a wall, so it is stepped onto or off sideways: the wall across that end leaves less than ${STAIR_END_OPENING}mm of the flight's width open, and no opening in the flight's side is beside its first or last tread`,
   STAIR_TOO_STEEP: `a stair's flights give treads shallower than ${STAIR_MIN_GOING}mm for its rise (risers are at most 200mm)`,
   STAIR_TOO_NARROW: `a stair flight is narrower than ${STAIR_MIN_WIDTH}mm clear, also between its outer wall and the wall of a room under the flight beside it`,
+  ATTIC_HEADROOM: { roofs: "an opening or piece of furniture rises above the slope of an attic roof" },
   LOW_HEADROOM: `under a stair, a piece people sit, lie or wash at has less than ${HEADROOM_SEATED}mm over it, or the floor they stand on in front of it, a shower, a squat toilet or a hall's floor less than ${HEADROOM_STANDING}mm; a piece stands or hangs higher than the stair's underside; or a door or window there does not fit under it`,
   LOW_FLOOR_EMPTY: `a room other than a store takes floor under a stair less than ${HEADROOM_SEATED}mm high, more than ${LOW_FLOOR_EMPTY / 1e6} m² of it with nothing on it`,
   UNSUPPORTED_ROOM: "an upper-storey room stands over no room of the storey below and is not marked \"overhang\":true",
@@ -775,10 +779,10 @@ export function summarizePlan(plan: ResolvedPlan): PlanSummary {
     };
   });
   const roots = plan.rooms.filter((room) => room.compound === room.name);
-  const flights = plan.stairs.filter((stair) => stair.stair?.part === "BOTTOM");
+  const flights = plan.stairs.filter((stair) => stair.stair?.part === "BOTTOM" && !stair.stair.outside);
   // The floor inside an L stair is floor on its upper storey as well.
   const stairArea = flights.reduce((sum, stair) => sum + stair.area, 0)
-    + plan.stairs.filter((stair) => stair.stair?.part === "TOP").reduce((sum, stair) => sum + stair.stair!.floor, 0);
+    + plan.stairs.filter((stair) => stair.stair?.part === "TOP" && !stair.stair.outside).reduce((sum, stair) => sum + stair.stair!.floor, 0);
   const netArea = roots.reduce((sum, room) => sum + room.area, 0) + stairArea;
   const circulationArea = roots.filter((room) => room.roomType === "CIRCULATION").reduce((sum, room) => sum + room.area, 0) + stairArea;
   const summary: PlanSummary = { rooms, netArea, circulationArea, circulationShare: netArea > 0 ? circulationArea / netArea : 0 };
@@ -1127,6 +1131,21 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkWells(plan);
   checkTerraceEdges(plan);
   plan.diagnostics.push(...checkRoofs(plan));
+  const attic = parts.at(-1)!;
+  const profile = atticProfile(attic);
+  if (profile) {
+    const heights = openingHeights(attic.storeys![0]!.height);
+    const check = (kind: string, outline: Point[], needed: number, location: SourceLocation) => {
+      const clear = profile.lowest(outline);
+      if (clear + 1 < needed) warn(plan, "ATTIC_HEADROOM", `The attic roof leaves ${mm(clear)} over this ${kind}, which needs ${mm(needed)}. Move it towards the ridge or raise KNEE_WALL by at least ${Math.ceil(needed - clear)}mm.`, location, { storey: attic.storeys![0]!.name, outlines: [outline] });
+    };
+    for (const o of attic.openings) {
+      if (o.inferred) continue;
+      if (o.type === "WINDOW" && !o.doors && profile.windowHead(o, windowGlass(o, heights).sill)) continue;
+      check(o.type.toLowerCase(), atticOpening(o), o.type === "WINDOW" ? windowGlass(o, heights).head : o.type === "DOOR" ? heights.door : heights.opening, o.location);
+    }
+    for (const item of attic.furniture) check(item.type.toLowerCase(), item.footprint, furnitureHeight(item), item.location);
+  }
   plan.diagnostics.push(...checkTerraceRoofs(plan));
   checkStacks(plan);
   checkClaims(plan, document);
@@ -4722,7 +4741,11 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       const joined = (opening: ResolvedOpening): boolean => !stair.stacked || part.connections.some(({ location, rooms }) => location.line === opening.location.line && location.column === opening.location.column && rooms.includes(stair.name));
       const own = openings.filter((opening) => (opening.component === stair.name || hostsOf(opening).some((wall) => wallRooms(wall).includes(stair.name))) && joined(opening) && wayOntoStair(part, stair, opening, [opening.component, ...hostsOf(opening).flatMap((wall) => wall.rooms)]));
       const target = flight.part === "BOTTOM" ? "FOOT" : "HEAD";
-      if (own.length === 0) {
+      const openEnd = flight.outside && part.connections.some((connection) =>
+        connection.rooms.includes(stair.name) && connection.passage);
+      if (openEnd) {
+        // The open landing needs no doorway.
+      } else if (own.length === 0) {
         const neighbours = formatBorders(borders(part, index, stair.name).filter((entry) => entry.name !== OUTSIDE), index);
         const end = describeStairEnd(stair, target);
         warn(
@@ -4771,20 +4794,20 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
       if (flight.part !== "BOTTOM") continue;
       if (flight.going + EPSILON < STAIR_MIN_GOING) {
         const needed = STAIR_MIN_GOING * straightTreads(flight);
-        const turn = flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders`
+        const turn = flight.shape === "SPIRAL" ? " between its platforms" : flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders`
           : flight.shape === "C" ? " plus two landings" : " plus a landing";
-        const longer = flight.shape === "STRAIGHT" ? `along ${flight.up} to at least ${m(needed)} clear`
+        const longer = flight.shape === "SPIRAL" ? "by increasing both spans of its square" : flight.shape === "STRAIGHT" ? `along ${flight.up} to at least ${m(needed)} clear`
           : flight.shape === "U" ? `along ${flight.up} to at least ${m((flight.short ? STAIR_MIN_GOING * Math.max(...flight.short.treads) : needed / 2) + flight.landing)} clear`
           : `so its ${flight.shape === "C" ? "three" : "two"} flights add up to at least ${m(needed)} (now ${m(flight.run)})`;
         warn(
           plan,
           "STAIR_TOO_STEEP",
-          `${stair.name} is too steep: its treads are ${mm(flight.going)} deep, and they need at least ${mm(STAIR_MIN_GOING)}. It climbs ${m(flight.rise)} in ${flight.risers} steps of ${mm(flight.riser)} over ${m(flight.run)} of straight flights${turn}. Lengthen it ${longer}.`,
+          `${stair.name} is too steep: its treads are ${mm(flight.going)} deep, and they need at least ${mm(STAIR_MIN_GOING)}. It climbs ${m(flight.rise)} in ${flight.risers} steps of ${mm(flight.riser)} over ${m(flight.run)} of ${flight.shape === "SPIRAL" ? "curved walking line" : "straight flights"}${turn}. Lengthen it ${longer}.`,
           stair.location
         );
       }
       if (flight.width + EPSILON < STAIR_MIN_WIDTH) {
-        const what = flight.shape === "STRAIGHT" ? `${stair.name} is ${m(flight.width)} wide between its walls`
+        const what = flight.shape === "SPIRAL" ? `The spiral has ${m(flight.width)} from the centre post to the edge. Increase both spans of the square` : flight.shape === "STRAIGHT" ? `${stair.name} is ${m(flight.width)} wide between its walls`
           : flight.shape === "U" ? `Each flight of ${stair.name} is ${m(flight.width)} wide, half its clear width`
           : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what}, and a stair needs at least ${m(STAIR_MIN_WIDTH)}.`, stair.location);

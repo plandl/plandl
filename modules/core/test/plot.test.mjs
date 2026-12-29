@@ -474,3 +474,20 @@ test("a turned or mirrored building's ramp turns with it", () => {
   const [ramp] = socket(turned, "House").ramps;
   assert.equal(ramp.top.y, 18600 - 16500);
 });
+
+test("cliff describes the land beyond a fence or a whole plot", () => {
+  const source = (beyond, edge) => JSON.stringify({
+    version: "1.0",
+    "plot:Lot": { points: [[0, 0], [30000, 0], [30000, 24000], [0, 24000]], beyond, "fence:1": { edge: 1, beyond: edge } }
+  });
+  for (const [all, edge] of [["cliff", "road"], ["field", "cliff"]]) {
+    const p = resolve(source(all, edge));
+    assert.deepEqual(errors(p), []);
+    assert.deepEqual(p.plot.edges.map(e => e.beyond), [edge, all, all, all].map(x => x.toUpperCase()));
+  }
+  const positioned = resolve(lot("FENCE EDGE=3 BEYOND=CLIFF",
+    `BUILDING NAME=House WIDTH=10m DEPTH=10m AT=(4m,4m) MIRROR=TRUE ROTATE=90 HASH=${houseHash}`));
+  assert.deepEqual(errors(positioned), []);
+  assert.deepEqual(positioned.plot.edges.map(e => e.beyond), ["ROAD", "NEIGHBOUR", "CLIFF", "NEIGHBOUR"]);
+  assert.ok(errors(resolve(source("field", "cliffs"))).some(([,m]) => /cliff/i.test(m)));
+});
