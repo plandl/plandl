@@ -1485,7 +1485,7 @@ function plotDefinition(keyword: string, context: LineContext): Definition | nul
     if (value && (BEYOND_TYPES as readonly string[]).includes(value)) return value as BeyondType;
     const meant = value ? BEYOND_SYNONYMS[value] : undefined;
     const hint = meant ? ` Write BEYOND=${meant}.` : "";
-    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest, a cliff or a neighbour's plot${hint}`);
+    invalid("BEYOND", `${BEYOND_TYPES.join(", ")}: what lies past the fence, a road, a footpath for people on foot, a field, a forest, a cliff, a beach or a neighbour's plot${hint}`);
     return undefined;
   };
   const edgeOf = (): Scalar | undefined => {
