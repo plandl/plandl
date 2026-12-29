@@ -76,7 +76,9 @@ npx plandl publish house.plandl.json                    # saves it on plandl.com
 npx skills add plandl/plandl
 ```
 
-**The plugin** adds the skill and the MCP server below. In Claude Code:
+A second skill, `trace-floor-plan`, comes with it: give the agent a picture of a floor plan, and it measures the walls, doors and windows on your computer, traces them into PlanDL and lays the plan over the picture to compare. What it reads well and what it doesn't is in [its instructions](skills/trace-floor-plan/SKILL.md).
+
+**The plugin** adds the skills and the MCP server below. In Claude Code:
 
 ```
 /plugin install plandl --marketplace plandl/plandl
@@ -135,7 +137,7 @@ This repository holds the language:
 
 - `modules/core`: [`@plandl/core`](https://www.npmjs.com/package/@plandl/core), the compiler and checker, and the specification
 - `modules/cli` and `packages/plandl`: the [`plandl`](https://www.npmjs.com/package/plandl) command
-- `skills/plandl`: the agent skill
+- `skills/plandl`: the agent skill, and `skills/trace-floor-plan`: the one that traces a picture of a plan
 - `spec`: the specification as text files, written from `modules/core`
 
 The rest of PlanDL:

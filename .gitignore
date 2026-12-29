@@ -6,3 +6,7 @@ dist/
 packages/plandl/fonts/
 packages/plandl/*.tgz
 release/
+# What the worked example writes
+skills/trace-floor-plan/example/flat-trace/
+skills/trace-floor-plan/example/*.overlay.png
+skills/trace-floor-plan/example/*.plandl.json
