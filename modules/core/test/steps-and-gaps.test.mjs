@@ -113,3 +113,11 @@ test("at a corner sofa a coffee table's distance is to the return where that is 
   assert.match(living(1250, 1100)[0], /is 200 mm from the front of the corner sofa\./);
   assert.deepEqual(living(1200), []);
 });
+
+test("round the corner, it is the depth of the cabinet that closes the slot, and doing as it says clears it", () => {
+  const corner = (depth) => ({ cooktop: { wall: "right", offset: 1000, width: 600 }, cabinet: { wall: "left", offset: 900, width: 2000, depth }, dishwasher: top(720, 600) });
+  const [found, ...more] = gaps(corner(680));
+  assert.deepEqual(more, []);
+  assert.match(found, /^The dishwasher in Kitchen stops 40 mm short of the cabinet.* Make that cabinet 40 mm deeper, or move the dishwasher up with "offset":680/);
+  assert.deepEqual(gaps(corner(720)), []);
+});

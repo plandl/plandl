@@ -4097,14 +4097,16 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       const outside = end === "START" && item.offset - gap < -EPSILON;
       const wider = end === "END" ? ` with WIDTH=${mm(item.width + gap)}` : outside ? `, ${mm(gap)} longer at its ${endWord(item.side, end)} end` : ` with OFFSET=${mm(item.offset - gap)} WIDTH=${mm(item.width + gap)}`;
       const moved = outside ? `by ${mm(gap)}` : `with OFFSET=${mm(item.offset + (end === "START" ? -gap : gap))}`;
+      // Round the corner, on the wall beside, it is the cabinet's front that stops short, not its end.
+      const across = (one: ResolvedFurniture): string => (one.side === "LEFT" || one.side === "RIGHT") === (item.side === "LEFT" || item.side === "RIGHT") ? "wider" : "deeper";
       const what = piece ? describeFurniture(piece, item) : `the wall on its ${endWord(item.side, end)} side`;
       const fix = item.type === "CABINET" && !item.unitCorner ? `Run it on${wider}`
-        : `${piece?.type === "CABINET" && !piece.unitCorner ? `Make that cabinet ${mm(gap)} wider, or move` : "Move"} the ${pieceWord(item)} up ${moved}`;
+        : `${piece?.type === "CABINET" && !piece.unitCorner ? `Make that cabinet ${mm(gap)} ${across(piece)}, or move` : "Move"} the ${pieceWord(item)} up ${moved}`;
       // A piece in a run brings the run with it: the slot would only move to its other end.
       const behind = end === "START" ? localRectangle(item, item.width - 1, near, item.width + UNIT_GAP_MIN, far) : localRectangle(item, -UNIT_GAP_MIN, near, 1, far);
       const next = item.type === "CABINET" && !item.unitCorner || piece?.type === "CABINET" && !piece.unitCorner ? undefined
         : neighbours.find((other) => other !== piece && unit(other) && occupied(other).some((area) => Math.abs(signedArea(intersection(behind, area))) > 100));
-      const withRun = !next ? "" : next.type === "CABINET" && !next.unitCorner ? `, and make the cabinet on its other side ${mm(gap)} wider` : ", and the run beside it with it";
+      const withRun = !next ? "" : next.type === "CABINET" && !next.unitCorner ? `, and make the cabinet on its other side ${mm(gap)} ${across(next)}` : ", and the run beside it with it";
       const slot = end === "START" ? localRectangle(item, -gap, 0, 0, item.depth) : localRectangle(item, item.width, 0, item.width + gap, item.depth);
       warn(plan, "UNIT_GAP", `${capitalize(describeFurniture(item))} stops ${mm(gap)} short of ${what}, a slot too narrow to use. ${fix}${withRun}, or leave at least ${mm(UNIT_GAP)}.`, item.location, { ...piecePlace(item), areas: [counterClockwise(slot)] });
     }
