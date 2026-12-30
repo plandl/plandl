@@ -11,7 +11,7 @@ needs them), with a fix in every message. `plandl png` draws it, so you or an AI
 
 The [three-bedroom house](https://plandl.org/examples/three-bedroom-house/) example, from `plandl compile --grid`. On [plandl.org](https://plandl.org/docs/3d-view/) the same plan opens as a 3D model you can walk through.
 
-**PlanDL 1.0 comes out on 31 December 2026.** Until then a rule may still change. From then on, a plan that works [keeps working](https://plandl.org/docs/compatibility/) in every 1.x version.
+**PlanDL 1.0 is out since 31 December 2026.** A plan that works in it [keeps working](https://plandl.org/docs/compatibility/) in every 1.x version.
 
 ## Use
 

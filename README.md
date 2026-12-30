@@ -21,7 +21,7 @@ PlanDL is an LLM-first language for floor plans: small, strict, on a grid, and w
   </tr>
 </table>
 
-**PlanDL 1.0 comes out on 31 December 2026.** Until then a rule may still change. From then on, a plan that works [keeps working](https://plandl.org/docs/compatibility/) in every 1.x version.
+**PlanDL 1.0 is out since 31 December 2026.** A plan that works in it [keeps working](https://plandl.org/docs/compatibility/) in every 1.x version.
 
 ## Quick start
 
