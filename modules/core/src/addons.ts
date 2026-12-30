@@ -60,7 +60,9 @@ import {
   WELL_MARGIN,
   WELL_MAX_DEPTH,
   WELL_PROJECTION,
-  WINDOW_CLEARANCE
+  WINDOW_CLEARANCE,
+  STEPS_WAY,
+  STEPS_CLEAR
 } from "./defaults.js";
 import { BASEMENT_WINDOW_SILL, OUTSIDE_WALL_HEIGHT, PLANTER_BOX_HEIGHT, POTTED_PLANT_FORMS, RAILING_HEIGHT, SCREEN_HEIGHT, SLAB_THICKNESS, TABLE_FLOWERS_HEIGHT, TREE_FORMS } from "./heights.js";
 import { LOW_PARTITION, OUTSIDE_PARTITION, OUTSIDE_PARTITION_SOURCE } from "./partition.js";
@@ -296,7 +298,8 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   are ${DOOR_STEPS_MARGIN}mm wider than the door on each side where there is room, and begin with a landing as deep as the leaf when it
   opens outward. A door to a terrace takes none: write them on the terrace.
     "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}
-- Keep the ground they lie on free of the house, other terraces, window wells and ramps (STEPS_BLOCKED).
+- Keep the ground they lie on free of the house, other terraces, window wells and ramps, and ${STEPS_WAY}mm of their top, or all of
+  narrower steps, clear of furniture and plants, ${STEPS_CLEAR}mm deep (STEPS_BLOCKED).
 - A balcony takes a railing too; without one, 3D still puts a guard along its open edges.
     "terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}
 - Nobody walks through a railing: a ground terrace with one along every open side, and no steps or gap in it, is closed
