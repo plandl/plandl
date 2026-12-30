@@ -159,6 +159,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   DAY_ROOM_DEEPER: `a living room or kitchen is ${DAY_ROOM_DEPTH}+ doorways deeper from the front door than the nearest bedroom`,
   WET_ROOM_OFF_KITCHEN: "a bathroom or WC opens directly off a kitchen",
   NO_DINING_PLACE: `a home with a kitchen, ${FAMILY_BEDROOMS}+ bedrooms and furniture has no dining room, table or island with "stools"`,
+  NO_BATHROOM: "a home, with two of a bedroom, a living room and a kitchen, has no bathroom, WC or toilet at all",
   FEW_BATHROOMS: `in a home with a kitchen, a storey has ${FEW_BATHROOMS_BEDROOMS}+ bedrooms and one bathroom, or 2+ and none`,
   DOOR_INTO_CORRIDOR: `a door swings into a circulation room instead of into the room, unless that passage is reached only through the room; a utility room's may, and a bathroom's while it leaves ${HALL_PASS_MIN}mm of the passage free and meets no other door`,
   DOOR_AT_STAIR: `a door swings over the first step of a stair, or within ${STAIR_FOOT_CLEAR}mm before it`,
@@ -285,7 +286,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
-export const ADVICE: ReadonlySet<string> = new Set(["COFFEE_TABLE_CLOSE", "PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY",
+export const ADVICE: ReadonlySet<string> = new Set(["COFFEE_TABLE_CLOSE", "NO_BATHROOM", "PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY",
   "BATHROOM_NARROW", "DOOR_HINGE_SIDE", "BEARING_NOT_STACKED", "WET_ROOM_NOT_STACKED", "FEW_BATHROOMS", "DAY_ROOM_DEEPER", "CIRCULATION_SHARE", "FIREPLACE_NO_CHIMNEY", "CHIMNEY_STACK_TALL"]);
 
 /** Every warning check gives, by its code, with what it means. */
@@ -1460,6 +1461,19 @@ function checkProgram(plan: ResolvedPlan): void {
   const index = indexSpaces(plan);
   const typeOf = (name: string): RoomType | undefined => index.byName.get(name)?.type === "ROOM" ? index.typeOf(name) as RoomType | undefined : undefined;
   const { bedrooms, kitchens, livingRooms, diningRooms, bathrooms } = homeRooms(index);
+  // --- a toilet at all ---
+  // Two of the rooms people live in make a home. Bedrooms with a kitchen and no bathroom are told of below.
+  const lived = [bedrooms, kitchens, livingRooms].filter((rooms) => rooms.length > 0);
+  const counted = kitchens.length > 0 && (plan.storeys?.map(({ name }) => name) ?? [undefined]).some((storey) => bedrooms.filter((room) => room.storey === storey).length >= 2);
+  if (lived.length >= 2 && !counted && bathrooms.length === 0 && !plan.rooms.some((room) => room.roomType === "WC" || room.roomType === "BATHROOM") && !plan.furniture.some((item) => item.type === "TOILET")) {
+    warn(
+      plan,
+      "NO_BATHROOM",
+      `This home has no bathroom and no toilet. Add a ROOM TYPE=BATHROOM, at least ${sqm(MINIMUM_SIZES.BATHROOM!.area)}, with a TOILET, a SINK and a SHOWER or BATHTUB, off the hall if there is one. Leave it so if they are in another building.`,
+      plan.grid?.location
+    );
+  }
+
   // A plan with no kitchen is part of a home, not the whole of one.
   if (bedrooms.length === 0 || kitchens.length === 0) return;
 

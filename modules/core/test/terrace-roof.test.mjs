@@ -498,7 +498,8 @@ test("a longer step keeps a post at each end", () => {
 
 test("the veranda example checks clean", () => {
   const resolved = resolve(readFileSync("modules/core/test/plans/veranda.plandl.json", "utf8"));
-  assert.deepEqual(resolved.diagnostics, []);
+  // The cottage has no bathroom, and is told so.
+  assert.deepEqual(resolved.diagnostics.map(({ code, severity }) => [code, severity]), [["NO_BATHROOM", "advice"]]);
   const shapes = terraceRoofs(resolved).map((shape) => [shape.terrace.name, shape.type, shape.pitch, shape.eaves]);
   assert.deepEqual(shapes, [["Veranda", "SHED", 6.8, 2100], ["Pavilion", "HIP", 30, 2400]]);
 });

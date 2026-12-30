@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseLines, resolvePlan } from "@plandl/core/internal";
 
 const plan = (...lines) => ["VERSION 1.0", ...lines].join("\n") + "\n";
-const CODES = ["NO_DINING_PLACE", "FEW_BATHROOMS"];
+const CODES = ["NO_DINING_PLACE", "NO_BATHROOM", "FEW_BATHROOMS"];
 
 /** The program warnings, as [code, message] pairs; the plan must have no errors. */
 function program(source) {
@@ -86,4 +86,19 @@ test("a bathroom or a bedroom that is a member of a merge is counted, and the pa
   // A bedroom merged into a dressing room without a TYPE is still a bedroom, the fourth.
   const dressing = home({ bedrooms: 4 }, furnished).replace("NAME=Bed5 X", "NAME=Bed5 MERGE=[Bed4] X");
   assert.deepEqual(program(dressing).map(([code]) => code), ["FEW_BATHROOMS"]);
+});
+
+test("a home with no bathroom, WC or toilet at all is told so, once", () => {
+  const codes = (source) => program(source).map(([code]) => code);
+  assert.deepEqual(program(home({ bedrooms: 1, baths: [] })), [["NO_BATHROOM",
+    "This home has no bathroom and no toilet. Add a ROOM TYPE=BATHROOM, at least 2.5 m², with a TOILET, a SINK and a SHOWER or BATHTUB, off the hall if there is one. Leave it so if they are in another building."]]);
+  // A bathroom, a WC, or a toilet in a room of no type is one.
+  assert.deepEqual(codes(home({ bedrooms: 1 })), []);
+  assert.deepEqual(codes(home({ bedrooms: 1, baths: [] }).replace("NAME=Store X", "NAME=Store TYPE=WC X")), []);
+  assert.deepEqual(codes(home({ bedrooms: 1, baths: [] }, "TOILET WALL=Store_TOP OFFSET=1m WIDTH=400mm")), []);
+  // Two bedrooms with none are too few bathrooms, said once.
+  assert.deepEqual(codes(home({ bedrooms: 2, baths: [] })), ["FEW_BATHROOMS"]);
+  // Without a kitchen, a bedroom and a living room still make a home; one of the three rooms alone does not.
+  assert.deepEqual(codes(home({ bedrooms: 1, baths: [], kitchen: "" })), ["NO_BATHROOM"]);
+  assert.deepEqual(codes(home({ bedrooms: 0, baths: [], kitchen: "" })), []);
 });
