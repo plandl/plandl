@@ -3,7 +3,8 @@
 // major version names are added here, never changed or removed: test/geometry.test.mjs holds the list.
 export { attachedParts, occupiedFloor } from "./analyze.js";
 export { groundBank, groundCuts, groundHoles, groundOver, groundPits, wellWalls } from "./basements.js";
-export { bathGeometry } from "./bath.js";
+export { bathGeometry, cornerBasin } from "./bath.js";
+export { cornerUnit } from "./corner-unit.js";
 export { enclosedCourtyards } from "./courtyards.js";
 export { BIDET, CAR_DOOR_SPAN, CURTAIN_DEPTH, DEFAULT_STOREY_HEIGHT, DOOR_LEAF_THICKNESS, DOUBLE_BED_WIDTH, FENCE_POST_SPACING, FURNITURE_CLEARANCES, GARAGE_DOOR_DRUM, GARAGE_DOOR_HEIGHT, GARAGE_DOOR_TILT_OUT, HEARTH_DEPTH, HEARTH_SIDE, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, POCKET_MIN_WALL, POOL_STEP, POOL_STEPS, RAMP_WALL, ROOF_OVERHANG, SLIDING_DOOR_REACH, SQUAT_TOILET, STAIR_DEPTH, TREE_TRUNK, VANITY_DESK, WALL_HUNG, bidetFrame, bidetGeometry, doorFrame, doorLeafWidth, tableChairs, tableFlowers, vanityMirror } from "./defaults.js";
 export { cornerFireplace } from "./fireplace.js";

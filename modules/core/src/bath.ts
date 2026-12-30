@@ -14,6 +14,17 @@ export const BATH_FLAT: Readonly<Record<BathShape, number>> = Object.freeze({ QU
 /** The activity space in front of a corner bath: a square this wide and, unless CLEARANCE says otherwise, as deep, mm. */
 export const CORNER_BATH_CLEARANCE = 700;
 
+/**
+ * Corner basins: SINK SHAPE=QUADRANT or PENTAGON has the shape of a corner bath, small: the hand basin of a WC, hung in
+ * the corner with its tap behind the bowl.
+ */
+export const BASIN_SOURCE = "those for a small WC are 300-450mm along each wall (Arezzo 310, RAK 315mm)";
+/** What a corner basin may take along each wall, mm: a larger one is a unit of a kitchen, SINK CORNER alone. */
+export const CORNER_BASIN = Object.freeze({ min: 250, max: 700 });
+
+/** The rim a corner basin's bowl leaves on every side at least, as a share of its shorter side. */
+const CORNER_BASIN_RIM = 0.08;
+
 const ARC_STEPS = 16;
 
 /**
@@ -28,8 +39,10 @@ export interface BathGeometry {
   outline: LocalPoint[];
   /** The bowl inside a rim `rim` wide, point for point with the outline. */
   bowl: (rim: number) => LocalPoint[];
-  /** The activity space, turned to face the middle of the front: its near edge, then its far corners. */
-  clearance: (depth: number) => LocalPoint[];
+  /** The front's length straight from end to end. */
+  across: number;
+  /** The activity space, turned to face the middle of the front, `wide` across: its near edge, then its far corners. */
+  clearance: (depth: number, wide?: number) => LocalPoint[];
 }
 
 export function bathGeometry(width: number, depth: number, shape: BathShape, at: FurnitureEnd): BathGeometry {
@@ -49,16 +62,54 @@ export function bathGeometry(width: number, depth: number, shape: BathShape, at:
   const middle = { a: flat + ra * share, d: flat + rd * share };
   const size = Math.hypot(ra, rd);
   const out = { a: rd / size, d: ra / size };
-  const half = CORNER_BATH_CLEARANCE / 2;
   return {
     mirrored: at === "END",
     flat,
     outline: outlineOf(width, depth, flat, 0),
     bowl: (rim) => outlineOf(width - 2 * rim, depth - 2 * rim, Math.max(0, flat - rim * 1.4), rim),
-    clearance: (reach) => {
+    across: size,
+    clearance: (reach, wide = CORNER_BATH_CLEARANCE) => {
+      const half = wide / 2;
       const a = { a: middle.a + half * out.d, d: middle.d - half * out.a };
       const b = { a: middle.a - half * out.d, d: middle.d + half * out.a };
       return [a, b, { a: b.a + out.a * reach, d: b.d + out.d * reach }, { a: a.a + out.a * reach, d: a.d + out.d * reach }];
     }
   };
+}
+
+/** A corner basin in its own frame, drawn with its corner at a = 0, as a corner bath is (see bathGeometry). */
+export interface CornerBasinGeometry {
+  mirrored: boolean;
+  /** How far the straight ends of its front run out from the walls. */
+  flat: number;
+  outline: LocalPoint[];
+  /** The way its bowl is turned, from the corner to the middle of its front: a unit vector. */
+  facing: LocalPoint;
+  /** An oval bowl, `rx` to each side across that way and `ry` along it. */
+  bowl: LocalPoint & { rx: number; ry: number };
+  /** Where the tap stands, in the corner behind the bowl. */
+  tap: LocalPoint;
+}
+
+export function cornerBasin(width: number, depth: number, shape: BathShape, at: FurnitureEnd): CornerBasinGeometry {
+  const { mirrored, flat, outline, clearance } = bathGeometry(width, depth, shape, at);
+  const [p, q] = clearance(1) as [LocalPoint, LocalPoint];
+  // The middle of its front, and the line to it from the corner, which the tap and the bowl stand on.
+  const front = { a: (p.a + q.a) / 2, d: (p.d + q.d) / 2 };
+  const length = Math.hypot(front.a, front.d);
+  const along = (share: number): LocalPoint => ({ a: front.a * share, d: front.d * share });
+  const size = shape === "QUADRANT" ? { rx: 0.33, ry: 0.27 } : { rx: 0.34, ry: 0.27 };
+  const facing = { a: front.a / length, d: front.d / length };
+  const middle = along(0.64);
+  const rim = Math.min(width, depth) * CORNER_BASIN_RIM;
+  // As large as leaves the rim on every side: an offset basin's bowl is smaller.
+  const scale = Math.min(1, ...outline.map((from, index) => {
+    const to = outline[(index + 1) % outline.length]!;
+    const side = Math.hypot(to.a - from.a, to.d - from.d);
+    const [na, nd] = [(to.d - from.d) / side, (from.a - to.a) / side];
+    const away = Math.abs((middle.a - from.a) * na + (middle.d - from.d) * nd);
+    const reach = length * Math.hypot(size.rx * (na * facing.d - nd * facing.a), size.ry * (na * facing.a + nd * facing.d));
+    return (away - rim) / reach;
+  }));
+  return { mirrored, flat, outline, facing, bowl: { ...middle, rx: length * size.rx * scale, ry: length * size.ry * scale }, tap: along(0.19) };
 }

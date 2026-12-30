@@ -4,6 +4,7 @@
 
 import { acrossWall, wallFrom, wallRooms } from "./stacked-stairs.js";
 import { describeColumn } from "./column.js";
+import { CORNER_UNIT_END, cornerUnitWall } from "./corner-unit.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY, partitionBox, partsOfFloor, runsOut, standsAsWall } from "./partition.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
@@ -215,6 +216,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
+  CABINET_NOT_IN_CORNER: "a \"corner\" cabinet does not stand in a room corner, with its back and its corner end against walls",
+  SINK_NOT_IN_CORNER: "a \"corner\" sink or basin does not stand in a room corner, with its back and its corner end against walls",
   FIREPLACE_NOT_IN_CORNER: { fireplaces: "a \"corner\" fireplace does not stand in a room corner, with its back and its corner end against walls" },
   DOOR_OVER_DROP: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
   SLIDING_DOOR_NO_WALL: "a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
@@ -2466,7 +2469,10 @@ function checkPocketWall(plan: ResolvedPlan, opening: ResolvedOpening, leaf: Sli
     const other = opening.slide!.to === "START" ? "END" : "START";
     const turn = opening.slide!.to !== "BOTH" && slideRoom(plan, opening, opening.slide!, other).free + 1 >= high - low ? `, write SLIDE=${other} on the door` : "";
     const why = piped ? "has its pipes in the wall" : "is screwed to the wall";
-    warn(plan, "POCKET_WALL_FIXTURE", `${capitalize(describeFurniture(item))} ${why} that ${describeOpening(opening)} slides into, which is hollow for ${mm(high - low)} ${toward(opening, leaf.to)} the door. Move it to an OFFSET of ${moves.join(" or ")}, put it on another wall${turn}, or write TYPE=HINGED on the door.`, item.location, {
+    // A corner sink or basin keeps to its corner, and is piped to whichever of the corner's two walls it is written on.
+    const corner = cornerUnitWall(item);
+    const move = corner ? `To pipe it to the other wall of its corner, write it on ${item.room}_${corner.side} with CORNER=${corner.end}` : `Move it to an OFFSET of ${moves.join(" or ")}, put it on another wall`;
+    warn(plan, "POCKET_WALL_FIXTURE", `${capitalize(describeFurniture(item))} ${why} that ${describeOpening(opening)} slides into, which is hollow for ${mm(high - low)} ${toward(opening, leaf.to)} the door. ${move}${turn}, or write TYPE=HINGED on the door.`, item.location, {
       ...piecePlace(item),
       areas: [intersection(leafPath(opening, leaf.open), horizontal ? rectangle(start, Math.min(...faces), end, Math.max(...faces)) : rectangle(Math.min(...faces), start, Math.max(...faces), end))]
     });
@@ -2533,11 +2539,38 @@ function hasHob(item: ResolvedFurniture): boolean {
   return item.type === "COOKTOP" || (item.type === "OVEN" && item.hob !== false);
 }
 
+/** How to end a CABINET that runs into a corner unit where that begins, on either of the corner's walls. */
+function besideCornerUnit(corner: ResolvedFurniture, cabinet: ResolvedFurniture): string {
+  const lead = corner.type === "SINK" ? " A corner sink is a base unit of its own, set into no worktop:" : " A corner cabinet is a unit of its own:";
+  const [from, to] = alongExtent(cabinet);
+  const own = isHorizontal(corner.side) === isHorizontal(cabinet.side);
+  if (![corner.side, cornerUnitWall(corner)!.side].includes(cabinet.side)) return "";
+  const at = corner.footprint.map((point) => isHorizontal(cabinet.side) ? point.x : point.y);
+  const [low, high] = [Math.min(...at), Math.max(...at)];
+  const [before, after] = [Math.max(0, low - from), Math.max(0, to - high)];
+  const width = Math.max(before, after);
+  const where = own ? "" : `, clear of the ${mm(corner.depth)} it takes on that wall`;
+  if (width < 1) return `${lead} remove the cabinet it stands in.`;
+  return `${lead} ${after > before ? `start the cabinet beside it with OFFSET=${mm(cabinet.offset + high - from)} WIDTH=${mm(after)}` : `stop the cabinet beside it with WIDTH=${mm(before)}`}${where}.`;
+}
+
+/** What to write where a piece stands in a corner unit: a unit beside it ends there, and it holds no SINK or COOKTOP. */
+function cornerUnitHint(corner: ResolvedFurniture, other: ResolvedFurniture): string {
+  if (other.type === "CABINET" && !other.rotate && !other.unitCorner) return besideCornerUnit(corner, other);
+  if (corner.type !== "CABINET" || other.rotate) return "";
+  if (other.type === "SINK" && other.unitCorner) return " A corner sink is a base unit of its own: remove the corner cabinet.";
+  if (other.type === "SINK" && !other.corner) return ` A corner cabinet holds no sink: make the sink the corner unit, on ${corner.wall} with OFFSET=${mm(corner.offset)} WIDTH=${mm(corner.width)}${Math.abs(corner.depth - corner.width) > 1 ? ` DEPTH=${mm(corner.depth)}` : ""} CORNER=${corner.unitCorner}, and remove the cabinet.`;
+  return "";
+}
+
 /** How to set a SINK or COOKTOP that stands half in a CABINET or ISLAND wholly into its worktop. */
 function setInHint(a: ResolvedFurniture, b: ResolvedFurniture): string {
+  if (a.unitCorner || b.unitCorner) return a.unitCorner ? cornerUnitHint(a, b) || (b.unitCorner ? cornerUnitHint(b, a) : "") : cornerUnitHint(b, a);
   const [item, unit] = WORKTOP_INSETS.includes(a.type) ? [a, b] : [b, a];
   if (!WORKTOP_INSETS.includes(item.type) || !WORKTOP_UNITS.includes(unit.type)) return "";
   const [it, its] = [pieceWord(item), pieceWord(unit)];
+  // A corner basin hangs in its corner, set into nothing.
+  if (item.corner) return "";
   const lead = ` To set the ${it} into the ${its}'s worktop, `;
   if (unit.rotate) return `${lead}stand the ${its} square to its wall: a turned one holds none, so remove its ROTATE.`;
   if (item.side !== unit.side) return `${lead}write it on the ${its}'s wall, ${unit.wall}, wholly inside it.`;
@@ -2889,7 +2922,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
    * else, and with no post, wall or piece in its clearance that is not in it now. A suggested move is tried first.
    */
   const fits = (item: ResolvedFurniture, by: number, out: number): boolean => {
-    if (item.offset + by < -1 || item.padding + out < -1) return false;
+    // A corner unit or basin keeps to its corner: what is in its way moves.
+    if (item.offset + by < -1 || item.padding + out < -1 || cornerUnitWall(item)) return false;
     const moved = mover(item, by, out);
     if (land && !land.stands(item, by, out, [moved(item.footprint)])) return false;
     const root = index.root(item.room);
@@ -3334,9 +3368,23 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     const item = owner.item;
     if (item && (bedsideGap(item, other) ?? Infinity) <= COT_BESIDE_BED + EPSILON) return false;
     if (item && underHooks(item, other)) return false;
+    // A corner unit is part of the runs on both its walls, and what it takes of a unit's aisle is asked of its floor.
+    if (item?.unitCorner && !isAngled(other) && RUNS[0]!.includes(other.type)) return other.side !== item.side && other.side !== cornerUnitWall(item)!.side;
+    if (item && other.unitCorner) return true;
     if (item && !isAngled(item) && !isAngled(other) && isHorizontal(backSide(item)!) !== isHorizontal(backSide(other)!)
       && RUNS.some((run) => run.includes(item.type) && run.includes(other.type))) return false;
     return true;
+  };
+  /**
+   * The floor of a piece as it stands in another's clearance: all of it, but of a corner unit before a kitchen unit only
+   * the end on the wall the unit's own is parallel to, as units on perpendicular walls do not block each other.
+   */
+  const floorOf = (owner: Owner, other: ResolvedFurniture): Point[][] => {
+    const { item } = owner;
+    if (!item || !other.unitCorner || isAngled(item) || !RUNS[0]!.includes(item.type)) return occupied(other);
+    const { width, depth } = other;
+    if (isHorizontal(item.side) === isHorizontal(other.side)) return [localRectangle(other, 0, 0, width, CORNER_UNIT_END)];
+    return [other.unitCorner === "START" ? localRectangle(other, 0, 0, CORNER_UNIT_END, depth) : localRectangle(other, width - CORNER_UNIT_END, 0, width, depth)];
   };
   // A clearance is floor someone uses, so it ends at a wall: what stands in the next room, or outside, is not in it,
   // except straight through a doorless opening between the two.
@@ -3511,7 +3559,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     const [a, b] = clearance.area as [Point, Point];
     const width = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const taken = [
-      ...standing.filter((other) => blocks(owner, other)).map((other) => floorToward(owner, clearance, other.room).flatMap((part) => occupied(other).map((area) => intersection(part, area)))),
+      ...standing.filter((other) => blocks(owner, other)).map((other) => floorToward(owner, clearance, other.room).flatMap((part) => floorOf(owner, other).map((area) => intersection(part, area)))),
       ...posts.filter((post) => onFloor(owner, clearance, post.area)).map((post) => [intersection(clearance.area, post.area)]),
       ...solidWalls.map((wall) => [intersection(clearance.area, wall)])
     ].map((parts) => parts.filter((part) => part.length >= 3))
@@ -3538,6 +3586,16 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     return [localRectangle(item, 0, item.depth, item.width, item.depth + deep), open]
       .some((area) => widestFree(owner, { where: "FRONT", depth: deep, area }) >= STEP_OUT_WIDTH - 1);
   };
+  // A corner basin is stood at from wherever its front has the room: across the corner, or straight out from either wall.
+  const cornerBasinOpen = (owner: Owner): boolean => {
+    const { item } = owner;
+    const deep = owner.clearance[0]?.depth;
+    if (item?.type !== "SINK" || !item.corner || deep === undefined) return false;
+    const [a, b, c, d] = item.corner.at === "START" ? localRectangle(item, item.width, 0, item.width + deep, item.depth) : localRectangle(item, -deep, 0, 0, item.depth);
+    const along = item.corner.at === "START" ? [a!, d!, c!, b!] : [b!, c!, d!, a!];
+    return widestFree(owner, { where: "FRONT", depth: deep, area: localRectangle(item, 0, item.depth, item.width, item.depth + deep) }) >= item.width - 1
+      || widestFree(owner, { where: "FRONT", depth: deep, area: along }) >= item.depth - 1;
+  };
   // A straight shower or bath may be open at an end too: it is stepped out of there as well as at its front.
   const endOpen = (owner: Owner): boolean => {
     const { item } = owner;
@@ -3553,7 +3611,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   const loungerOpen = (owner: Owner): boolean => owner.item?.type === "LOUNGER"
     && owner.clearance.some((side) => { const access = accessWidth(owner, side); return access !== undefined && widestFree(owner, side) >= access - 1; });
   /** The clearances of a piece that still need looking at: not where enough of one is free to get in and out. */
-  const wanted = (owner: Owner): ResolvedClearance[] => cornerBathOpen(owner) || endOpen(owner) || loungerOpen(owner) ? [] : owner.clearance.filter((clearance) => {
+  const wanted = (owner: Owner): ResolvedClearance[] => cornerBathOpen(owner) || cornerBasinOpen(owner) || endOpen(owner) || loungerOpen(owner) ? [] : owner.clearance.filter((clearance) => {
     const access = accessWidth(owner, clearance);
     return access === undefined || widestFree(owner, clearance) < access - 1;
   });
@@ -3632,7 +3690,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     for (const other of standing) {
       if (!blocks(owner, other)) continue;
       // A barbecue keeps anything that burns away, a tree's crown overhead included.
-      const taken = owner.item?.type === "BARBECUE" && other.type === "TREE" ? [other.footprint] : occupied(other);
+      const taken = owner.item?.type === "BARBECUE" && other.type === "TREE" ? [other.footprint] : floorOf(owner, other);
       const hits = clearances
         .map((clearance) => ({ clearance, parts: overlapsOf(floorToward(owner, clearance, other.room), taken), area: overlapOf(floorToward(owner, clearance, other.room), taken) }))
         .filter(({ clearance, parts, area }) => area > OVERLAP_TOLERANCE && !belongs(owner, clearance, other)
@@ -3914,11 +3972,11 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       );
     }
   }
-  // A corner shower or bath is entered across the room's corner, and a corner fireplace faces across it, so it must stand
-  // in one: its back against its wall and its corner end against the wall beside it.
+  // A corner shower or bath is entered across the room's corner, and a corner fireplace, unit or basin faces across it, so it
+  // must stand in one: its back against its wall and its corner end against the wall beside it.
   for (const item of plan.furniture) {
     const hearth = item.fireplace?.type === "CORNER" ? item.fireplace : undefined;
-    const { shape, at: end } = item.enclosure ?? item.corner ?? (hearth ? { shape: "CORNER", at: hearth.at } : {});
+    const { shape, at: end } = item.enclosure ?? item.corner ?? (hearth ? { shape: "CORNER", at: hearth.at } : item.unitCorner ? { shape: "CORNER", at: item.unitCorner } : {});
     if (!shape || !end || shape === "WALK_IN") continue;
     // A fireplace may stand against its chimney's breast.
     const cornerWalls = hearth ? [...standingWalls, ...(plan.shafts ?? []).filter((shaft) => shaft.type === "CHIMNEY").map((shaft) => shaft.footprint)] : standingWalls;
@@ -3946,8 +4004,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     if (problems.length === 0) continue;
     warn(
       plan,
-      hearth ? "FIREPLACE_NOT_IN_CORNER" : item.corner ? "BATH_NOT_IN_CORNER" : "SHOWER_NOT_IN_CORNER",
-      `${capitalize(describeFurniture(item))} does not stand in a corner of the room: ${problems.join(", and ")}. (${shape}=${end} puts the corner at its ${endWord(item.side, end)} end.)`,
+      hearth ? "FIREPLACE_NOT_IN_CORNER" : item.type === "CABINET" ? "CABINET_NOT_IN_CORNER" : item.type === "SINK" ? "SINK_NOT_IN_CORNER" : item.corner ? "BATH_NOT_IN_CORNER" : "SHOWER_NOT_IN_CORNER",
+      `${capitalize(describeFurniture(item))} does not stand in a corner of the room: ${problems.join(", and ")}. (CORNER=${end} puts the corner at its ${endWord(item.side, end)} end.)`,
       item.location
     );
   }
