@@ -41,7 +41,8 @@ import {
   STOVE_PADDING,
   STAIR_MIN_GOING
 } from "./defaults.js";
-import { cornerFireplace, flueOf } from "./fireplace.js";
+import { CORNER_SINK_END, CORNER_SINK_MIN, cornerSink } from "./corner-sink.js";
+import { cornerFireplace, flueOf, localToPlan } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
 import { acrossWall, stackedCells, stackProblem, wallFrom, wallRooms } from "./stacked-stairs.js";
@@ -1807,7 +1808,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
+      : tableShape === "ROUND" || definition.corner || definition.sinkCorner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1823,6 +1824,11 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     }
     if (definition.furnitureType === "COT" && Math.max(width, depth) < COT_MIN_LENGTH - EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A COT is at least ${mmText(COT_MIN_LENGTH)} long, and this one's longer side is ${mmText(Math.max(width, depth))}. Write WIDTH=1250mm with its long side on the wall, or WIDTH=700mm DEPTH=1250mm to stand it end-on.`, definition.location);
+      continue;
+    }
+    if (definition.sinkCorner && Math.min(width, depth) < CORNER_SINK_MIN - EPSILON) {
+      const written = width < CORNER_SINK_MIN - EPSILON ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`;
+      report(diagnostics, "INVALID_PARAMETER", `A corner sink's ${written} is too small: WIDTH runs along its wall from the corner and DEPTH along the other wall, and its ends are ${mmText(CORNER_SINK_END)} deep, as the units beside it are. Make WIDTH at least ${mmText(CORNER_SINK_MIN)}, usually 900mm, and leave DEPTH out to make it the same.`, definition.location);
       continue;
     }
     const footBench = definition.footBench ? { width: footBenchWidth(width), depth: FOOT_BENCH_DEPTH } : undefined;
@@ -2015,6 +2021,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       };
       resolved.outline = geometry.outline.map(toPlan);
       const clearDepth = override ?? FIREPLACE_CLEARANCE;
+      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else if (definition.sinkCorner) {
+      // A corner sink: its front across the corner, and the work aisle square in front of that.
+      resolved.sinkCorner = definition.sinkCorner;
+      const geometry = cornerSink(width, depth, definition.sinkCorner);
+      const toPlan = localToPlan(resolved, geometry.mirrored);
+      resolved.outline = geometry.outline.map(toPlan);
+      const clearDepth = override ?? standardClearance;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else if (definition.enclosure || definition.corner) {
       // A shaped shower or a corner bath: its outline, and the activity space in front of its entry or its front only.

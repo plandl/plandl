@@ -106,7 +106,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   DESK: "1200-1600mm; \"width\" x \"depth\" is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; TYPE=VANITY, a make-up desk with its mirror, 800-1200mm wide and 450mm deep",
   CABINET: "any; kitchen base units 600mm each",
   WALL_CABINET: "any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep",
-  SINK: "600-1000mm",
+  SINK: "600-1000mm; a CORNER sink 900-1050mm",
   FRIDGE: "600-700mm",
   OVEN: "600mm",
   COOKTOP: "600mm, 750-900mm with five zones, 300mm with two; set into a cabinet or an island, or a unit of its own",

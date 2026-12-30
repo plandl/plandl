@@ -404,6 +404,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
   corner?: { shape: BathShape; at: FurnitureEnd };
+  /** SINK CORNER=START|END: a corner sink, and the end it stands in the corner at. Omitted for a straight one. */
+  sinkCorner?: FurnitureEnd;
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT TYPE, as written; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1171,6 +1173,8 @@ export interface ResolvedFurniture {
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
   corner?: { shape: BathShape; at: FurnitureEnd };
+  /** SINK CORNER=START|END: a corner sink, and the end it stands in the corner at. Omitted for a straight one. */
+  sinkCorner?: FurnitureEnd;
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT: its TYPE; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1192,6 +1196,7 @@ export interface ResolvedFurniture {
   fireplace?: FireplaceKind;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray or bath, a
+   * corner fireplace or sink, a
    * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
    */
   outline?: Point[];

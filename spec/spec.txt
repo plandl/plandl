@@ -69,6 +69,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sink:<n>" ... "corner"?:"start|end"
 "shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -391,13 +392,17 @@ FURNITURE
   one where the same open space has a cooktop. A sink or cooktop wholly inside a cabinet or an island, written on the
   same wall, is set into its worktop: the two do not overlap, and the floor in front of the unit
   serves it. Give it the island's "padding" or a little more; in an island it is used
-  from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. One half in
-  a worktop, or two that overlap in it, is an overlap. In Kitchen:
+  from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. In Kitchen:
     "cabinet":{"wall":"top","offset":0,"width":3200},
     "sink":{"wall":"top","offset":300,"width":800},
     "cooktop:1":{"wall":"top","offset":2000,"width":600},
     "island":{"wall":"top","offset":500,"padding":1600,"width":2400,"stools":"front"},
     "cooktop:2":{"wall":"top","offset":1400,"padding":1600,"width":600}
+- A sink with "corner":"start" or "end" stands across the room's corner at that end of its wall, a base unit between
+  the runs on both walls, set into no worktop. "width" runs from the corner along its wall and "depth", the same unless
+  written, along the other, each at least 750mm; its ends are 600mm deep. The units beside it start past it; in Kitchen:
+    "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
+    "cabinet":{"wall":"top","offset":900,"width":2300}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
   "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
   room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less
@@ -425,8 +430,6 @@ FURNITURE
     "toilet":{"wall":"top","offset":2450,"width":500}
     "bidet:2":{"wall":"left","offset":1200,"width":360,"type":"wall_hung","boxed":true}
 - An armchair is a single seat; a lounger is a sun lounger for a terrace, its backrest against the wall.
-- A tv_stand is a low cabinet with the screen at its back.
-- A wardrobe is a wardrobe or a run of them, with doors on its front.
 - Hooks are a row of coat hooks on a board, hung on the wall with the hooks 1600mm up; "depth" is the board and
   hooks. A shoe_bench is a seat over open shoe shelves. A shoe_bench or bench may stand under hooks on the same wall;
   any other piece under them overlaps them. In Hall:
@@ -442,8 +445,8 @@ FURNITURE
     "wall_cabinet:1":{"wall":"top","offset":0,"width":1050},
     "hood":{"wall":"top","offset":1050,"width":900},
     "wall_cabinet:2":{"wall":"top","offset":1950,"width":1050}
-  They overlap only tall furniture (wardrobe, fridge, hooks) and each other. A hood hangs over the whole width of an
-  oven or cooktop on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
+  They overlap only tall furniture (wardrobe, fridge, hooks) and each other. Neither hangs in front of a window
+  on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, 25mm deep with its frame, its glass 1150mm up to 1950mm. It takes no floor, so it
   hangs over a basin (a sink), a cabinet or a desk on the same wall; "width" is about the basin's. "tall":true makes a
   full-length mirror, 300mm to 2000mm up, 400-600mm wide, with nothing standing within 300mm in front of it.
@@ -451,7 +454,7 @@ FURNITURE
     "sink":{"wall":"left","offset":200,"width":600,"depth":450},
     "mirror:1":{"wall":"left","offset":200,"width":600}
     "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
-  A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
+  A mirror hangs indoors, in any room.
 - A bench is a slatted bench, in a hall or on a terrace, its seat 450mm up. In a sauna it has 2 tiers unless "tiers" says
   otherwise: an upper bench against the wall, 1000mm up where the heat is, and a lower bench in front of it, 550mm up,
   where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the

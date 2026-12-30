@@ -130,7 +130,7 @@ const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   FLOOR_BIDET: "BIDET", FLOOR_STANDING_BIDET: "BIDET", FLOOR_MOUNTED_BIDET: "BIDET", PEDESTAL_BIDET: "BIDET",
   COFFEE_TABLE: "TABLE TYPE=COFFEE", COCKTAIL_TABLE: "TABLE TYPE=COFFEE", LOW_TABLE: "TABLE TYPE=COFFEE", CENTER_TABLE: "TABLE TYPE=COFFEE", CENTRE_TABLE: "TABLE TYPE=COFFEE",
   WOOD_STOVE: "FIREPLACE TYPE=FREESTANDING", WOODSTOVE: "FIREPLACE TYPE=FREESTANDING", WOODBURNER: "FIREPLACE TYPE=FREESTANDING", WOOD_BURNER: "FIREPLACE TYPE=FREESTANDING", LOG_BURNER: "FIREPLACE TYPE=FREESTANDING", BURNER: "FIREPLACE TYPE=FREESTANDING",
-  HEARTH: "FIREPLACE", FIRE: "FIREPLACE", FIRE_PLACE: "FIREPLACE", INGLENOOK: "FIREPLACE", CORNER_FIREPLACE: "FIREPLACE CORNER=START",
+  HEARTH: "FIREPLACE", FIRE: "FIREPLACE", FIRE_PLACE: "FIREPLACE", INGLENOOK: "FIREPLACE", CORNER_FIREPLACE: "FIREPLACE CORNER=START", CORNER_SINK: "SINK CORNER=START",
   FLUE: "CHIMNEY", STACK: "CHIMNEY", CHIMNEY_STACK: "CHIMNEY", VENTILATION: "VENT", VENT_CHANNEL: "VENT", VENTILATION_CHANNEL: "VENT", VENT_SHAFT: "VENT", DUCT: "VENT", SHAFT: "VENT",
   VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY"
 };
@@ -176,6 +176,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
+  if (command === "SINK") return { explicit: [...FURNITURE_FIELDS, "CORNER"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER", "ENTRY"], inferred: ["DEPTH"] };
   if (command === "BATHTUB") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER"], inferred: ["DEPTH"] };
@@ -1256,6 +1257,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   let wing: FurnitureDefinition["wing"];
   let enclosure: FurnitureDefinition["enclosure"];
   let corner: FurnitureDefinition["corner"];
+  let sinkCorner: FurnitureDefinition["sinkCorner"];
   if (keyword === "SHOWER" || keyword === "BATHTUB") {
     // SHAPE=QUADRANT CORNER=START: a shaped tray or bath, and the end of it in the room's corner; a walk-in shower stands
     // anywhere, and ENTRY is its open end. RECTANGLE, the default, may be written too.
@@ -1279,6 +1281,10 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       else if (keyword === "SHOWER") enclosure = { shape: shape as ShowerShape, at };
       else corner = { shape: shape as BathShape, at };
     }
+  } else if (keyword === "SINK") {
+    const at = stringValue(fields.CORNER);
+    if (at === "START" || at === "END") sinkCorner = at;
+    else if (fields.CORNER !== undefined) invalid("CORNER", "START or END, the end of its wall whose corner the sink stands in");
   } else if (keyword !== "FIREPLACE") for (const shape of ["CORNER", "CHAISE"] as const) {
     if (fields[shape] === undefined) continue;
     const at = stringValue(fields[shape]);
@@ -1387,6 +1393,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     reach,
     enclosure,
     ...(corner ? { corner } : {}),
+    ...(sinkCorner ? { sinkCorner } : {}),
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((ROUND_PLANTS as readonly string[]).includes(keyword) && plantType && plantType !== (keyword === "PLANT" ? "LEAFY" : "DECIDUOUS") ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),

@@ -85,6 +85,7 @@ import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, PARTITION_TYPES, ROOM_TYPES, 
 import { BATH_SOURCE } from "./bath.js";
 import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
+import { CORNER_SINK_END, CORNER_SINK_MIN, CORNER_SINK_SOURCE } from "./corner-sink.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
@@ -276,6 +277,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sink:<n>" ... "corner"?:"start|end"
 "shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -598,13 +600,17 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   one where the same open space has a cooktop. A sink or cooktop wholly inside a cabinet or an island, written on the
   same wall, is set into its worktop: the two do not overlap, and the floor in front of the unit
   serves it. Give it the island's "padding" or a little more; in an island it is used
-  from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. One half in
-  a worktop, or two that overlap in it, is an overlap. In Kitchen:
+  from the side away from the stools, or the long side it is nearer to. On its own either is a base unit. In Kitchen:
     "cabinet":{"wall":"top","offset":0,"width":3200},
     "sink":{"wall":"top","offset":300,"width":800},
     "cooktop:1":{"wall":"top","offset":2000,"width":600},
     "island":{"wall":"top","offset":500,"padding":1600,"width":2400,"stools":"front"},
     "cooktop:2":{"wall":"top","offset":1400,"padding":1600,"width":600}
+- A sink with "corner":"start" or "end" stands across the room's corner at that end of its wall, a base unit between
+  the runs on both walls, set into no worktop. "width" runs from the corner along its wall and "depth", the same unless
+  written, along the other, each at least ${CORNER_SINK_MIN}mm; its ends are ${CORNER_SINK_END}mm deep. The units beside it start past it; in Kitchen:
+    "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
+    "cabinet":{"wall":"top","offset":900,"width":2300}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
   "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
   room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less
@@ -632,8 +638,6 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "toilet":{"wall":"top","offset":2450,"width":500}
     "bidet:2":{"wall":"left","offset":1200,"width":360,"type":"wall_hung","boxed":true}
 - An armchair is a single seat; a lounger is a sun lounger for a terrace, its backrest against the wall.
-- A tv_stand is a low cabinet with the screen at its back.
-- A wardrobe is a wardrobe or a run of them, with doors on its front.
 - Hooks are a row of coat hooks on a board, hung on the wall with the hooks ${HOOKS_LINE}mm up; "depth" is the board and
   hooks. A shoe_bench is a seat over open shoe shelves. A ${UNDER_HOOKS.map(lower).join(" or ")} may stand under hooks on the same wall;
   any other piece under them overlaps them. In Hall:
@@ -649,8 +653,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "wall_cabinet:1":{"wall":"top","offset":0,"width":1050},
     "hood":{"wall":"top","offset":1050,"width":900},
     "wall_cabinet:2":{"wall":"top","offset":1950,"width":1050}
-  They overlap only tall furniture (${words(TALL_FURNITURE)}) and each other. A hood hangs over the whole width of an
-  oven or cooktop on its wall, and neither hangs in front of a window on its wall: stop the run at the window's edge.
+  They overlap only tall furniture (${words(TALL_FURNITURE)}) and each other. Neither hangs in front of a window
+  on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
   hangs over a basin (a sink), a cabinet or a desk on the same wall; "width" is about the basin's. "tall":true makes a
   full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing within 300mm in front of it.
@@ -658,7 +662,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
     "sink":{"wall":"left","offset":200,"width":600,"depth":450},
     "mirror:1":{"wall":"left","offset":200,"width":600}
     "mirror:2":{"wall":"right","offset":1200,"width":500,"tall":true}
-  A mirror hangs indoors, in any room, and never in front of a window or across a door or opening on its wall.
+  A mirror hangs indoors, in any room.
 - A bench is a slatted bench, in a hall or on a terrace, its seat ${FURNITURE_HEIGHTS.BENCH}mm up. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
   otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
   where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the
@@ -693,8 +697,7 @@ Every diagnostic gives its line, column and JSON Pointer and says what to change
 
   changes: `CHANGING A PLAN
 To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
-with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands. Write a patch
-instead of the whole plan again when a few objects change.
+with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands.
 - A patch has the plan's shape with only the keys that change: {"plan:House":{"room:Living":{...}}}. Objects
   merge key by key, any other value (a string, a number, a list) replaces the one there, and null removes the key and
   all it holds.
@@ -848,8 +851,8 @@ ${roomRules(MAIN_ROOM_TYPES)}
   furniture: `FURNITURE
 - A wardrobe is never less than ${WARDROBE_MIN_DEPTH}mm deep (${WARDROBE_RAIL_DEPTH}mm in a storage room); ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a wardrobe near a side wall right to it,
   never less than ${WARDROBE_WALL_GAP}mm short of it.
-- A quadrant, pentagon or corner_entry shower stands in a room corner, and so does a quadrant or pentagon bath: the
-  message gives the "offset" that puts it there.
+- A quadrant, pentagon or corner_entry shower stands in a room corner, and so do a quadrant or pentagon bath and a
+  "corner" sink: the message gives the "offset" that puts it there.
 - An island with "stools" is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep; the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base. "seats":n asks n x
   ${ISLAND_STOOL_SPACING}mm of width. Seat the side away from the kitchen run.
 - A tv_stand keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
@@ -866,12 +869,10 @@ ${roomRules(MAIN_ROOM_TYPES)}
   still hang there.
 - A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
   one comes down to ${MIRROR_TALL_BOTTOM}mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
-  a door or opening, on its wall; the message gives the offsets that move it clear. A mirror does not go on a terrace.
-  No room type needs or forbids one.
+  a door or opening, on its wall; the message gives the offsets that move it clear.
 - The mirror of a vanity desk hides a mirror on the wall behind it (remove the mirror), and covers the glass of a
   window it stands within 300mm of (the warning gives the offsets that move it clear), so stand the desk beside a
-  window, not under it. With "padding" the mirror stands on the desk all the same. The chair keeps
-  ${FURNITURE_CLEARANCES.DESK.depth}mm, as at any desk.
+  window, not under it.
 - A toilet's activity space is ${FURNITURE_CLEARANCES.TOILET.minWidth}mm wide, centred on it, wider than the toilet: no side wall cuts it off, and
   the warning gives the "offset" that centres it. A squat toilet keeps that width beside the pan too, back to its wall,
   so it stands at least ${(SQUAT_TOILET_CLEARANCE.minWidth! - SQUAT_TOILET.width) / 2}mm from a side wall when ${SQUAT_TOILET.width}mm wide.
@@ -923,8 +924,7 @@ ${showerTable}
   Low furniture such as a desk, a bed or a sofa may stand under a window, and before a tall one.
 - ${WALL_HUNG.filter((type) => type !== "MIRROR").map(lower).join(" and ")} hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing. A mirror, flat on the wall, blocks no clearance at all.
-- "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.
-- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.`,
+- "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.`,
 
   inference: `INFERENCE
 - plandl infer writes into each object's "inferred" what the compiler computes for it: the grid's "outer_dimensions",
@@ -972,6 +972,7 @@ plandl.org/spec/checks.txt).`,
 - What a pocket door's wall holds: ${jsonTerms(POCKET_WALL_SOURCE)}.
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
+- Corner sinks: ${CORNER_SINK_SOURCE}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
 - Columns: ${jsonTerms(COLUMN_SOURCE)}.
 - Partitions: ${jsonTerms(PARTITION_SOURCE)}.`
@@ -1196,9 +1197,9 @@ export const CORE_EXAMPLE = `{
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
+PlanDL is an LLM-first language for floor plans on a rectangular grid, in JSON. This core ends with an index of
 sections; those marked add-on go beyond a home. The main
-specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
+specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","plan:House":{...}}, of objects under keys "kind:name"

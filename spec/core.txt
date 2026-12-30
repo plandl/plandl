@@ -1,8 +1,8 @@
 PlanDL 1.0 core
 
-PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. Read this core first. It ends with an index of
+PlanDL is an LLM-first language for floor plans on a rectangular grid, in JSON. This core ends with an index of
 sections; those marked add-on go beyond a home. The main
-specification is plandl.org/spec.txt and guide.txt, the add-ons plandl.org/addons.txt.
+specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"1.0","plan:House":{...}}, of objects under keys "kind:name"
@@ -40,6 +40,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sink:<n>" ... "corner"?:"start|end"
 "shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -188,8 +189,8 @@ get_plandl_spec and its section.
 - doors-windows (7.4 KB): doors of each type, openings, glass doors, windows, curtains
 - furniture (15.9 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
-- defaults (4.3 KB): default walls; each furniture kind's standard depth and typical widths
-- clearances (8.6 KB): the floor each piece, door and window keeps free, and how it is counted
+- defaults (4.4 KB): default walls; each furniture kind's standard depth and typical widths
+- clearances (8.5 KB): the floor each piece, door and window keeps free, and how it is counted
 - merge (1.1 KB): L-shaped and other compound rooms built from rectangles
 - diagonal-walls (1.5 KB): rooms cut on the diagonal, and what goes on a diagonal wall
 - storeys-stairs (part add-on, 11.8 KB): storeys, voids, basements, spiral and outside stairs
@@ -204,5 +205,5 @@ get_plandl_spec and its section.
 - changes (1.9 KB): a JSON Merge Patch of what changes
 - commands (3.5 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
-- checks (13.1 KB): every error, warning and advice by its code, but the add-ons'
-- sources (5.8 KB): the standards behind the sizes and rules
+- checks (13.2 KB): every error, warning and advice by its code, but the add-ons'
+- sources (6.0 KB): the standards behind the sizes and rules
