@@ -7,7 +7,7 @@ import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The plandl this skill was tested with. `npm run release` keeps it at the version of the skill beside it. */
-export const PLANDL = "plandl@0.16.1";
+export const PLANDL = "plandl@1.0.0";
 
 /** A mistake of the input, not of the program: printed without a stack. */
 export class InputError extends Error {}
