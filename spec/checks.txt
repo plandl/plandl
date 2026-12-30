@@ -1,11 +1,10 @@
 PlanDL 1.0, section checks: What check verifies (from the guide, then every error, warning and advice)
 
 WHAT CHECK VERIFIES
-plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
-is about, and says what to change, with numbers, and often the JSON to write instead.
-- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
-  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
-  wall or room. Fix them first.
+plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write
+instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key a kind does
+  not take, an unknown name, spaces that overlap, or a piece that does not fit its wall or room. Fix them first.
 - Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
 - Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
 check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
@@ -41,6 +40,7 @@ which check --strict never fails on:
   DAY_ROOM_DEEPER         (advice) a living room or kitchen is 2+ doorways deeper from the front door than the nearest bedroom
   WET_ROOM_OFF_KITCHEN    a bathroom or WC opens directly off a kitchen
   NO_DINING_PLACE         a home with a kitchen, 3+ bedrooms and furniture has no dining room, table or island with "stools"
+  NO_BATHROOM             (advice) a home, with two of a bedroom, a living room and a kitchen, has no bathroom, WC or toilet at all
   FEW_BATHROOMS           (advice) in a home with a kitchen, a storey has 4+ bedrooms and one bathroom, or 2+ and none
   DOOR_INTO_CORRIDOR      a door swings into a circulation room instead of into the room, unless that passage is reached only through the room; a utility room's may, and a bathroom's while it leaves 850mm of the passage free and meets no other door
   DOOR_AT_STAIR           a door swings over the first step of a stair, or within 400mm before it
@@ -69,11 +69,14 @@ which check --strict never fails on:
   COOKTOP_UNDER_WINDOW    a cooktop stands under a window on its wall
   BED_HEAD_AT_WINDOW      (advice) a bed's head stands against a window: the window, in the wall within 300mm behind it, runs more than 50mm across the bed's width
   COT_AT_WINDOW           (advice) a cot stands less than 300mm from a window
+  UNIT_GAP                in a kitchen, a unit stops less than 150mm short of a wall, a wardrobe or the next unit, leaving a slot too narrow to use; beside a fridge, a slot up to 50mm is for air
+  COFFEE_TABLE_CLOSE      (advice) a coffee table stands less than 300mm from the front of a sofa or armchair
   WARDROBE_WALL_GAP       a wardrobe stops less than 150mm short of a wall at one end, leaving a slot too narrow to use
   SHOWER_NOT_IN_CORNER    a "quadrant", "pentagon" or "corner" shower does not stand in a room corner, with its back and its corner end against walls
   BATH_NOT_IN_CORNER      a "quadrant" or "pentagon" bath does not stand in a room corner, with its back and its corner end against walls
   CABINET_NOT_IN_CORNER   a "corner" cabinet does not stand in a room corner, with its back and its corner end against walls
   SINK_NOT_IN_CORNER      a "corner" sink or basin does not stand in a room corner, with its back and its corner end against walls
+  DESK_NOT_IN_CORNER      a "corner" desk without a "return" does not stand in a room corner, with its back and its corner end against walls
   DOOR_OVER_DROP          a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it
   SLIDING_DOOR_NO_WALL    a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way
   SLIDING_DOOR_BLOCKED    furniture or a partition stands or hangs within 60mm of the wall where a sliding door's leaf runs

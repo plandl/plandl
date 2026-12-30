@@ -1,6 +1,7 @@
 import { cornerUnitWall } from "./corner-unit.js";
 import type { LocalPoint } from "./shower.js";
-import type { FurnitureFace, FurnitureType, Point, ResolvedFurniture } from "./types.js";
+import { cutEndsGeometry } from "./cut-ends.js";
+import type { FurnitureEnd, FurnitureFace, FurnitureType, Point, ResolvedFurniture } from "./types.js";
 
 /**
  * Worktops that hold a SINK or a COOKTOP. A SINK or COOKTOP placed wholly inside a CABINET or an ISLAND on the same
@@ -9,7 +10,7 @@ import type { FurnitureFace, FurnitureType, Point, ResolvedFurniture } from "./t
  * (about 300mm) of worktop on one side and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island,
  * and none under a window that opens.
  */
-export const COOKTOP_SOURCE = "a 60cm cooktop is a glass 590 x 520mm let into a 600mm worktop (Franke); NKBA asks at least 12in (about 300mm) of worktop on one side of a cooking surface and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island, and none under a window that opens";
+export const COOKTOP_SOURCE = "a 60cm cooktop is a glass 590 x 520mm let into a 600mm worktop (Franke); NKBA asks 12in (about 300mm) of worktop on one side and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island, and no window that opens over it";
 
 /** The units whose worktop holds a SINK or COOKTOP, and the pieces they hold. */
 export const WORKTOP_UNITS: readonly FurnitureType[] = ["CABINET", "ISLAND"];
@@ -78,6 +79,14 @@ export function boxIn(unit: ResolvedFurniture, item: ResolvedFurniture): LocalBo
   return { a0: Math.min(...local.map((p) => p.a)), d0: Math.min(...local.map((p) => p.d)), a1: Math.max(...local.map((p) => p.a)), d1: Math.max(...local.map((p) => p.d)) };
 }
 
+/** The end of a unit whose cut takes a corner of the box a SINK or COOKTOP takes in it, and how far along the unit it has to stay from that end, mm. */
+export function cutInto(unit: ResolvedFurniture, box: LocalBox): { at: FurnitureEnd; size: number } | undefined {
+  return cutEndsGeometry(unit.width, unit.depth, unit.cutEnds).cuts.find(({ at, size }) => {
+    const past = (at === "START" ? size - box.a0 : box.a1 - (unit.width - size));
+    return past > 1 && past + box.d1 - unit.depth > 1;
+  });
+}
+
 /**
  * The unit whose worktop holds this SINK or COOKTOP: the CABINET or ISLAND on its wall's side that it lies wholly in. A
  * turned one holds none, as a sink or cooktop does not turn with it, and a corner unit neither holds one nor is set into one.
@@ -87,6 +96,7 @@ export function worktopUnit(item: ResolvedFurniture, furniture: readonly Resolve
   return furniture.find((unit) => {
     if (!WORKTOP_UNITS.includes(unit.type) || unit.side !== item.side || unit.rotate || unit.unitCorner || (unit.storey ?? "") !== (item.storey ?? "")) return false;
     const box = boxIn(unit, item);
+    if (cutInto(unit, box)) return false;
     return box.a0 >= -1 && box.d0 >= -1 && box.a1 <= unit.width + 1 && box.d1 <= unit.depth + 1;
   });
 }

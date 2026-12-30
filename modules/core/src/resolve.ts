@@ -33,6 +33,7 @@ import {
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_TYPE,
   SHOWER_SHAPE_RULES,
+  SOFA_INSIDE,
   SOFA_RETURNS,
   WALL_HUNG,
   WINDOW_CLEARANCE,
@@ -42,6 +43,8 @@ import {
   STAIR_MIN_GOING
 } from "./defaults.js";
 import { CORNER_UNIT_END, CORNER_UNIT_MIN, cornerUnit } from "./corner-unit.js";
+import { cutEndsClearance, cutEndsOutline } from "./cut-ends.js";
+import { bodyParts, CORNER_DESK, DESK_RETURN_DEPTH, DESK_SEAT_MIN, deskGeometry } from "./desk.js";
 import { cornerFireplace, flueOf, localToPlan } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
@@ -319,6 +322,18 @@ function furnitureClearance(
       ] : [])
     ];
   }
+  if (furniture.wing && furniture.otherWing) {
+    // A sofa in a U: the floor inside it, for the legs of all who sit round it, and its open side, where they get in. That
+    // starts where its shorter side ends.
+    const inside = [furniture.depth, width - furniture.depth] as const;
+    const mouth = Math.min(furniture.wing.reach, furniture.otherWing.reach);
+    const legs = override ?? Math.max(depth, mouth - itemDepth);
+    const way = override ?? depth;
+    return [
+      ...(legs > 0 ? [{ where: "FRONT" as const, depth: legs, area: edgeRectangle(at(inside[0], itemDepth), at(inside[1], itemDepth), inward, legs) }] : []),
+      ...(way > 0 ? [{ where: "MOUTH" as const, depth: way, area: edgeRectangle(at(inside[0], mouth), at(inside[1], mouth), inward, way) }] : [])
+    ];
+  }
   const front = rule.front && !endOn && !(rule.ends === "BED" && !double && !furniture.footBench) ? sideDepth("FRONT") : 0;
   const behind = rule.back ? sideDepth("BACK") : 0;
   const start = hasEnd("START") ? sideDepth("START") : 0;
@@ -389,7 +404,7 @@ interface SingleBed { bed: ResolvedFurniture; depth: number; override: number | 
  * end-on to its wall is used from one side in the same way.
  */
 function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readonly SingleBed[], partitions: readonly ResolvedPartition[] = []): void {
-  const onFloor: Array<Pick<ResolvedFurniture, "storey" | "outline" | "footprint">> = [...furniture.filter((item) => !WALL_HUNG.includes(item.type)), ...partitions];
+  const onFloor: Array<Pick<ResolvedFurniture, "storey" | "outline" | "footprint" | "width" | "depth" | "desktop">> = [...furniture.filter((item) => !WALL_HUNG.includes(item.type)), ...partitions];
   for (const { bed, depth, override, room } of singles) {
     const deep = override ?? depth;
     const [origin, alongEnd, , inwardEnd] = bed.footprint as [Point, Point, Point, Point];
@@ -399,13 +414,16 @@ function singleBedSides(furniture: readonly ResolvedFurniture[], singles: readon
       if ((end === "START" ? room.start : room.end) < deep - 1) return 0;
       const [from, to] = end === "START" ? [-deep, 0] : [bed.width, bed.width + deep];
       const taken = onFloor.filter((item) => item !== bed && (item.storey ?? "") === (bed.storey ?? "")).flatMap((item) => {
-        const corners = (item.outline ?? item.footprint).map((point) => ({
-          a: (point.x - origin.x) * along.x + (point.y - origin.y) * along.y,
-          d: (point.x - origin.x) * inward.x + (point.y - origin.y) * inward.y
-        }));
-        const [a0, a1] = [Math.min(...corners.map(({ a }) => a)), Math.max(...corners.map(({ a }) => a))];
-        const [d0, d1] = [Math.max(0, Math.min(...corners.map(({ d }) => d))), Math.min(bed.depth, Math.max(...corners.map(({ d }) => d)))];
-        return Math.min(a1, to) - Math.max(a0, from) > 1 && d1 - d0 > 1 ? [[d0, d1] as const] : [];
+        // An L-shaped or corner desk part by part: the floor inside it is free.
+        return bodyParts(item).flatMap((part) => {
+          const corners = part.map((point) => ({
+            a: (point.x - origin.x) * along.x + (point.y - origin.y) * along.y,
+            d: (point.x - origin.x) * inward.x + (point.y - origin.y) * inward.y
+          }));
+          const [a0, a1] = [Math.min(...corners.map(({ a }) => a)), Math.max(...corners.map(({ a }) => a))];
+          const [d0, d1] = [Math.max(0, Math.min(...corners.map(({ d }) => d))), Math.min(bed.depth, Math.max(...corners.map(({ d }) => d)))];
+          return Math.min(a1, to) - Math.max(a0, from) > 1 && d1 - d0 > 1 ? [[d0, d1] as const] : [];
+        });
       }).sort((x, y) => x[0] - y[0]);
       let longest = 0;
       let reached = 0;
@@ -1696,7 +1714,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
    */
   const reportTurned = (item: ResolvedFurniture, segment: WallSegment, definition: FurnitureDefinition): void => {
     const floor = floorPieces(segment.room.compound);
-    const parts = [item.outline ?? item.footprint, ...attachedParts(item)];
+    const parts = [...bodyParts(item), ...attachedParts(item)];
     const { along, inward } = wallAxes(item);
     const stands = (by: number, out: number): boolean => item.offset + by >= 0 && item.padding + out >= 0
       && parts.every((part) => onFloor(part.map((point) => ({ x: point.x + along.x * by + inward.x * out, y: point.y + along.y * by + inward.y * out })), floor));
@@ -1808,7 +1826,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || definition.unitCorner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
+      : tableShape === "ROUND" || definition.corner || definition.unitCorner || (definition.desktop?.at && !definition.reach) || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1838,6 +1856,23 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "INVALID_PARAMETER", `A corner basin's ${wrong ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`} is too ${small ? "small" : "large"}: a SINK SHAPE=${definition.corner.shape} is a hand basin, ${CORNER_BASIN.min}-${mmText(CORNER_BASIN.max)} along each wall, usually 400mm. ${small ? "Make it larger." : `Make it smaller, or for a sink between kitchen units in a corner leave SHAPE out: WIDTH=900 CORNER=${definition.corner.at}.`}`, definition.location);
       continue;
     }
+    const desktop: ResolvedFurniture["desktop"] = definition.desktop && { ...definition.desktop, ...(definition.reach ? { reach: length(definition.reach, "DESK RETURN", diagnostics) } : {}) };
+    if (desktop?.at && desktop.reach === undefined && Math.min(width, depth) < CORNER_DESK.min - EPSILON) {
+      const written = width < CORNER_DESK.min - EPSILON ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`;
+      report(diagnostics, "INVALID_PARAMETER", `A corner desk's ${written} is too small: WIDTH runs along its wall from the corner and DEPTH along the other wall, and one sits facing the corner between them. Make each at least ${mmText(CORNER_DESK.min)}, usually 1200mm, and leave DEPTH out to make it the same as WIDTH. For a desk with a second top along the other wall, write RETURN, how far that reaches.`, definition.location);
+      continue;
+    }
+    if (desktop?.reach !== undefined) {
+      if (desktop.reach <= depth + EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `An L-shaped desk's RETURN ${mmText(desktop.reach)} must be more than its DEPTH ${mmText(depth)}: it is how far the second top reaches from the wall, usually 1200-1500mm. For a plain desk remove RETURN and CORNER.`, definition.location);
+        continue;
+      }
+      const second = Math.min(DESK_RETURN_DEPTH, depth);
+      if (width - second < DESK_SEAT_MIN - EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `An L-shaped desk's WIDTH ${mmText(width)} leaves ${mmText(Math.max(0, width - second))} to sit at beside its second top, which is ${mmText(second)} deep. Make WIDTH at least ${mmText(second + DESK_SEAT_MIN)}.`, definition.location);
+        continue;
+      }
+    }
     const footBench = definition.footBench ? { width: footBenchWidth(width), depth: FOOT_BENCH_DEPTH } : undefined;
     // Nightstands stand on the wall beside the bed, so the wall must hold them too.
     const nightstands: FurnitureEnd[] = definition.nightstands === "BOTH" ? ["START", "END"] : definition.nightstands ? [definition.nightstands] : [];
@@ -1855,6 +1890,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         continue;
       }
       wing = { ...definition.wing, reach };
+    }
+    let otherWing: ResolvedFurniture["otherWing"];
+    if (wing && definition.otherWing) {
+      const reach = definition.otherReach ? length(definition.otherReach, "SOFA RETURN", diagnostics) : definition.reach ? wing.reach : SOFA_RETURNS[definition.otherWing.shape];
+      if (reach <= depth + EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `SOFA RETURN ${mmText(reach)} must be deeper than the sofa's DEPTH ${mmText(depth)}.`, definition.location);
+        continue;
+      }
+      if (width < 2 * depth + SOFA_INSIDE - EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `A SOFA with a side at both ends has its two sides, each as deep as its DEPTH, and the seats between them: WIDTH ${mmText(width)} leaves ${mmText(Math.max(0, width - 2 * depth))} between the sides, and legs need ${mmText(SOFA_INSIDE)}. Make WIDTH at least ${mmText(2 * depth + SOFA_INSIDE)}, usually 2700-3600mm.`, definition.location);
+        continue;
+      }
+      otherWing = { ...definition.otherWing, reach };
     }
     const segments = segmentsFor(descendants(roomName), side);
     const { rotate } = definition;
@@ -1881,7 +1929,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const { segment } = placed;
-    const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0);
+    const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0, otherWing?.reach ?? 0, desktop?.reach ?? 0);
     // A round piece is as deep as it is wide, and its WIDTH is what is written.
     const across = ROUND_PLANTS.includes(definition.furnitureType) || tableShape === "ROUND";
     // A turned piece is checked where it stands once turned, below.
@@ -1902,6 +1950,18 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       };
       const floor = compoundFloor(segment.room.compound);
       const triangles = spaces.filter((space) => space.half && space.compound === segment.room.compound).map((space) => halfFloor(space).floor);
+      // The floor inside an L-shaped desk is not the desk's: where its long top stands, only its second one is left to ask of.
+      if (desktop?.reach !== undefined && fitted && covers(floor, rectFor(along[0]!, along[1]!, padding + depth), triangles)) {
+        const second = Math.min(DESK_RETURN_DEPTH, depth);
+        if (desktop.at === "START") along[1] = along[0]! + second;
+        else along[0] = along[1]! - second;
+      }
+      // Past the shorter side of a U-shaped sofa, only the longer one is left to ask of.
+      const [first, last] = [wing?.reach ?? 0, otherWing?.reach ?? 0];
+      if (otherWing && Math.abs(first - last) > EPSILON && fitted && covers(floor, rectFor(along[0]!, along[1]!, padding + Math.min(first, last)), triangles)) {
+        if (first > last) along[1] = along[0]! + depth;
+        else along[0] = along[1]! - depth;
+      }
       // One that stands off its wall and runs on past it, where the wall steps out behind it, needs only its own floor.
       const steppedOver = !fitted && padding > 0 && covers(floor, rectFor(along[0]!, along[1]!, reach, padding), triangles);
       if (!steppedOver && !covers(floor, rectFor(along[0]!, along[1]!, reach), triangles)) {
@@ -1922,11 +1982,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           deepest = Math.floor(low + 0.02);
         }
         const body = reach - padding;
+        const wingReach = (otherWing ? Math.max(wing!.reach, otherWing.reach) : wing?.reach) ?? (deepest > padding + depth + EPSILON ? desktop?.reach : undefined) ?? 0;
         const compound = segment.room.compound;
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
         let message: string;
         if (deepest >= body - EPSILON && padding > EPSILON) {
-          const parts = `PADDING ${mmText(padding)} and ${wing && wing.reach > depth ? `RETURN ${mmText(wing.reach)}` : `${across ? "WIDTH" : "DEPTH"} ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
+          const parts = `PADDING ${mmText(padding)} and ${wingReach > depth ? `RETURN ${mmText(wingReach)}` : `${across ? "WIDTH" : "DEPTH"} ${mmText(depth)}`}${footBench ? ` with the ${mmText(footBench.depth)} bench at its foot` : ""}`;
           message = `${label} reaches ${mmText(reach)} from its wall (${parts}), but ${compound} has only ${mmText(deepest)} of floor in front of it. Make PADDING at most ${mmText(deepest - body)}.`;
         } else if (!fitted) {
           const ends = edges(horizontal).filter((edge) => edge > along[0]! + EPSILON && edge < along[1]! - EPSILON && covers(floor, rectFor(along[0]!, edge, body), triangles));
@@ -1935,7 +1996,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         } else {
           message = footBench
             ? `${label} is ${mmText(body)} deep with the bench at its foot, but ${compound} has only ${mmText(deepest)} of floor in front of it. ${deepest >= depth - EPSILON ? "Leave out FOOT_BENCH=TRUE" : `Leave out FOOT_BENCH=TRUE and make DEPTH at most ${mmText(deepest)}`}, or put it on another wall.`
-            : `${label} is ${mmText(body)} ${across ? "across" : "deep"}, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wing && wing.reach > depth ? "RETURN" : across ? "WIDTH" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
+            : `${label} is ${mmText(body)} ${across ? "across" : "deep"}, but ${compound} has only ${mmText(deepest)} of floor in front of it. Make ${wingReach > depth ? "RETURN" : across ? "WIDTH" : "DEPTH"} at most ${mmText(deepest)}${padding > EPSILON ? " with no PADDING" : ""}, or put it on another wall.`;
         }
         report(diagnostics, "FURNITURE_OUTSIDE_ROOM", message, definition.location);
       }
@@ -1984,6 +2045,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(nightstands.length > 0 ? { nightstands } : {}),
       ...(footBench ? { footBench } : {}),
       ...(wing ? { wing } : {}),
+      ...(otherWing ? { otherWing } : {}),
       ...(definition.furnitureType === "TABLE"
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
         : {}),
@@ -1991,6 +2053,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(definition.tableType ? { tableType: definition.tableType } : {}),
       ...(definition.flowers ? { flowers: true as const } : {}),
       ...(definition.deskType ? { deskType: definition.deskType } : {}),
+      ...(desktop ? { desktop } : {}),
       ...(definition.steps ? { steps: definition.steps } : {}),
       ...(definition.plantType ? { plantType: definition.plantType } : {}),
       ...(definition.furnitureType === "MIRROR" && definition.tall ? { tall: true } : {}),
@@ -2037,6 +2100,21 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       resolved.outline = geometry.outline.map(toPlan);
       const clearDepth = override ?? standardClearance;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else if (desktop) {
+      // An L-shaped, corner or curved desk: its real top, and the floor to pull the chair out from the edge one sits at.
+      const geometry = deskGeometry(width, depth, desktop);
+      const toPlan = localToPlan(resolved, geometry.mirrored);
+      resolved.outline = geometry.outline.map(toPlan);
+      const clearDepth = override ?? standardClearance;
+      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else if (definition.cutEnds) {
+      // A wardrobe or a cabinet with an end cut: its real floor, and the floor in front of it and of an angled end.
+      resolved.cutEnds = { ...definition.cutEnds };
+      resolved.outline = cutEndsOutline(resolved, definition.cutEnds);
+      resolved.clearance = override === 0 ? [] : [
+        ...furnitureClearance(resolved, standardClearance, override, freeWall),
+        ...cutEndsClearance(resolved, definition.cutEnds, override ?? standardClearance, freeWall)
+      ];
     } else if (definition.enclosure || definition.corner) {
       // A shaped shower, or a corner bath or basin: its outline, and the activity space in front of its entry or its front only.
       if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };

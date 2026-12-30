@@ -1,10 +1,10 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
-import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_TYPES, DOOR_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, RAILING_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
+import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_SHAPES, DESK_TYPES, DOOR_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, RAILING_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
 import { FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
-import type { BathShape, BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, ShowerShape, SocketType, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
+import type { BathShape, BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureEnd, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, ShowerShape, SocketType, SofaWing, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
 
@@ -132,7 +132,8 @@ const FURNITURE_NAMES: Readonly<Record<string, string>> = {
   WOOD_STOVE: "FIREPLACE TYPE=FREESTANDING", WOODSTOVE: "FIREPLACE TYPE=FREESTANDING", WOODBURNER: "FIREPLACE TYPE=FREESTANDING", WOOD_BURNER: "FIREPLACE TYPE=FREESTANDING", LOG_BURNER: "FIREPLACE TYPE=FREESTANDING", BURNER: "FIREPLACE TYPE=FREESTANDING",
   HEARTH: "FIREPLACE", FIRE: "FIREPLACE", FIRE_PLACE: "FIREPLACE", INGLENOOK: "FIREPLACE", CORNER_FIREPLACE: "FIREPLACE CORNER=START", CORNER_SINK: "SINK CORNER=START", CORNER_CABINET: "CABINET CORNER=START", CORNER_BASIN: "SINK SHAPE=QUADRANT CORNER=START",
   FLUE: "CHIMNEY", STACK: "CHIMNEY", CHIMNEY_STACK: "CHIMNEY", VENTILATION: "VENT", VENT_CHANNEL: "VENT", VENTILATION_CHANNEL: "VENT", VENT_SHAFT: "VENT", DUCT: "VENT", SHAFT: "VENT",
-  VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY"
+  VANITY: "DESK TYPE=VANITY", VANITY_DESK: "DESK TYPE=VANITY", VANITY_TABLE: "DESK TYPE=VANITY", DRESSING_TABLE: "DESK TYPE=VANITY", MAKEUP_TABLE: "DESK TYPE=VANITY", MAKEUP_DESK: "DESK TYPE=VANITY",
+  CORNER_DESK: "DESK CORNER=START", L_DESK: "DESK CORNER=START RETURN=1400mm", L_SHAPED_DESK: "DESK CORNER=START RETURN=1400mm", CURVED_DESK: "DESK SHAPE=CURVED"
 };
 /** What people call a wall inside a room, and the PARTITION each is written as. */
 export const PARTITION_NAMES: Readonly<Record<string, string>> = {
@@ -174,9 +175,10 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "ENTRANCE", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
+  if (command === "WARDROBE") return { explicit: [...FURNITURE_FIELDS, "ANGLED", "ROUNDED"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
-  if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE"], inferred: ["DEPTH"] };
-  if (command === "CABINET") return { explicit: [...FURNITURE_FIELDS, "CORNER"], inferred: ["DEPTH"] };
+  if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE", "SHAPE", "CORNER", "RETURN"], inferred: ["DEPTH"] };
+  if (command === "CABINET") return { explicit: [...FURNITURE_FIELDS, "CORNER", "ANGLED", "ROUNDED"], inferred: ["DEPTH"] };
   if (command === "SINK") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER", "ENTRY"], inferred: ["DEPTH"] };
@@ -1256,6 +1258,8 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     parser.error("INVALID_PARAMETER", `DESK TYPE takes one value, VANITY: a small desk with its own mirror, for make-up.${hint}`, keywordToken);
   }
   let wing: FurnitureDefinition["wing"];
+  let otherWing: FurnitureDefinition["otherWing"];
+  let desktop: FurnitureDefinition["desktop"];
   let enclosure: FurnitureDefinition["enclosure"];
   let corner: FurnitureDefinition["corner"];
   let unitCorner: FurnitureDefinition["unitCorner"];
@@ -1292,11 +1296,63 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
       else unitCorner = at;
     } else if (fields.CORNER !== undefined) invalid("CORNER", `START or END, the end of its wall whose corner the ${keyword.toLowerCase()} stands in`);
     else if (shaped) parser.error("MISSING_PARAMETER", `A SINK with SHAPE=${shape} requires CORNER, the end in the room's corner: write CORNER=START or CORNER=END.`, keywordToken);
-  } else if (keyword !== "FIREPLACE") for (const shape of ["CORNER", "CHAISE"] as const) {
-    if (fields[shape] === undefined) continue;
-    const at = stringValue(fields[shape]);
-    if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
-    else wing = { shape, at };
+  } else if (keyword === "DESK") {
+    // CORNER with RETURN: an L; CORNER alone: a desk across the room's corner. SHAPE=CURVED hollows the edge one sits at.
+    const at = stringValue(fields.CORNER);
+    if (fields.SHAPE !== undefined && shape !== "RECTANGLE" && !(DESK_SHAPES as readonly (string | undefined)[]).includes(shape)) {
+      const hint = shape === "L" || shape === "L_SHAPED" || shape === "L_SHAPE" ? " An L-shaped desk is written CORNER=START or CORNER=END with RETURN, how far its second top reaches from the wall."
+        : shape === "CORNER" || shape === "PENTAGON" || shape === "DIAGONAL" || shape === "TRIANGLE" ? " A desk across the room's corner is written CORNER=START or CORNER=END, without SHAPE."
+          : ["QUADRANT", "ROUND", "OVAL", "ROUNDED", "CURVE", "BOW", "KIDNEY", "ARC", "WAVE"].includes(shape ?? "") ? " Write SHAPE=CURVED." : didYouMean(shape ?? "", DESK_SHAPES);
+      parser.error("INVALID_PARAMETER", `A desk's SHAPE must be RECTANGLE or CURVED: CURVED hollows the edge one sits at toward the chair.${hint}`, keywordToken);
+    }
+    if (fields.CORNER !== undefined && at !== "START" && at !== "END") invalid("CORNER", "START or END, the end of the desk with its second top, or in the room's corner");
+    else if (at && deskType === "VANITY") {
+      parser.error("CONFLICTING_PARAMETERS", "A vanity desk stands against one wall, its mirror in the middle of its back, so it takes no CORNER. Remove CORNER, or remove TYPE=VANITY for a desk in the corner. SHAPE=CURVED may curve its front.", keywordToken);
+    }
+    if (fields.RETURN !== undefined && fields.CORNER === undefined) {
+      parser.error("CONFLICTING_PARAMETERS", "A desk's RETURN is how far the second top of an L-shaped one reaches from the wall: write CORNER=START or CORNER=END too, the end it stands at, or remove RETURN.", keywordToken);
+    }
+    if (at || shape === "CURVED") desktop = { ...(at === "START" || at === "END" ? { at } : {}), ...(shape === "CURVED" ? { curved: true as const } : {}) };
+  } else if (keyword !== "FIREPLACE") {
+    // SOFA CORNER and CHAISE=START|END|BOTH: a side at one end, or at both, a U. Each end has one.
+    const sides: Partial<Record<FurnitureEnd, SofaWing>> = {};
+    for (const shape of ["CORNER", "CHAISE"] as const) {
+      if (fields[shape] === undefined) continue;
+      const at = stringValue(fields[shape]);
+      if (at !== "START" && at !== "END" && at !== "BOTH") {
+        invalid(shape, "START, END or BOTH, the ends of the sofa it stands at");
+        continue;
+      }
+      for (const end of at === "BOTH" ? ["START", "END"] as const : [at]) {
+        if (sides[end]) {
+          parser.error("CONFLICTING_PARAMETERS", `CORNER and CHAISE both name the sofa's ${end}, and each end has one of them. For a sofa in a U write one at each end, CORNER=START CHAISE=END; for the same at both ends, CORNER=BOTH or CHAISE=BOTH alone.`, keywordToken);
+          break;
+        }
+        sides[end] = shape;
+      }
+    }
+    if (sides.START) wing = { shape: sides.START, at: "START" };
+    else if (sides.END) wing = { shape: sides.END, at: "END" };
+    if (sides.START && sides.END) otherWing = { shape: sides.END, at: "END" };
+  }
+  // WARDROBE and CABINET ANGLED and ROUNDED=START|END|BOTH: ends with their front corner taken off, each cut one way.
+  let cutEnds: FurnitureDefinition["cutEnds"];
+  for (const cut of ["ANGLED", "ROUNDED"] as const) {
+    if (fields[cut] === undefined) continue;
+    const at = stringValue(fields[cut]);
+    const piece = keyword.toLowerCase();
+    if (at !== "START" && at !== "END" && at !== "BOTH") {
+      invalid(cut, `START, END or BOTH, the ends of the ${piece} ${cut === "ANGLED" ? "cut off at an angle" : "rounded off, with open shelves"}`);
+      continue;
+    }
+    if (unitCorner) {
+      parser.error("CONFLICTING_PARAMETERS", `A corner ${piece}'s front is cut across the room's corner already, so it takes no ${cut}. Remove ${cut}, or remove CORNER=${unitCorner} for a ${piece} along its wall.`, keywordToken);
+      continue;
+    }
+    for (const end of at === "BOTH" ? ["START", "END"] as const : [at]) {
+      if (cutEnds?.[end]) parser.error("CONFLICTING_PARAMETERS", `ANGLED and ROUNDED both name ${end}, and an end of a ${piece} is cut one way. Write ${end} in one of them only.`, keywordToken);
+      else cutEnds = { ...cutEnds, [end]: cut };
+    }
   }
   // FIREPLACE CORNER=START|END: in the corner at that end of its wall; TYPE=FREESTANDING: a metal stove off the wall.
   let fireplace: FurnitureDefinition["fireplace"];
@@ -1371,12 +1427,13 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
   // MIRROR TALL=TRUE: a full-length mirror, hung from low on the wall; without it, one over a basin or a chest.
   const tall = stringValue(fields.TALL);
   if (fields.TALL !== undefined && tall !== "TRUE" && tall !== "FALSE") invalid("TALL", "TRUE or FALSE: TRUE makes a full-length mirror");
-  if (fields.CORNER !== undefined && fields.CHAISE !== undefined) {
-    parser.error("CONFLICTING_PARAMETERS", "SOFA takes CORNER or CHAISE, not both.", keywordToken);
-  }
-  const reach = scalar(fields.RETURN);
-  if (fields.RETURN !== undefined && !reach) invalid("RETURN", "a scalar");
-  if (fields.RETURN !== undefined && fields.CORNER === undefined && fields.CHAISE === undefined) {
+  // One length, or for the two sides of a U-shaped sofa one each, [start,end].
+  const reaches = keyword === "SOFA" ? scalarArray(fields.RETURN) : undefined;
+  const reach = scalar(fields.RETURN) ?? (reaches?.length === 2 ? reaches[0] : undefined);
+  const otherReach = reaches?.length === 2 ? reaches[1] : undefined;
+  if (fields.RETURN !== undefined && !reach) invalid("RETURN", keyword === "SOFA" ? "a length, or for a sofa with a side at both ends two, [start,end]" : "a scalar");
+  else if (reaches && wing && !otherWing) invalid("RETURN", `one length: this sofa has a side at its ${wing.at} only. For a U-shaped one write CORNER=BOTH or CHAISE=BOTH, or one of them at each end`);
+  if (keyword !== "DESK" && fields.RETURN !== undefined && fields.CORNER === undefined && fields.CHAISE === undefined) {
     parser.error("CONFLICTING_PARAMETERS", "SOFA RETURN is only used with CORNER or CHAISE.", keywordToken);
   }
   if (diagnostics.length > initialDiagnostics) return null;
@@ -1395,12 +1452,16 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     ...(tableType === "COFFEE" ? { tableType: "COFFEE" as const, chairs: [] } : chairs ? { chairs: chairs as FurnitureDefinition["chairs"] } : {}),
     ...(flowers ? { flowers } : {}),
     ...(deskType === "VANITY" ? { deskType: "VANITY" as const } : {}),
-    ...(shape && shape !== "RECTANGLE" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
+    ...(desktop ? { desktop } : {}),
+    ...(shape && shape !== "RECTANGLE" && keyword !== "DESK" ? { shape: shape as FurnitureDefinition["shape"] } : {}),
     wing,
+    ...(otherWing ? { otherWing } : {}),
     reach,
+    ...(otherReach ? { otherReach } : {}),
     enclosure,
     ...(corner ? { corner } : {}),
     ...(unitCorner ? { unitCorner } : {}),
+    ...(cutEnds ? { cutEnds } : {}),
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((ROUND_PLANTS as readonly string[]).includes(keyword) && plantType && plantType !== (keyword === "PLANT" ? "LEAFY" : "DECIDUOUS") ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),

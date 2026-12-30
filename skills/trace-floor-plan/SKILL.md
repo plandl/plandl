@@ -84,8 +84,8 @@ copied into the plan as it is. [example/flat.trace.json](example/flat.trace.json
   of the clear opening only, without the pocket. A door with glass beside it is given as a door and a window over each other, which is right.
 - **Furniture**: `"bed:1":{"wall":"top","box":[428,279,685,597]}`: the wall its back is to, and its box, without a bed's nightstands or a
   table's chairs. Take boxes from what `look` prints; "divided at" parts a row of units. A piece less than 30 mm from a corner goes
-  into it. A turned piece has the box it would have unturned, round the same middle, and its `"rotate"`; a corner sofa the box of its
-  long part, with `"corner"` or `"chaise"` as in PlanDL. A toilet is drawn a little narrower than its `"width"`. Trace what is drawn and invent nothing; where a symbol is only a box, its size tells (`spec defaults`).
+  into it. A turned piece has the box it would have unturned, round the same middle, and its `"rotate"`; a corner sofa or an
+  L-shaped desk the box of its long part, with `"corner"`, `"return"` or `"chaise"` as in PlanDL. A toilet is drawn a little narrower than its `"width"`. Trace what is drawn and invent nothing; where a symbol is only a box, its size tells (`spec defaults`).
 - **Terraces, stairs, voids** are spaces like rooms: `"stair:Stair":{"x":["B","C"],"y":["2","3"],…}`. Rooms that draft made of a stair or a
   porch become those. The outer edge of a terrace is a line like an outer wall: `{"edge":101,"outside":"top"}`,
   unless it is in line with a wall that has a line already: then use that.

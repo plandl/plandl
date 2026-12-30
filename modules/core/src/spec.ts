@@ -48,6 +48,7 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
+  SOFA_INSIDE,
   SOFA_RETURNS,
   STAIR_MAX_RISER,
   STAIR_MIN_GOING,
@@ -73,6 +74,8 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
   TABLE_PUSHED_AGAINST,
   SQUAT_TOILET_SOURCE,
   WARDROBE_WALL_GAP,
+  UNIT_GAP,
+  FRIDGE_AIR,
   WINDOW_CLEARANCE,
   WET_STACK_REACH,
   VANITY_DESK,
@@ -86,6 +89,8 @@ import { BASIN_SOURCE, BATH_SOURCE, CORNER_BASIN } from "./bath.js";
 import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { CORNER_UNIT_END, CORNER_UNIT_MIN, CORNER_UNIT_SOURCE } from "./corner-unit.js";
+import { CUT_ENDS_SOURCE } from "./cut-ends.js";
+import { CORNER_DESK, DESK_RETURN_DEPTH, DESK_SEAT_MIN, DESK_SOURCE } from "./desk.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
 import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
@@ -274,10 +279,11 @@ In a room, terrace, stair or void, on its walls:
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"${choices(MAIN_DOOR_TYPES)}","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true,"entrance"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
-"desk:<n>" ... "type"?:"vanity"
+"desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
-"sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sofa:<n>" ... "corner"|"chaise"?:"start|end|both","return"?:length|[start,end]
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
+"wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -566,13 +572,17 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   right against a bed's side ("padding" takes it past a nightstand) it is a bedside cot, reached from the bed.
 - A sofa with "corner":"start" or "end" is an L-shaped corner sofa: "width" is its whole length on the wall, "depth"
   the seat, and at that end a second seated side runs "return" (default ${SOFA_RETURNS.CORNER}mm) from the wall. "chaise" instead adds a
-  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner.
+  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner. A side at both
+  ends makes a U: "both", or a "corner" at one end and a "chaise" at the other, "return" one length or [start,end].
+  Between them it needs ${SOFA_INSIDE}mm, so "width" is at least twice "depth" and ${SOFA_INSIDE}mm; keep that floor clear, and ${FURNITURE_CLEARANCES.SOFA.depth}mm
+  before the open side to get in. Only a coffee table stands inside:
+    "sofa":{"wall":"top","offset":800,"width":3300,"corner":"start","chaise":"end","return":[1900,1600]}
 - A table's "chairs" lists the sides chairs stand on: "front" (away from the wall), "back" (toward it), "start",
   "end"; [] for none. Without it, chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of width, and at both ends of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep. Leave "back" out to stand a table against its wall; in Kitchen:
     "table":{"wall":"top","offset":1200,"width":1200,"chairs":["front","start","end"]}
 - "shape":"round" is a round top "width" across; "depth" is "width", and a different "depth" is an error.
-  "shape":"oval" is a stadium "width" long and "depth" deep (default ${OVAL_TABLE_DEPTH}mm): two semicircles "depth" across
+  "shape":"oval" is a stadium "width" long and "depth" deep (default ${OVAL_TABLE_DEPTH}mm): two half circles
   joined by straight sides. "width" must be longer than "depth", so an oval runs along its wall. Chairs face the
   middle, spaced round the edge, one per ${TABLE_CHAIR_SPACING}mm of it: all round by default, one facing front on a round table and
   one at each end of an oval (an oval always seats an even number). "chairs"
@@ -591,6 +601,14 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   ${VANITY_DESK.mirror.share * 100}% of "width") and ${VANITY_DESK.mirror.bottom} to ${VANITY_DESK.mirror.top}mm up, so write no mirror for it. A bathroom vanity is a sink, with a
   cabinet round it if wanted. In Bedroom:
     "desk":{"wall":"top","offset":3200,"width":1000,"type":"vanity"}
+- A desk with "corner" and "return" is L-shaped, as a corner sofa is: at that end a second top, ${DESK_RETURN_DEPTH}mm deep, runs
+  "return" from the wall, along the next wall or out into the room. The chair is at the long top, which keeps
+  ${DESK_SEAT_MIN}mm or more beside the second. "corner" without "return" is a corner desk, across the room's corner: "width"
+  along its wall and "depth", the same unless written, along the other, each at least ${CORNER_DESK.min}mm, its chair facing the
+  corner. "shape":"curved" hollows the edge one sits at, on any desk: the front of a straight or a vanity desk, a
+  corner desk's cut, an L's inner corner. A vanity desk takes no "corner". In Study:
+    "desk:1":{"wall":"top","offset":0,"width":1600,"corner":"start","return":1400},
+    "desk:2":{"wall":"bottom","offset":2300,"width":1200,"corner":"end","shape":"curved"}
 - An island is a kitchen island standing free of its wall (give it "padding"). "stools":"front" or "back" puts
   counter stools along that long side: front away from its wall, back toward it, one per ${ISLAND_STOOL_SPACING}mm of width, or
   "seats":n of them. "width" x "depth" is the worktop; it overhangs the base ${ISLAND_OVERHANG}mm on the stools' side for knees.
@@ -612,6 +630,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   beside it start past it. In Kitchen:
     "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
     "cabinet":{"wall":"top","offset":900,"width":2300}
+- A wardrobe or a cabinet by a door may have its end cut back, so the door's leaf and people get past: "angled":"start",
+  "end" or "both" cuts the front corner of that end off at 45 degrees, half the depth each way, with a door on the cut;
+  "rounded" rounds it as much, with open shelves. Each end is cut one way, and a "corner" cabinet at none. In Bedroom:
+    "wardrobe":{"wall":"right","offset":0,"width":1800,"angled":"end"}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
   "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
   room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less
@@ -625,12 +647,12 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 - A sink takes these shapes too, a corner hand basin, ${CORNER_BASIN.min}-${CORNER_BASIN.max}mm along each wall, 400mm in a small WC. In WC:
     "sink":{"wall":"bottom","offset":0,"width":400,"shape":"quadrant","corner":"start"}
 - A toilet with "type":"squat" is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the
-  wall, with a footrest on each side and a flush cistern high on the wall; "seated", the default, is a toilet with a
-  seat. "width" is the pan's, about ${SQUAT_TOILET.width}mm; "depth", as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe
+  wall, with a footrest on each side and a flush cistern high on the wall; "seated" is the default.
+  "width" is the pan's, about ${SQUAT_TOILET.width}mm; "depth", as for a seated toilet ${FURNITURE_DEPTHS.TOILET}mm, takes the pan and the drain and pipe
   behind it. Either is the toilet a WC needs. The floor kept clear is ${SQUAT_TOILET_CLEARANCE.minWidth}mm wide, centred on the pan, from the wall
   to ${SQUAT_TOILET_CLEARANCE.depth}mm in front of it. In WC:
     "toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}
-- A bidet is a ceramic bidet on its own foot, its tap at the back and its rim ${FURNITURE_HEIGHTS.BIDET}mm up, usually beside the toilet.
+- A bidet stands on its own foot, its tap at the back and its rim ${FURNITURE_HEIGHTS.BIDET}mm up, usually beside the toilet.
   "type":"wall_hung" hangs it on its wall, ${BIDET_BOTTOM}mm clear of the floor; "floor_standing" is the default. "width" is
   about ${FURNITURE_DEFAULT_WIDTHS.BIDET}mm; "depth", unless written, is ${FURNITURE_DEPTHS.BIDET}mm, or ${BIDET.hungDepth}mm for a wall-hung one.
   "boxed":true puts a box behind a wall-hung bidet, like a wall-hung toilet's, to line the two up, ${BIDET.frame.depth}mm deep,
@@ -645,7 +667,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   any other piece under them overlaps them. In Hall:
     "hooks":{"wall":"left","offset":300,"width":1000},
     "shoe_bench":{"wall":"left","offset":300,"width":1000}
-- A wall_cabinet is a run of kitchen wall units (upper cabinets), hung on the wall ${WALL_CABINET_BOTTOM}mm up (550mm over the
+- A wall_cabinet is a run of kitchen wall units (upper cabinets), hung ${WALL_CABINET_BOTTOM}mm up (550mm over the
   worktop) to ${FURNITURE_HEIGHTS.WALL_CABINET}mm, ${FURNITURE_DEPTHS.WALL_CABINET}mm deep. A hood is a chimney cooker hood over an oven's hob or a cooktop: its canopy
   ${HOOD_BOTTOM}mm up (650mm over the hob), ${FURNITURE_DEPTHS.HOOD}mm deep, its chimney up to the ceiling. Neither takes floor, so they hang
   over the base units, the sink and the oven on the same wall. In Kitchen:
@@ -658,7 +680,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   They overlap only tall furniture (${words(TALL_FURNITURE)}) and each other. Neither hangs in front of a window
   on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, ${FURNITURE_DEPTHS.MIRROR}mm deep with its frame, its glass ${MIRROR_BOTTOM}mm up to ${FURNITURE_HEIGHTS.MIRROR}mm. It takes no floor, so it
-  hangs over a basin (a sink), a cabinet or a desk on the same wall; "width" is about the basin's. "tall":true makes a
+  hangs over a sink, a cabinet or a desk on the same wall; "width" is about the sink's. "tall":true makes a
   full-length mirror, ${MIRROR_TALL_BOTTOM}mm to ${MIRROR_TALL_TOP}mm up, 400-600mm wide, with nothing standing within 300mm in front of it.
   In Bathroom, then in Hall:
     "sink":{"wall":"left","offset":200,"width":600,"depth":450},
@@ -667,7 +689,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   A mirror hangs indoors, in any room.
 - A bench is a slatted bench, in a hall or on a terrace, its seat ${FURNITURE_HEIGHTS.BENCH}mm up. In a sauna it has ${SAUNA_BENCH.tiers} tiers unless "tiers" says
   otherwise: an upper bench against the wall, ${SAUNA_UPPER_BENCH[2]}mm up where the heat is, and a lower bench in front of it, ${SAUNA_UPPER_BENCH[2]! - SAUNA_TIER_RISE}mm up,
-  where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the
+  for the feet and to climb up by. "tiers":3 adds a footstep in front (the
   tiers ${SAUNA_UPPER_BENCH[3]}, ${SAUNA_UPPER_BENCH[3]! - SAUNA_TIER_RISE} and ${SAUNA_UPPER_BENCH[3]! - 2 * SAUNA_TIER_RISE}mm up, for a taller sauna); "tiers":1 is a single bench, the default anywhere else.
   "depth" covers every tier: the lower bench takes ${SAUNA_BENCH.lower[0]}mm, a footstep ${SAUNA_BENCH.lower[1]}mm, and the upper bench the rest, at
   least ${SAUNA_BENCH.upperMin}mm; in a shallower bench the lower tiers give way, down to ${SAUNA_BENCH.lowerMin}mm each. Without "depth" a bench is ${defaultDepth("BENCH", 1)}mm deep in one tier,
@@ -690,12 +712,12 @@ const GUIDE = {
    of cells; add lines where room sizes differ.
 3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
-5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
-6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
-To change a plan, write only a patch: the part that changes (section changes).
-For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
-then write the upper storey over the rooms below, starting with a landing at the head of the stair.
-Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.`,
+5. Run plandl check and fix every warning. Run plandl infer to read areas and access.
+6. Run plandl png and look: proportions, door swings, furniture. Edit and check again.
+To change a plan, write only a patch (section changes).
+With storeys, plan the ground storey first, place the stair where it is free on both,
+then write the upper one over the rooms below, starting with a landing at the stair's head.
+Every diagnostic gives its line, column and JSON Pointer and what to change, with numbers. Fix errors first.`,
 
   changes: `CHANGING A PLAN
 To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
@@ -709,9 +731,8 @@ with plandl apply <file> <patch>, or with --changes <patch> on check, png and th
   a room keeps what names it (a door "between" it and another, a "merge"): remove or change those too.
 - plandl apply prints the changed plan, or writes it with --write or -o, and lists on stderr what the patch did,
   object by object, each by its JSON Pointer: added, removed, or changed with the parameters it changed, as
-  changed /plan:House/door:Hall-Bath (width). A key the plan already has changes that object rather than adding
-  one, so read the list: a new object under a taken key is merged into the old one. It refuses a changed plan with
-  errors unless --force. The changed plan is checked as any plan is.
+  changed /plan:House/door:Hall-Bath (width). Read the list: a new object under a taken key is merged into
+  the old one. It refuses a changed plan with errors unless --force. The changed plan is checked as any plan is.
 For example, two armchairs for the sofa, a wider bathroom door and a window in the bathroom:
 {"plan:House":{
   "room:Living":{
@@ -727,9 +748,9 @@ For example, two armchairs for the sofa, a wider bathroom door and a window in t
 Run them with npx -y plandl <command> (Node.js 20 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]   (writes what it computes into each object's "inferred")
-plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses errors unless --force)
+plandl apply <file> <patch> [--write | -o file] [--force]   (- for stdin; prints the changed plan and lists what changed; refuses errors unless --force)
 plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels in ft² and feet and inches)
-plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
+plandl png <file> [-o file.png] [--width px | --scale n]   (writes <file>.png, 1600px wide by default; takes compile's other flags too)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; "inferred" is dropped)
 plandl describe <file>   (the resolved plan as JSON)
@@ -783,6 +804,7 @@ ${roomRules(MAIN_ROOM_TYPES)}
   is wide, to an end with no door, window or furniture: give that floor to a room.
 - In a home with a kitchen, ${FAMILY_BEDROOMS}+ bedrooms and furniture need somewhere to eat (a dining room, a table, or an island
   with "stools"), and a storey with ${FEW_BATHROOMS_BEDROOMS}+ bedrooms has two bathrooms, one with 2+ at least one.
+  A home has a bathroom or a WC.
 - An upstairs bathroom or WC has a bathroom, WC, kitchen, utility room or a room with a sink, washer, dishwasher or wet
   fixture within ${WET_STACK_REACH}mm below it, for its drains.`,
 
@@ -842,9 +864,9 @@ ${roomRules(MAIN_ROOM_TYPES)}
 - Nothing has its pipes (${words(PIPED_FURNITURE)}) or its screws (${words(SCREWED_FURNITURE)}) in the wall a pocket
   leaf slides into, on either side of it (the warning gives the "offset" that clears it). Furniture that only stands
   there, and a mirror, are fine.
-- A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
+- A window goes in an outer wall, never between two rooms. A door or opening lies in the wall of one room,
   never across the walls of two.
-- A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
+- A door set into a window may not stick out past the window's end; the warning gives the "offset"
   or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
 - Above the first storey, a door with no floor outside opens inward, never outward into the guard.
 - Curtains keep their floor free of furniture: a desk or counter under a curtained window needs "padding" of at least
@@ -852,9 +874,10 @@ ${roomRules(MAIN_ROOM_TYPES)}
 
   furniture: `FURNITURE
 - A wardrobe is never less than ${WARDROBE_MIN_DEPTH}mm deep (${WARDROBE_RAIL_DEPTH}mm in a storage room); ${FURNITURE_DEPTHS.WARDROBE}mm is usual. Run a wardrobe near a side wall right to it,
-  never less than ${WARDROBE_WALL_GAP}mm short of it.
+  never less than ${WARDROBE_WALL_GAP}mm short of it. So do kitchen units and a washer among them: no slot under ${UNIT_GAP}mm to a wall, a
+  wardrobe or the next unit, but up to ${FRIDGE_AIR}mm by a fridge for air.
 - A quadrant, pentagon or corner_entry shower stands in a room corner, and so do a quadrant or pentagon bath or basin and a
-  "corner" cabinet or sink: the message gives the "offset" that puts it there.
+  "corner" cabinet, sink or desk (not an L): the message gives the "offset" that puts it there.
 - An island with "stools" is at least ${ISLAND_OVERHANG + ISLAND_MIN_BASE}mm deep; the default ${FURNITURE_DEPTHS.ISLAND}mm leaves a 600mm base. "seats":n asks n x
   ${ISLAND_STOOL_SPACING}mm of width. Seat the side away from the kitchen run.
 - A tv_stand keeps a ${FURNITURE_CLEARANCES.TV_STAND.depth}mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
@@ -865,11 +888,11 @@ ${roomRules(MAIN_ROOM_TYPES)}
   other, to put hot pans down and keep clear of a sink, tall units and walls, and on an island at least ${COOKTOP_BEHIND}mm behind
   its glass; the units beside it count as long as they touch. It never stands under a window on its wall: put the sink
   there. Fixed glass, written with "clearance":0, is no window to open.
-- A wall_cabinet and a hood hang over the base units, the sink, the oven and the cooktop, whose work aisle serves them.
+- A wall_cabinet and a hood are served by the work aisle of the units they hang over.
   A hood hangs over the whole width of an oven or cooktop on its wall (the message gives the "offset" and "width" that
   centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
   still hang there.
-- A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
+- A mirror overlaps only tall furniture and other hung pieces; a "tall":true
   one comes down to ${MIRROR_TALL_BOTTOM}mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
   a door or opening, on its wall; the message gives the offsets that move it clear.
 - The mirror of a vanity desk hides a mirror on the wall behind it, and covers the glass of a window it stands
@@ -896,6 +919,7 @@ ${clearanceTable(MAIN_FURNITURE)}
 - A shaped shower keeps a smaller activity space in front of its entry instead of a strip along its whole front
   (width x depth; "clearance" sets the depth). ${SHOWER_SHAPE_SOURCE}.
 ${showerTable}
+- An "angled" end keeps its piece's clearance before the cut too, unless a wall stands nearer that end.
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
   both, measured straight to the item: round the foot of a double bed, but not at a table's corners.
 - A table's sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; its sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway, or nothing
@@ -905,7 +929,8 @@ ${showerTable}
 - A rectangular table's side without chairs may be pushed against another piece (within ${TABLE_PUSHED_AGAINST}mm), such as the end of
   an island. A coffee table may stand in front of a tv_stand, and in front of a sofa or armchair at least
   ${COFFEE_TABLE_GAP}mm from it, or right beside it if no side is over ${SIDE_TABLE_MAX}mm. A table with "chairs":[] may too, but it is ${FURNITURE_HEIGHTS.TABLE}mm high.
-- Of some clearances a part of the width is enough, anywhere along it: ${BENCH_ACCESS_WIDTH}mm of a sauna bench, ${DESK_ACCESS_WIDTH}mm of a desk,
+- Of some clearances a part of the width is enough, anywhere along it: ${BENCH_ACCESS_WIDTH}mm of a sauna bench, ${DESK_ACCESS_WIDTH}mm of a desk
+  (a corner desk: or a way out along either wall),
   ${DOUBLE_BED_ACCESS_WIDTH}mm of each side of a double bed, a way ${PASSAGE_LANE}mm wide straight through a door's landing.
 - A single bed ("width" under ${DOUBLE_BED_WIDTH}mm) may have a wall or a wardrobe at its foot and its other side,
   and a desk beside the rest of its clear one.
@@ -945,11 +970,10 @@ ${showerTable}
   "area" you expect of a room to catch a wrong picture of the plan.`,
 
   checks: `WHAT CHECK VERIFIES
-plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
-is about, and says what to change, with numbers, and often the JSON to write instead.
-- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
-  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
-  wall or room. Fix them first.
+plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write
+instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key a kind does
+  not take, an unknown name, spaces that overlap, or a piece that does not fit its wall or room. Fix them first.
 - Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
 - Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
 check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
@@ -965,6 +989,7 @@ plandl.org/spec/checks.txt).`,
 - Kitchen wall units and hoods: ${jsonTerms(WALL_UNITS_SOURCE)}.
 - Mirrors: ${jsonTerms(MIRROR_SOURCE)}.
 - Vanity desks: ${jsonTerms(VANITY_SOURCE)}.
+- L-shaped desks: ${DESK_SOURCE}.
 - Squat toilets: ${jsonTerms(SQUAT_TOILET_SOURCE)}.
 - Bidets: ${jsonTerms(BIDET_SOURCE).replace(" (bidet)", "")}.
 - Saunas: ${jsonTerms(SAUNA_SOURCE)}.
@@ -973,6 +998,8 @@ plandl.org/spec/checks.txt).`,
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
 - Corner units: ${CORNER_UNIT_SOURCE}.
+- U-shaped sofas: 2300-4300mm wide (Wayfair), one 3350 x 1660mm (Lowe's).
+- Angled ends: ${CUT_ENDS_SOURCE}.
 - Corner basins: ${BASIN_SOURCE}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
 - Columns: ${jsonTerms(COLUMN_SOURCE)}.
@@ -1084,9 +1111,9 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.gridRooms, LANGUAGE.names]),
   section("walls", "Walls and wall coordinates", "wall thicknesses, bearing lines, columns, partitions, a terrace's ground, \"offset\"",
     [LANGUAGE.walls, LANGUAGE.partitions, LANGUAGE.wallCoordinates], [GUIDE.columns, GUIDE.partitions]),
-  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, glass doors, windows, curtains",
+  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, windows, curtains",
     [LANGUAGE.doors], [GUIDE.doors]),
-  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens",
+  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, kitchens",
     [LANGUAGE.furniture], [GUIDE.furniture]),
   section("room-types", "Room types", "\"type\" and each type's rules: windows, fixtures, least sizes, access",
     [LANGUAGE.roomTypes], [GUIDE.roomTypes]),
@@ -1102,7 +1129,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements", "openStairs"]),
   section("roofs", "Roofs, covered terraces, outside steps, railings and walls", "pitch, gables, attics, covered terraces, outside steps, railings, walls",
     [], [], ["roofs", "coveredTerraces", "terraceEdges"]),
-  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
+  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; add-on: garages and cars (carports, pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
   section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels",
     [], [], ["fireplaces"]),
@@ -1275,12 +1302,12 @@ ${GUIDE.workflow}
 COMMANDS (npx -y plandl <command>; all of them: plandl spec commands)
 plandl check <file> [--strict]   errors and warnings, each with its line and fix, and a room table
 plandl infer <file> --write   writes the computed sizes, areas and access into "inferred"
-plandl png <file>   draws the plan to <file>.png (plandl compile <file> writes SVG)
+plandl png <file>   draws <file>.png (plandl compile <file> writes SVG)
 plandl spec [<section>] [--main | --all]   this core, one section, the main specification, or everything
 
 SECTIONS
-Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
-get_plandl_spec and its section.
+Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or with the plandl.com MCP server's
+get_plandl_spec.
 ${sectionIndex(SPEC_SECTIONS)}
 `;
 

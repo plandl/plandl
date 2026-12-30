@@ -293,7 +293,7 @@ export const HALF_CORNERS: readonly HalfCorner[] = ["BOTTOM_LEFT", "BOTTOM_RIGHT
 export type FurnitureEnd = "START" | "END";
 /** A side of a piece of furniture: FRONT away from its wall, BACK toward it, START and END its two ends. */
 export type FurnitureFace = "FRONT" | "BACK" | "START" | "END";
-/** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
+/** A SOFA's part at an end, reaching out from the wall: a CORNER is a second seated side, a CHAISE a lounge seat. One at each end makes a U. */
 export type SofaWing = "CORNER" | "CHAISE";
 /**
  * A SHOWER enclosure other than the plain tray with its door on the front. QUADRANT (curved front), PENTAGON (a
@@ -366,6 +366,22 @@ export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
 /** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up. A desk without TYPE is one to work at. */
 export type DeskType = "VANITY";
 export const DESK_TYPES: readonly DeskType[] = ["VANITY"];
+/** DESK SHAPE: CURVED hollows the edge one sits at toward the chair. RECTANGLE, the default, may be written too. */
+export type DeskShape = "CURVED";
+export const DESK_SHAPES: readonly DeskShape[] = ["CURVED"];
+/** What makes a desk more than a rectangle (deskGeometry): with `at` and `reach` an L, with `at` alone a corner desk. */
+export interface Desktop {
+  /** CORNER: the end with the second top of an L, or in the room's corner. */
+  at?: FurnitureEnd;
+  /** RETURN: how far an L's second top reaches from the wall, mm. */
+  reach?: number;
+  /** SHAPE=CURVED. */
+  curved?: true;
+}
+
+/** An end of a WARDROBE or a CABINET with its front corner taken off: ANGLED straight across, a door on it, or ROUNDED, open shelves. */
+export type CutEnd = "ANGLED" | "ROUNDED";
+export type CutEnds = Partial<Record<FurnitureEnd, CutEnd>>;
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -383,8 +399,10 @@ export interface FurnitureDefinition extends DefinitionBase {
   nightstands?: FurnitureEnd | "BOTH";
   /** BED FOOT_BENCH=TRUE: a bench across its foot, part of the bed. */
   footBench?: true;
-  /** SOFA: a corner or chaise at one end. */
+  /** SOFA: a corner or chaise at one end, or of a U-shaped one the START's. */
   wing?: { shape: SofaWing; at: FurnitureEnd };
+  /** SOFA with a corner or chaise at both ends, a U: the END's. */
+  otherWing?: { shape: SofaWing; at: "END" };
   /** TABLE: the sides chairs stand on, as written; none for TYPE=COFFEE. */
   chairs?: FurnitureFace[];
   /** TABLE TYPE=COFFEE: a low table for a sofa. Omitted for a table without TYPE. */
@@ -393,19 +411,25 @@ export interface FurnitureDefinition extends DefinitionBase {
   flowers?: true;
   /** DESK TYPE=VANITY: a dressing table, its mirror part of it. Omitted for a desk without TYPE. */
   deskType?: DeskType;
+  /** DESK with CORNER or SHAPE=CURVED; its RETURN is `reach`. Omitted for a rectangular desk. */
+  desktop?: Pick<Desktop, "at" | "curved">;
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
   /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
   stools?: "FRONT" | "BACK";
   seats?: Scalar;
-  /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
+  /** SOFA with CORNER or CHAISE, DESK with CORNER: how far that end reaches from the wall. */
   reach?: Scalar;
+  /** SOFA with a corner or chaise at both ends and RETURN=[start,end]: how far the END's reaches; both reach as far as `reach` without it. */
+  otherReach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** BATHTUB or SINK QUADRANT or PENTAGON: a corner bath or basin, and the end it stands in the corner at. Omitted for a rectangular one. */
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
   unitCorner?: FurnitureEnd;
+  /** WARDROBE or CABINET ANGLED and ROUNDED: the ends cut. Omitted for a rectangular one. */
+  cutEnds?: CutEnds;
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT TYPE, as written; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1106,14 +1130,15 @@ export interface ResolvedClearance {
   /**
    * Furniture: FRONT (away from its wall), BACK (between it and its wall), START and END (beyond the low and high
    * OFFSET end of its WIDTH), and the corners between two of them, such as FRONT_END: the front clearance carried on
-   * past the high-OFFSET end. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
+   * past the high-OFFSET end, or for a WARDROBE or CABINET with that end ANGLED, in front of the cut. Of
+   * a U-shaped SOFA, FRONT is the floor inside it and MOUTH its open side, where one gets in to the seats. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
    */
-  where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END";
+  where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END" | "MOUTH";
   /** How far it reaches from the item or the wall face, mm; for a corner, as far as the front or back clearance. */
   depth: number;
   /**
    * A rectangle: the edge it starts from first (area[0], area[1]), then the far edge. A corner starts from the edge
-   * it shares with the end clearance beside it.
+   * it shares with the end clearance beside it, an angled end's from the cut.
    */
   area: Point[];
 }
@@ -1134,7 +1159,7 @@ export interface ResolvedFurniture {
    */
   rotate?: number;
   /**
-   * WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA its straight part. Its corners in
+   * WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA or an L-shaped DESK its straight part. Its corners in
    * the order near start, near end, far end, far start, turned with the piece.
    */
   footprint: Point[];
@@ -1143,8 +1168,10 @@ export interface ResolvedFurniture {
   nightstands?: FurnitureEnd[];
   /** BED FOOT_BENCH=TRUE: the bench across its foot, centred on the bed: how long it is and how far it reaches past the foot. */
   footBench?: { width: number; depth: number };
-  /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
+  /** SOFA: the corner or chaise, reaching `reach` from the wall at one end; of a U-shaped one the START's. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
+  /** SOFA with a corner or chaise at both ends, a U: the END's. */
+  otherWing?: { shape: SofaWing; at: "END"; reach: number };
   /**
    * TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table; every
    * side of a round or oval table).
@@ -1158,6 +1185,8 @@ export interface ResolvedFurniture {
   flowers?: true;
   /** DESK TYPE=VANITY: a small desk with an oval mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
   deskType?: DeskType;
+  /** DESK with CORNER or SHAPE=CURVED: an L, a corner desk or a curved edge (deskGeometry draws it). Omitted for a rectangular desk. */
+  desktop?: Desktop;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
   /**
@@ -1175,6 +1204,8 @@ export interface ResolvedFurniture {
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
   unitCorner?: FurnitureEnd;
+  /** WARDROBE or CABINET ANGLED and ROUNDED: the ends cut (cutEndsGeometry draws them). Omitted for a rectangular one. */
+  cutEnds?: CutEnds;
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT: its TYPE; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1196,7 +1227,8 @@ export interface ResolvedFurniture {
   fireplace?: FireplaceKind;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, bath or
-   * basin, a corner fireplace, cabinet or sink, a ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
+   * basin, a corner fireplace, cabinet or sink, a ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces); of a DESK with
+   * `desktop` the whole top, an L's second one too, which is not convex.
    */
   outline?: Point[];
   location: SourceLocation;

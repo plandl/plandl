@@ -9,7 +9,7 @@ import type { FurnitureFace } from "./types.js";
  * seated diner where people walk past (32in where nobody does). Kitchen makers overhang a breakfast bar 250-300mm
  * over a 600mm base unit, which is the default 900mm ISLAND.
  */
-export const ISLAND_SOURCE = "NKBA asks 24in (600mm) of counter a seat, 15in (380mm) of knee space at a 36in counter, and 44in (about 1100mm) from the counter to anything behind a seated diner where people walk past; kitchen makers overhang a breakfast bar 250-300mm over a 600mm base unit";
+export const ISLAND_SOURCE = "NKBA asks 24in (600mm) of counter a seat, 15in (380mm) of knee space at a 36in counter, and 44in (about 1100mm) from the counter to anything behind a seated diner where people walk past; makers overhang a breakfast bar 250-300mm over a 600mm base unit";
 
 /** Counter length per stool, mm (NKBA: 24in a seat). */
 export const ISLAND_STOOL_SPACING = 600;

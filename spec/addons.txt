@@ -200,7 +200,8 @@ ADD-ON: OUTSIDE STEPS, RAILINGS AND WALLS
   are 200mm wider than the door on each side where there is room, and begin with a landing as deep as the leaf when it
   opens outward. A door to a terrace takes none: write them on the terrace.
     "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}
-- Keep the ground they lie on free of the house, other terraces, window wells and ramps (STEPS_BLOCKED).
+- Keep the ground they lie on free of the house, other terraces, window wells and ramps, and 900mm of their top, or all of
+  narrower steps, clear of furniture and plants, 700mm deep (STEPS_BLOCKED).
 - A balcony takes a railing too; without one, 3D still puts a guard along its open edges.
     "terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}
 - Nobody walks through a railing: a ground terrace with one along every open side, and no steps or gap in it, is closed
@@ -232,7 +233,7 @@ ADD-ON: OUTSIDE STEPS, RAILINGS AND WALLS
 - Warnings it adds, or adds to:
   NO_ENTRANCE             nor does one onto a terrace with a railing along every open side and no steps or gap in it
   CLEARANCE_BLOCKED       a wall on a terrace, higher than 1200mm or before a "tall":true window, stands within 600mm in front of a window, outside it
-  STEPS_BLOCKED           outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from
+  STEPS_BLOCKED           outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from, or furniture or plants on the terrace leave less than 900mm of a flight's top clear (all of a narrower one), 700mm deep
   FURNITURE_IN_RAILING    a piece stands in a "solid" railing, which stands just inside the edge of its terrace
 - Sources:
   Walls on a terrace: a garden wall half a brick (100mm) thick may stand only 525mm high without piers in the mildest wind zone, one a brick (215mm) thick 1450mm (UK government, Your garden walls: better to be safe); a wall or fence up to 2m high needs no planning permission in England, away from a road (GPDO 2015, Schedule 2, Part 2, Class A).

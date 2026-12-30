@@ -74,12 +74,15 @@ export function isCoffeeTable(item: ResolvedFurniture): boolean {
 /** A piece in words, with the shape that sets it apart: "corner bathtub", "coffee table". */
 export function pieceWord(item: ResolvedFurniture): string {
   const word = FURNITURE_WORDS[item.type];
+  if (item.otherWing) return "U-shaped sofa";
   if (item.wing) return item.wing.shape === "CHAISE" ? "chaise sofa" : "corner sofa";
   if (item.enclosure) return item.enclosure.shape === "WALK_IN" ? "walk-in shower" : "corner shower";
   if (item.corner) return item.type === "SINK" ? "corner basin" : "corner bathtub";
   if (item.unitCorner) return item.type === "SINK" ? "corner sink" : "corner cabinet";
+  if (item.cutEnds) return `${Object.values(item.cutEnds).includes("ANGLED") ? "angled-end" : "rounded-end"} ${word}`;
   if (isCoffeeTable(item)) return "coffee table";
   if (item.shape) return `${item.shape.toLowerCase()} table`;
+  if (item.desktop) return `${item.desktop.curved ? "curved " : ""}${item.deskType ? "vanity desk" : !item.desktop.at ? "desk" : item.desktop.reach === undefined ? "corner desk" : "L-shaped desk"}`;
   if (item.deskType) return "vanity desk";
   if (item.toiletType) return "squat toilet";
   if (item.bidetType) return "wall-hung bidet";
@@ -101,6 +104,7 @@ export function clearanceUse(item: ResolvedFurniture, where: ResolvedClearance["
   if (item.type === "TABLE") {
     return where.split("_").some((side) => (item.chairs as readonly string[] | undefined)?.includes(side)) ? "to pull out a chair and walk past behind it" : "to walk past";
   }
+  if (where === "MOUTH") return "to get in to its seats";
   if (item.toiletType) return "to squat and stand up";
   return CLEARANCE_USES[item.type] ?? "to use it";
 }

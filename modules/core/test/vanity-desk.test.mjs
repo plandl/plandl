@@ -118,8 +118,8 @@ test("the highlighter colours VANITY as it does other TYPEs, and the specificati
   const value = (json, word) => new RegExp(`<span class="(\\w+)">"${word}"</span>`).exec(highlightPlandl(json))?.[1];
   assert.ok(value('"desk:1":{"type":"vanity"}', "vanity"));
   assert.equal(value('"desk:1":{"type":"vanity"}', "vanity"), value('"toilet:1":{"type":"squat"}', "squat"));
-  assert.match(PLANDL_SPEC, /^"desk:<n>" \.\.\. "type"\?:"vanity"$/m);
-  assert.match(PLANDL_CORE, /^"desk:<n>" \.\.\. "type"\?:"vanity"$/m);
+  assert.match(PLANDL_SPEC, /^"desk:<n>" \.\.\. "type"\?:"vanity",/m);
+  assert.match(PLANDL_CORE, /^"desk:<n>" \.\.\. "type"\?:"vanity",/m);
   assert.match(specSection("furniture").text, /A desk with "type":"vanity" is a vanity desk \(a make-up desk, a dressing table\), for a bedroom or a dressing room.*\n.*"depth", unless written,\s+450mm/);
   assert.match(specSection("furniture").text, /400mm wide \(at most\s+60% of "width"\) and 900 to\s+1450mm up/);
   assert.match(PLANDL_CORE, /a bathroom vanity is a sink/);
