@@ -66,7 +66,7 @@ In a room, terrace, stair or void, on its walls:
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"hinged|sliding|pocket","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true,"entrance"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
-"desk:<n>" ... "type"?:"vanity"
+"desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
@@ -364,7 +364,7 @@ FURNITURE
   a table at least 700mm deep. Leave "back" out to stand a table against its wall; in Kitchen:
     "table":{"wall":"top","offset":1200,"width":1200,"chairs":["front","start","end"]}
 - "shape":"round" is a round top "width" across; "depth" is "width", and a different "depth" is an error.
-  "shape":"oval" is a stadium "width" long and "depth" deep (default 1000mm): two semicircles "depth" across
+  "shape":"oval" is a stadium "width" long and "depth" deep (default 1000mm): two half circles
   joined by straight sides. "width" must be longer than "depth", so an oval runs along its wall. Chairs face the
   middle, spaced round the edge, one per 650mm of it: all round by default, one facing front on a round table and
   one at each end of an oval (an oval always seats an even number). "chairs"
@@ -383,6 +383,14 @@ FURNITURE
   60% of "width") and 900 to 1450mm up, so write no mirror for it. A bathroom vanity is a sink, with a
   cabinet round it if wanted. In Bedroom:
     "desk":{"wall":"top","offset":3200,"width":1000,"type":"vanity"}
+- A desk with "corner" and "return" is L-shaped, as a corner sofa is: at that end a second top, 500mm deep, runs
+  "return" from the wall, along the next wall or out into the room. The chair is at the long top, which keeps
+  600mm or more beside the second. "corner" without "return" is a corner desk, across the room's corner: "width"
+  along its wall and "depth", the same unless written, along the other, each at least 800mm, its chair facing the
+  corner. "shape":"curved" hollows the edge one sits at, on any desk: the front of a straight or a vanity desk, a
+  corner desk's cut, an L's inner corner. A vanity desk takes no "corner". In Study:
+    "desk:1":{"wall":"top","offset":0,"width":1600,"corner":"start","return":1400},
+    "desk:2":{"wall":"bottom","offset":2300,"width":1200,"corner":"end","shape":"curved"}
 - An island is a kitchen island standing free of its wall (give it "padding"). "stools":"front" or "back" puts
   counter stools along that long side: front away from its wall, back toward it, one per 600mm of width, or
   "seats":n of them. "width" x "depth" is the worktop; it overhangs the base 300mm on the stools' side for knees.
@@ -417,12 +425,12 @@ FURNITURE
 - A sink takes these shapes too, a corner hand basin, 250-700mm along each wall, 400mm in a small WC. In WC:
     "sink":{"wall":"bottom","offset":0,"width":400,"shape":"quadrant","corner":"start"}
 - A toilet with "type":"squat" is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the
-  wall, with a footrest on each side and a flush cistern high on the wall; "seated", the default, is a toilet with a
-  seat. "width" is the pan's, about 450mm; "depth", as for a seated toilet 700mm, takes the pan and the drain and pipe
+  wall, with a footrest on each side and a flush cistern high on the wall; "seated" is the default.
+  "width" is the pan's, about 450mm; "depth", as for a seated toilet 700mm, takes the pan and the drain and pipe
   behind it. Either is the toilet a WC needs. The floor kept clear is 800mm wide, centred on the pan, from the wall
   to 500mm in front of it. In WC:
     "toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}
-- A bidet is a ceramic bidet on its own foot, its tap at the back and its rim 400mm up, usually beside the toilet.
+- A bidet stands on its own foot, its tap at the back and its rim 400mm up, usually beside the toilet.
   "type":"wall_hung" hangs it on its wall, 100mm clear of the floor; "floor_standing" is the default. "width" is
   about 360mm; "depth", unless written, is 570mm, or 540mm for a wall-hung one.
   "boxed":true puts a box behind a wall-hung bidet, like a wall-hung toilet's, to line the two up, 150mm deep,
@@ -437,7 +445,7 @@ FURNITURE
   any other piece under them overlaps them. In Hall:
     "hooks":{"wall":"left","offset":300,"width":1000},
     "shoe_bench":{"wall":"left","offset":300,"width":1000}
-- A wall_cabinet is a run of kitchen wall units (upper cabinets), hung on the wall 1450mm up (550mm over the
+- A wall_cabinet is a run of kitchen wall units (upper cabinets), hung 1450mm up (550mm over the
   worktop) to 2170mm, 350mm deep. A hood is a chimney cooker hood over an oven's hob or a cooktop: its canopy
   1550mm up (650mm over the hob), 500mm deep, its chimney up to the ceiling. Neither takes floor, so they hang
   over the base units, the sink and the oven on the same wall. In Kitchen:
@@ -450,7 +458,7 @@ FURNITURE
   They overlap only tall furniture (wardrobe, fridge, hooks) and each other. Neither hangs in front of a window
   on its wall: stop the run at the window's edge.
 - A mirror hangs on the wall, 25mm deep with its frame, its glass 1150mm up to 1950mm. It takes no floor, so it
-  hangs over a basin (a sink), a cabinet or a desk on the same wall; "width" is about the basin's. "tall":true makes a
+  hangs over a sink, a cabinet or a desk on the same wall; "width" is about the sink's. "tall":true makes a
   full-length mirror, 300mm to 2000mm up, 400-600mm wide, with nothing standing within 300mm in front of it.
   In Bathroom, then in Hall:
     "sink":{"wall":"left","offset":200,"width":600,"depth":450},
@@ -459,7 +467,7 @@ FURNITURE
   A mirror hangs indoors, in any room.
 - A bench is a slatted bench, in a hall or on a terrace, its seat 450mm up. In a sauna it has 2 tiers unless "tiers" says
   otherwise: an upper bench against the wall, 1000mm up where the heat is, and a lower bench in front of it, 550mm up,
-  where bathers on the upper one put their feet and from which they climb up. "tiers":3 adds a footstep in front (the
+  for the feet and to climb up by. "tiers":3 adds a footstep in front (the
   tiers 1150, 700 and 250mm up, for a taller sauna); "tiers":1 is a single bench, the default anywhere else.
   "depth" covers every tier: the lower bench takes 450mm, a footstep 400mm, and the upper bench the rest, at
   least 500mm; in a shallower bench the lower tiers give way, down to 350mm each. Without "depth" a bench is 600mm deep in one tier,

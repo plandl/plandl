@@ -366,6 +366,18 @@ export const TABLE_TYPES: readonly TableType[] = ["COFFEE"];
 /** DESK TYPE: VANITY, a small desk with a mirror standing on it, for make-up. A desk without TYPE is one to work at. */
 export type DeskType = "VANITY";
 export const DESK_TYPES: readonly DeskType[] = ["VANITY"];
+/** DESK SHAPE: CURVED hollows the edge one sits at toward the chair. RECTANGLE, the default, may be written too. */
+export type DeskShape = "CURVED";
+export const DESK_SHAPES: readonly DeskShape[] = ["CURVED"];
+/** What makes a desk more than a rectangle (deskGeometry): with `at` and `reach` an L, with `at` alone a corner desk. */
+export interface Desktop {
+  /** CORNER: the end with the second top of an L, or in the room's corner. */
+  at?: FurnitureEnd;
+  /** RETURN: how far an L's second top reaches from the wall, mm. */
+  reach?: number;
+  /** SHAPE=CURVED. */
+  curved?: true;
+}
 
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
@@ -393,12 +405,14 @@ export interface FurnitureDefinition extends DefinitionBase {
   flowers?: true;
   /** DESK TYPE=VANITY: a dressing table, its mirror part of it. Omitted for a desk without TYPE. */
   deskType?: DeskType;
+  /** DESK with CORNER or SHAPE=CURVED; its RETURN is `reach`. Omitted for a rectangular desk. */
+  desktop?: Pick<Desktop, "at" | "curved">;
   /** TABLE SHAPE=ROUND|OVAL: a round or oval top. Omitted for the plain rectangle. */
   shape?: TableShape;
   /** ISLAND STOOLS=FRONT|BACK: the long side bar stools stand on, and SEATS=n, how many, as written. */
   stools?: "FRONT" | "BACK";
   seats?: Scalar;
-  /** SOFA with CORNER or CHAISE: how far that end reaches from the wall. */
+  /** SOFA with CORNER or CHAISE, DESK with CORNER: how far that end reaches from the wall. */
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
@@ -1134,7 +1148,7 @@ export interface ResolvedFurniture {
    */
   rotate?: number;
   /**
-   * WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA its straight part. Its corners in
+   * WIDTH x DEPTH from the wall: for a BED the bed alone, for a corner or chaise SOFA or an L-shaped DESK its straight part. Its corners in
    * the order near start, near end, far end, far start, turned with the piece.
    */
   footprint: Point[];
@@ -1158,6 +1172,8 @@ export interface ResolvedFurniture {
   flowers?: true;
   /** DESK TYPE=VANITY: a small desk with an oval mirror standing at its back (vanityMirror). Omitted for a desk without TYPE. */
   deskType?: DeskType;
+  /** DESK with CORNER or SHAPE=CURVED: an L, a corner desk or a curved edge (deskGeometry draws it). Omitted for a rectangular desk. */
+  desktop?: Desktop;
   /** ISLAND: the long side its bar stools stand on, and how many (SEATS, or one per 600mm of WIDTH). */
   stools?: { side: "FRONT" | "BACK"; count: number };
   /**
@@ -1196,7 +1212,8 @@ export interface ResolvedFurniture {
   fireplace?: FireplaceKind;
   /**
    * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, bath or
-   * basin, a corner fireplace, cabinet or sink, a ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
+   * basin, a corner fireplace, cabinet or sink, a ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces); of a DESK with
+   * `desktop` the whole top, an L's second one too, which is not convex.
    */
   outline?: Point[];
   location: SourceLocation;

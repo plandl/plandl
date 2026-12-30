@@ -1,4 +1,5 @@
 import { attachedParts } from "./analyze.js";
+import { bodyParts } from "./desk.js";
 import { openingInward, spaceOutline } from "./half.js";
 import { anticlockwise, area, rectangle, subtractConvex, tidy } from "./polygons.js";
 import { wallPoints } from "./resolve.js";
@@ -41,9 +42,9 @@ export function tidyPlace(place: Placed | undefined): DiagnosticPlace | undefine
   };
 }
 
-/** The floor a piece covers with the parts its line adds: a bed with its nightstands, a sofa with its corner. */
+/** The floor a piece covers with the parts its line adds: a bed with its nightstands, a sofa with its corner, an L-shaped desk whole. */
 export function pieceOutline(item: ResolvedFurniture): Point[][] {
-  return mergeAreas([item.outline ?? item.footprint, ...attachedParts(item)]);
+  return mergeAreas([...bodyParts(item), ...attachedParts(item)]);
 }
 
 /** The cut an opening makes through its wall, from face to face. */

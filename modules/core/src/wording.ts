@@ -80,6 +80,7 @@ export function pieceWord(item: ResolvedFurniture): string {
   if (item.unitCorner) return item.type === "SINK" ? "corner sink" : "corner cabinet";
   if (isCoffeeTable(item)) return "coffee table";
   if (item.shape) return `${item.shape.toLowerCase()} table`;
+  if (item.desktop) return `${item.desktop.curved ? "curved " : ""}${item.deskType ? "vanity desk" : !item.desktop.at ? "desk" : item.desktop.reach === undefined ? "corner desk" : "L-shaped desk"}`;
   if (item.deskType) return "vanity desk";
   if (item.toiletType) return "squat toilet";
   if (item.bidetType) return "wall-hung bidet";

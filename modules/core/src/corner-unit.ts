@@ -62,9 +62,9 @@ export function cornerUnit(width: number, depth: number, at: FurnitureEnd): Corn
   };
 }
 
-/** The other wall of the corner a corner unit or a corner basin stands in, and the end of that wall it is at; undefined for any other piece. */
-export function cornerUnitWall(item: Pick<ResolvedFurniture, "type" | "side" | "corner" | "unitCorner">): { side: WallSide; end: FurnitureEnd } | undefined {
-  const at = item.unitCorner ?? (item.type === "SINK" ? item.corner?.at : undefined);
+/** The other wall of the corner a corner unit, a corner basin or a corner desk stands in, and the end of that wall it is at; undefined for any other piece. */
+export function cornerUnitWall(item: Pick<ResolvedFurniture, "type" | "side" | "corner" | "unitCorner" | "desktop">): { side: WallSide; end: FurnitureEnd } | undefined {
+  const at = item.unitCorner ?? (item.type === "SINK" ? item.corner?.at : item.desktop?.reach === undefined ? item.desktop?.at : undefined);
   if (!at) return undefined;
   const start = at === "START";
   const horizontal = item.side === "TOP" || item.side === "BOTTOM";

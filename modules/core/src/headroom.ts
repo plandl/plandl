@@ -1,4 +1,5 @@
 import { hostWallsOf, indexSpaces, namesIn, occupiedFloor, overlapArea, physicalOpenings, sweepsFor } from "./analyze.js";
+import { bodyParts } from "./desk.js";
 import { HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY } from "./defaults.js";
 import { DOOR_HEAD, furnitureHeight, WINDOW_HEAD } from "./heights.js";
 import { swingsOpen } from "./leaves.js";
@@ -50,10 +51,10 @@ const spot = (point: Point): Point[] => rectangle(point.x - 10, point.y - 10, po
 
 /** The heights a piece needs: over itself, and over the floor its user stands on. */
 function needsOf(item: ResolvedFurniture, store: boolean): Need[] {
-  const own = item.outline ?? item.footprint;
+  const own = bodyParts(item);
   const needs: Need[] = [];
   const squat = item.type === "TOILET" && item.toiletType === "SQUAT";
-  if (item.type === "SHOWER" || squat) needs.push({ area: own, height: HEADROOM_STANDING, why: squat ? "over it, to stand up from it" : "over it, to stand in it" });
+  if (item.type === "SHOWER" || squat) needs.push(...own.map((area) => ({ area, height: HEADROOM_STANDING, why: squat ? "over it, to stand up from it" : "over it, to stand in it" })));
   else if (SAT_AT.includes(item.type)) {
     // Nobody's head is over the cistern.
     const [a, b, c, d] = item.footprint as [Point, Point, Point, Point];
@@ -64,7 +65,7 @@ function needsOf(item: ResolvedFurniture, store: boolean): Need[] {
   }
   // A wardrobe is built to the slope, with its rail where it is high enough.
   const tall = furnitureHeight(item);
-  if (item.type !== "WARDROBE") needs.push({ area: own, height: tall, why: `for its own height` });
+  if (item.type !== "WARDROBE") needs.push(...own.map((area) => ({ area, height: tall, why: `for its own height` })));
   const front = item.clearance.find(({ where }) => where === "FRONT");
   if (front && !store && (STOOD_AT.includes(item.type) || OPENED.includes(item.type))) {
     const [a, b, c, d] = front.area as [Point, Point, Point, Point];

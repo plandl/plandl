@@ -37,7 +37,7 @@ In a room, terrace, stair or void, on its walls:
 Doors, openings, windows and furniture take "clearance"?:length. A door, either way, also takes "type"?:"hinged|sliding|pocket","leaves"?:1|2,"hinge"?:"left|right","slide"?:"start|end",
 "opening"?:"inward|outward","glass"?:true,"entrance"?:true. Some furniture takes more:
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
-"desk:<n>" ... "type"?:"vanity"
+"desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
@@ -169,28 +169,28 @@ WORKFLOW
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
 6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
-To change a plan, write only a patch: the part that changes (section changes).
+To change a plan, write only a patch (section changes).
 For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
 then write the upper storey over the rooms below, starting with a landing at the head of the stair.
-Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.
+Every diagnostic gives its line, column and JSON Pointer and what to change, with numbers. Fix errors first.
 
 COMMANDS (npx -y plandl <command>; all of them: plandl spec commands)
 plandl check <file> [--strict]   errors and warnings, each with its line and fix, and a room table
 plandl infer <file> --write   writes the computed sizes, areas and access into "inferred"
-plandl png <file>   draws the plan to <file>.png (plandl compile <file> writes SVG)
+plandl png <file>   draws <file>.png (plandl compile <file> writes SVG)
 plandl spec [<section>] [--main | --all]   this core, one section, the main specification, or everything
 
 SECTIONS
-Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
-get_plandl_spec and its section.
+Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or with the plandl.com MCP server's
+get_plandl_spec.
 - syntax (5.8 KB): keys, nesting, values, every object and its parameters (in the core)
 - grid (3.0 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
 - walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
 - doors-windows (7.4 KB): doors of each type, openings, glass doors, windows, curtains
-- furniture (15.7 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
+- furniture (16.4 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.4 KB): default walls; each furniture kind's standard depth and typical widths
-- clearances (8.5 KB): the floor each piece, door and window keeps free, and how it is counted
+- clearances (8.4 KB): the floor each piece, door and window keeps free, and how it is counted
 - merge (1.1 KB): L-shaped and other compound rooms built from rectangles
 - diagonal-walls (1.5 KB): rooms cut on the diagonal, and what goes on a diagonal wall
 - storeys-stairs (part add-on, 11.8 KB): storeys, voids, basements, spiral and outside stairs
@@ -202,8 +202,8 @@ get_plandl_spec and its section.
 - sites (add-on, 10.3 KB): buildings on a plot, each built to a plan; carports, pools
 - options (add-on, 5.3 KB): alternatives a reader picks
 - workflow (1.1 KB): the steps from a brief to a checked plan (in the core)
-- changes (1.9 KB): a JSON Merge Patch of what changes
-- commands (3.5 KB): every command and option, and how a diagnostic reads
+- changes (1.8 KB): a JSON Merge Patch of what changes
+- commands (3.4 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
 - checks (13.4 KB): every error, warning and advice by its code, but the add-ons'
-- sources (6.1 KB): the standards behind the sizes and rules
+- sources (5.8 KB): the standards behind the sizes and rules

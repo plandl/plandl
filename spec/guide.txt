@@ -14,10 +14,10 @@ WORKFLOW
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
 5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
 6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
-To change a plan, write only a patch: the part that changes (section changes).
+To change a plan, write only a patch (section changes).
 For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
 then write the upper storey over the rooms below, starting with a landing at the head of the stair.
-Every diagnostic gives its line, column and JSON Pointer and says what to change, with numbers. Fix errors first.
+Every diagnostic gives its line, column and JSON Pointer and what to change, with numbers. Fix errors first.
 
 CHANGING A PLAN
 To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
@@ -31,9 +31,8 @@ with plandl apply <file> <patch>, or with --changes <patch> on check, png and th
   a room keeps what names it (a door "between" it and another, a "merge"): remove or change those too.
 - plandl apply prints the changed plan, or writes it with --write or -o, and lists on stderr what the patch did,
   object by object, each by its JSON Pointer: added, removed, or changed with the parameters it changed, as
-  changed /plan:House/door:Hall-Bath (width). A key the plan already has changes that object rather than adding
-  one, so read the list: a new object under a taken key is merged into the old one. It refuses a changed plan with
-  errors unless --force. The changed plan is checked as any plan is.
+  changed /plan:House/door:Hall-Bath (width). Read the list: a new object under a taken key is merged into
+  the old one. It refuses a changed plan with errors unless --force. The changed plan is checked as any plan is.
 For example, two armchairs for the sofa, a wider bathroom door and a window in the bathroom:
 {"plan:House":{
   "room:Living":{
@@ -49,9 +48,9 @@ COMMANDS
 Run them with npx -y plandl <command> (Node.js 20 or newer), or install the plandl npm package.
 plandl check <file> [--json] [--strict] [--quiet] [--units metric|us]   (lint is the same command; exit 0 valid, 1 errors or --strict warnings, 2 bad arguments)
 plandl infer <file> [--write | -o file]   (writes what it computes into each object's "inferred")
-plandl apply <file> <patch> [--write | -o file] [--force]   (applies a JSON Merge Patch, - for stdin, prints the changed plan and lists what changed; refuses errors unless --force)
+plandl apply <file> <patch> [--write | -o file] [--force]   (- for stdin; prints the changed plan and lists what changed; refuses errors unless --force)
 plandl compile <file> [--output file.svg] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (storeys side by side unless --storey; --units us labels in ft² and feet and inches)
-plandl png <file> [-o file.png] [--width px | --scale n] [--grid] [--grid-labels dimensions|numbers] [--clearances] [--no-labels] [--issues] [--storey name] [--rotate 90|180|270] [--mirror] [--units metric|us]   (writes <file>.png, 1600px wide by default)
+plandl png <file> [-o file.png] [--width px | --scale n]   (writes <file>.png, 1600px wide by default; takes compile's other flags too)
 plandl publish <file> [--force] [--json]   (stores the plan on plandl.com and prints its editor link, https://plandl.com/edit#<id>; anyone with the link can read it; refuses errors unless --force)
 plandl orient <file> [--rotate 90|180|270] [--mirror] [--write | -o file]   (the plan turned: "top" stays the wall drawn on top; "inferred" is dropped)
 plandl describe <file>   (the resolved plan as JSON)
@@ -84,7 +83,7 @@ DEFAULTS
 - Furniture kinds, standard depths (used when "depth" is not written), and typical widths:
   bed          depth 2000mm  width 900mm single, 1400-1800mm double, plus 450mm for each nightstand
   cot          depth  700mm  width 1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall "width":700 "depth":1250
-  desk         depth  600mm  width 1200-1600mm; "width" x "depth" is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; "type":"vanity", a make-up desk with its mirror, 800-1200mm wide and 450mm deep
+  desk         depth  600mm  width 1200-1600mm; "width" x "depth" is the desktop, its chair in front; an L ("corner" and "return") 1400-1800mm, "return":1200-1500mm; a "corner" one 1000-1400mm; "type":"vanity" 800-1200mm, 450mm deep
   cabinet      depth  600mm  width any; kitchen base units 600mm each; a "corner" one 900-1050mm
   wall_cabinet depth  350mm  width any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep
   sink         depth  600mm  width 600-1000mm; a "corner" sink 900-1050mm, a corner basin 300-450mm
@@ -204,9 +203,9 @@ DOORS AND WINDOWS
 - Nothing has its pipes (sink, toilet, bidet, shower, bathtub) or its screws (wall_cabinet, hood, hooks) in the wall a pocket
   leaf slides into, on either side of it (the warning gives the "offset" that clears it). Furniture that only stands
   there, and a mirror, are fine.
-- A window goes in an outer wall, never in a wall between two rooms. A door or opening lies in the wall of one room,
+- A window goes in an outer wall, never between two rooms. A door or opening lies in the wall of one room,
   never across the walls of two.
-- A door inside a window is set into it. It may not stick out past the window's end; the warning gives the "offset"
+- A door set into a window may not stick out past the window's end; the warning gives the "offset"
   or "width" that fits it. The door keeps its landing and swing, and the window its clearance beside the door only.
 - Above the first storey, a door with no floor outside opens inward, never outward into the guard.
 - Curtains keep their floor free of furniture: a desk or counter under a curtained window needs "padding" of at least
@@ -216,7 +215,7 @@ FURNITURE
 - A wardrobe is never less than 600mm deep (450mm in a storage room); 700mm is usual. Run a wardrobe near a side wall right to it,
   never less than 150mm short of it.
 - A quadrant, pentagon or corner_entry shower stands in a room corner, and so do a quadrant or pentagon bath or basin and a
-  "corner" cabinet or sink: the message gives the "offset" that puts it there.
+  "corner" cabinet, sink or desk (not an L): the message gives the "offset" that puts it there.
 - An island with "stools" is at least 600mm deep; the default 900mm leaves a 600mm base. "seats":n asks n x
   600mm of width. Seat the side away from the kitchen run.
 - A tv_stand keeps a 1200mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
@@ -227,11 +226,11 @@ FURNITURE
   other, to put hot pans down and keep clear of a sink, tall units and walls, and on an island at least 230mm behind
   its glass; the units beside it count as long as they touch. It never stands under a window on its wall: put the sink
   there. Fixed glass, written with "clearance":0, is no window to open.
-- A wall_cabinet and a hood hang over the base units, the sink, the oven and the cooktop, whose work aisle serves them.
+- A wall_cabinet and a hood are served by the work aisle of the units they hang over.
   A hood hangs over the whole width of an oven or cooktop on its wall (the message gives the "offset" and "width" that
   centre it), and neither hangs in front of a window on its wall. Doors still sweep and land under them, and curtains
   still hang there.
-- A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
+- A mirror overlaps only tall furniture and other hung pieces; a "tall":true
   one comes down to 300mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
   a door or opening, on its wall; the message gives the offsets that move it clear.
 - The mirror of a vanity desk hides a mirror on the wall behind it, and covers the glass of a window it stands
@@ -264,7 +263,7 @@ CLEARANCES
   oven         1000mm  in front, for the open door and the work aisle
   cooktop      1000mm  in front, to stand and cook, and the work aisle
   hood            0mm  none: it hangs on the wall over the oven or cooktop, whose work aisle serves it
-  mirror          0mm  none: it hangs flat on the wall and takes no floor, so it hangs over a sink (basin), a cabinet or a desk, whose floor in front serves it
+  mirror          0mm  none: it hangs flat on the wall and takes no floor
   sofa          600mm  in front, for legs and to stand up
   armchair      600mm  in front, for legs and to stand up
   tv_stand     1200mm  in front: the viewing zone, so nothing stands between the screen and the seats and no seat is closer than about 1.6m to the screen; a sofa facing it usually sits 2-3m from the screen; a coffee table (table "type":"coffee") may stand there
@@ -297,7 +296,8 @@ CLEARANCES
 - A rectangular table's side without chairs may be pushed against another piece (within 50mm), such as the end of
   an island. A coffee table may stand in front of a tv_stand, and in front of a sofa or armchair at least
   300mm from it, or right beside it if no side is over 600mm. A table with "chairs":[] may too, but it is 750mm high.
-- Of some clearances a part of the width is enough, anywhere along it: 600mm of a sauna bench, 700mm of a desk,
+- Of some clearances a part of the width is enough, anywhere along it: 600mm of a sauna bench, 700mm of a desk
+  (a corner desk: or a way out along either wall),
   1200mm of each side of a double bed, a way 600mm wide straight through a door's landing.
 - A single bed ("width" under 1300mm) may have a wall or a wardrobe at its foot and its other side,
   and a desk beside the rest of its clear one.
@@ -337,11 +337,10 @@ INFERENCE
   "area" you expect of a room to catch a wrong picture of the plan.
 
 WHAT CHECK VERIFIES
-plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
-is about, and says what to change, with numbers, and often the JSON to write instead.
-- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
-  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
-  wall or room. Fix them first.
+plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write
+instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key a kind does
+  not take, an unknown name, spaces that overlap, or a piece that does not fit its wall or room. Fix them first.
 - Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
 - Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
 check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
@@ -354,14 +353,15 @@ plandl.org/spec/checks.txt).
 SOURCES
 - Bedrooms: the UK's nationally described space standard (DCLG, 2015), 10(c)-(e): a single bedroom 7.5 m² and 2.15m wide, a double or twin 11.5 m² and 2.55m, one double of a home 2.75m.
 - Under a stair: the UK's space standard counts floor under 1.5m high only as storage, and none under 900mm (10(f), (g)); Approved Document K asks 2m over stairs (1.11), the IRC 6ft 8in (2032mm) in front of fixtures (R305.1), and Geberit 1.45-1.55m over a WC under a slope. 300mm holds a timber flight with its lining, or a thin concrete one.
-- Kitchen wall units and hoods: kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm; they are 720mm tall (UK standard units 720mm, IKEA METOD 800mm). A cooker hood is 600-900mm wide and hangs 650mm above the hob (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm).
+- Kitchen wall units and hoods: kitchen wall units are 300-350mm deep (US wall cabinets 12in, 305mm; European units 320-370mm with doors) and hang with their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm; European makers 500-600mm), here 550mm; they are 720mm tall. A cooker hood is 600-900mm wide and hangs 650mm above the hob (makers ask 650-750mm over a gas hob, 550-650mm over an electric or induction one; NKBA 24-30in, 610-760mm).
 - Mirrors: a bathroom mirror hangs over the basin with its bottom 1.1-1.2m up and its top about 1.9-2m, so it shows the face of a tall adult and a child. A full-length mirror is 1.5-1.8m tall, hung 250-350mm off the floor, so it shows a standing person head to foot.
-- Vanity desks: a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up (IKEA) and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA GRÅFJÄLLET and HEMNES, whose mirror is oval).
-- Squat toilets: a squat pan (toilet "type":"squat") is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm. Squatting takes knees and elbows out beside the pan and heels past its open end, so the floor beside it is kept clear too.
-- Bidets: a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard Tesi 360 x 550mm, Duravit D-Code 370 x 570mm, Roca Laura 355 x 530mm). A wall-hung one ("type":"wall_hung") reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with "boxed":true by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles, so the box is drawn 540mm wide, 150mm deep and 840mm high, and "depth" is 150 + 540 = 690mm. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's.
+- Vanity desks: a dressing table is 1000-1200mm wide and 400-500mm deep (Hollywood Mirrors' guide), its top 740-780mm up (IKEA) and its mirror 360-490mm wide, ending 1350-1580mm up (IKEA).
+- L-shaped desks: a second top 900-1500mm long and 400-700mm deep (guides of Autonomous and Office Furniture 2go).
+- Squat toilets: a squat pan (toilet "type":"squat") is 400-450mm wide and 530-630mm long: India's IS 2556-3 makes Orissa pans 580 x 440mm and 630 x 450mm, Roca's oriental pans 600 x 450mm.
+- Bidets: a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall, some 630mm (Ideal Standard, Duravit, Roca). A wall-hung one ("type":"wall_hung") reaches 530-540mm out from the finished wall it hangs on, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). It is held by bolts in the wall, or with "boxed":true by a steel frame in front of it, boxed in, to line up with a wall-hung toilet beside it. Geberit's Duofix frames for bidets are 500mm wide, 820 or 1120mm high and 100mm deep, under boards and tiles. A wall-hung toilet always has such a box, for its cistern, and takes about 690mm with it. The user of either kind sits astride, so the room is measured from the centreline: US code asks at least 15in (381mm) from there to any fixture or wall and 21in (533mm) clear in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm each side of the centreline and 600mm in front, between the two, the same activity space as a toilet's. Beside a toilet the two spaces may overlap, as clear spaces may (ICC A117.1 305.3), but neither fixture stands in the other's.
 - Saunas: a sauna seats one person per 600mm of bench. Its benches step down from the wall in two tiers, often three: an upper bench 500-600mm deep (Harvia; 600-900mm to lie on), its top about 1-1.1m up with the ceiling 1.1-1.2m above it (Harvia: at most 1.2m), and a lower bench 400-500mm deep (guides allow 14in, about 350mm, where space is tight) about 410-460mm below it. The heater's safety distance is 50-870mm depending on the model, 500mm here. The smallest home saunas, for two, are about 1.2 x 1.5m.
 - Sliding and pocket doors: a leaf that slides is as wide as the opening, so it covers the clear width and laps 50mm past it on each side (makers of wall-hung sliding doors ask 2in, 50mm, a side). A pocket takes the same wall, cut open for the whole leaf: Eclisse's pocket kits finish a wall 100-125mm thick for leaves up to about 1.0-1.3m wide, 150mm for larger ones. In a wall that carries load the lintel has to span the opening and the pocket, about twice the door, which is an engineer's job.
-- What a pocket door's wall holds: a pocket leaves only a thin skin of board on each side of the leaf. Pipes and vents cannot pass through it, and long screws would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). A mirror is light and can be glued.
+- What a pocket door's wall holds: a pocket leaves only a thin skin of board on each side of the leaf. Pipes and vents cannot pass through it, and long screws would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net).
 - Kitchen islands: NKBA asks 24in (600mm) of counter a seat, 15in (380mm) of knee space at a 36in counter, and 44in (about 1100mm) from the counter to anything behind a seated diner where people walk past; kitchen makers overhang a breakfast bar 250-300mm over a 600mm base unit.
 - Cooktops: a 60cm cooktop is a glass 590 x 520mm let into a 600mm worktop (Franke); NKBA asks at least 12in (about 300mm) of worktop on one side of a cooking surface and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island, and none under a window that opens.
 - Corner units: a diagonal corner cabinet or sink base takes 36in (about 900mm) along each wall, or 39 or 42in, its ends 24in (about 600mm) deep.

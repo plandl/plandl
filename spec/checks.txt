@@ -1,11 +1,10 @@
 PlanDL 1.0, section checks: What check verifies (from the guide, then every error, warning and advice)
 
 WHAT CHECK VERIFIES
-plandl check reports three kinds of diagnostic. Each gives its line and column and the JSON Pointer of the object it
-is about, and says what to change, with numbers, and often the JSON to write instead.
-- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key or parameter
-  a kind does not take, an unknown name or wall, spaces that overlap, or a piece, door or window that does not fit its
-  wall or room. Fix them first.
+plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write
+instead.
+- Errors reject the plan: it cannot be read or built as written, such as JSON that does not parse, a key a kind does
+  not take, an unknown name, spaces that overlap, or a piece that does not fit its wall or room. Fix them first.
 - Warnings leave the plan valid but mark what an architect would redline: a rule of this guide not met.
 - Advice, listed after the warnings, also leaves it valid: a matter of judgement, such as a small double bedroom.
 check --strict exits with an error when there are warnings; advice never fails it. check also prints which checks ran,
@@ -74,6 +73,7 @@ which check --strict never fails on:
   BATH_NOT_IN_CORNER      a "quadrant" or "pentagon" bath does not stand in a room corner, with its back and its corner end against walls
   CABINET_NOT_IN_CORNER   a "corner" cabinet does not stand in a room corner, with its back and its corner end against walls
   SINK_NOT_IN_CORNER      a "corner" sink or basin does not stand in a room corner, with its back and its corner end against walls
+  DESK_NOT_IN_CORNER      a "corner" desk without a "return" does not stand in a room corner, with its back and its corner end against walls
   DOOR_OVER_DROP          a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it
   SLIDING_DOOR_NO_WALL    a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way
   SLIDING_DOOR_BLOCKED    furniture or a partition stands or hangs within 60mm of the wall where a sliding door's leaf runs
