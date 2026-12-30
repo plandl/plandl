@@ -98,7 +98,7 @@ DEFAULTS
   tv_stand     depth  450mm  width 1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen
   table        depth  900mm  width 1200-1800mm; "width" x "depth" is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; "chairs" lists the sides; "shape":"round" 900-1500mm across, "shape":"oval" 1600-2400mm long; "type":"coffee", a low table for a sofa, 900-1400mm wide and 600mm deep
   island       depth  900mm  width 1200-2000mm; with "stools", 600mm of "width" a stool
-  toilet       depth  700mm  width 400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; "type":"squat" a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall
+  toilet       depth  700mm  width 360-500mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; "type":"squat" a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall
   bidet        depth  570mm  width 350-370mm; a floor-standing one reaches 550-580mm from its wall, "type":"wall_hung" 530-540mm, or 690mm with the box "boxed":true puts behind it; usually beside the toilet
   shower       depth  900mm  width 800-1000mm; a quadrant, pentagon or corner_entry tray 800x800 to 1000x1000 ("depth" = "width" unless offset), a walk_in tray 1200-1700mm
   bathtub      depth  800mm  width 1500-1800mm; a corner bath (quadrant or pentagon) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with "depth" written
