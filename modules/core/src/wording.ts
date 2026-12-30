@@ -76,7 +76,8 @@ export function pieceWord(item: ResolvedFurniture): string {
   const word = FURNITURE_WORDS[item.type];
   if (item.wing) return item.wing.shape === "CHAISE" ? "chaise sofa" : "corner sofa";
   if (item.enclosure) return item.enclosure.shape === "WALK_IN" ? "walk-in shower" : "corner shower";
-  if (item.corner) return "corner bathtub";
+  if (item.corner) return item.type === "SINK" ? "corner basin" : "corner bathtub";
+  if (item.unitCorner) return item.type === "SINK" ? "corner sink" : "corner cabinet";
   if (isCoffeeTable(item)) return "coffee table";
   if (item.shape) return `${item.shape.toLowerCase()} table`;
   if (item.deskType) return "vanity desk";

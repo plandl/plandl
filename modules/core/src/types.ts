@@ -402,8 +402,10 @@ export interface FurnitureDefinition extends DefinitionBase {
   reach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
-  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  /** BATHTUB or SINK QUADRANT or PENTAGON: a corner bath or basin, and the end it stands in the corner at. Omitted for a rectangular one. */
   corner?: { shape: BathShape; at: FurnitureEnd };
+  /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
+  unitCorner?: FurnitureEnd;
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT TYPE, as written; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1169,8 +1171,10 @@ export interface ResolvedFurniture {
   hob?: false;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
-  /** BATHTUB QUADRANT or PENTAGON: a corner bath, and the end it stands in the corner at. Omitted for a rectangular one. */
+  /** BATHTUB or SINK QUADRANT or PENTAGON: a corner bath or basin, and the end it stands in the corner at. Omitted for a rectangular one. */
   corner?: { shape: BathShape; at: FurnitureEnd };
+  /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
+  unitCorner?: FurnitureEnd;
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT: its TYPE; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1191,8 +1195,8 @@ export interface ResolvedFurniture {
   /** FIREPLACE CORNER=START|END or TYPE=FREESTANDING. Omitted for one against its wall. */
   fireplace?: FireplaceKind;
   /**
-   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray or bath, a
-   * ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
+   * The floor the piece really covers, where that is not its WIDTH x DEPTH footprint: a QUADRANT or PENTAGON tray, bath or
+   * basin, a corner fireplace, cabinet or sink, a ROUND or OVAL tabletop (a convex polygon; its curves as short straight pieces).
    */
   outline?: Point[];
   location: SourceLocation;

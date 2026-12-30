@@ -21,8 +21,7 @@ Every diagnostic gives its line, column and JSON Pointer and says what to change
 
 CHANGING A PLAN
 To change a plan, write only the change: a JSON Merge Patch (RFC 7396), the part of the plan that changes, applied
-with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands. Write a patch
-instead of the whole plan again when a few objects change.
+with plandl apply <file> <patch>, or with --changes <patch> on check, png and the other commands.
 - A patch has the plan's shape with only the keys that change: {"plan:House":{"room:Living":{...}}}. Objects
   merge key by key, any other value (a string, a number, a list) replaces the one there, and null removes the key and
   all it holds.
@@ -86,9 +85,9 @@ DEFAULTS
   bed          depth 2000mm  width 900mm single, 1400-1800mm double, plus 450mm for each nightstand
   cot          depth  700mm  width 1250mm; a cot bed 1450mm, 760mm deep; end-on to its wall "width":700 "depth":1250
   desk         depth  600mm  width 1200-1600mm; "width" x "depth" is the desktop, a chair is drawn in front of it, so keep about 600mm clear there; "type":"vanity", a make-up desk with its mirror, 800-1200mm wide and 450mm deep
-  cabinet      depth  600mm  width any; kitchen base units 600mm each
+  cabinet      depth  600mm  width any; kitchen base units 600mm each; a "corner" one 900-1050mm
   wall_cabinet depth  350mm  width any; wall units 300-1000mm each, usually 600mm, in a run over the base units; 300-350mm deep
-  sink         depth  600mm  width 600-1000mm
+  sink         depth  600mm  width 600-1000mm; a "corner" sink 900-1050mm, a corner basin 300-450mm
   fridge       depth  600mm  width 600-700mm
   oven         depth  600mm  width 600mm
   cooktop      depth  600mm  width 600mm, 750-900mm with five zones, 300mm with two; set into a cabinet or an island, or a unit of its own
@@ -216,8 +215,8 @@ DOORS AND WINDOWS
 FURNITURE
 - A wardrobe is never less than 600mm deep (450mm in a storage room); 700mm is usual. Run a wardrobe near a side wall right to it,
   never less than 150mm short of it.
-- A quadrant, pentagon or corner_entry shower stands in a room corner, and so does a quadrant or pentagon bath: the
-  message gives the "offset" that puts it there.
+- A quadrant, pentagon or corner_entry shower stands in a room corner, and so do a quadrant or pentagon bath or basin and a
+  "corner" cabinet or sink: the message gives the "offset" that puts it there.
 - An island with "stools" is at least 600mm deep; the default 900mm leaves a 600mm base. "seats":n asks n x
   600mm of width. Seat the side away from the kitchen run.
 - A tv_stand keeps a 1200mm viewing zone in front; seat a sofa facing it about 2-3m from the screen: on the
@@ -234,18 +233,14 @@ FURNITURE
   still hang there.
 - A mirror hangs over a sink, a cabinet or a desk and overlaps only tall furniture and other hung pieces; a "tall":true
   one comes down to 300mm, so a piece within 300mm in front hides it. It never hangs in front of a window, or across
-  a door or opening, on its wall; the message gives the offsets that move it clear. A mirror does not go on a terrace.
-  No room type needs or forbids one.
-- The mirror of a vanity desk hides a mirror on the wall behind it (remove the mirror), and covers the glass of a
-  window it stands within 300mm of (the warning gives the offsets that move it clear), so stand the desk beside a
-  window, not under it. With "padding" the mirror stands on the desk all the same. The chair keeps
-  900mm, as at any desk.
+  a door or opening, on its wall; the message gives the offsets that move it clear.
+- The mirror of a vanity desk hides a mirror on the wall behind it, and covers the glass of a window it stands
+  within 300mm of, so stand the desk beside a window, not under it.
 - A toilet's activity space is 760mm wide, centred on it, wider than the toilet: no side wall cuts it off, and
-  the warning gives the "offset" that centres it. A squat toilet keeps that width beside the pan too, back to its wall,
-  so it stands at least 175mm from a side wall when 450mm wide.
+  the warning gives the "offset" that centres it. A squat toilet keeps that width beside the pan too.
 - A bidet is sat astride, so it keeps 800mm clear, centred on it, from its wall to 600mm in front: a 360mm one stands at
   least 220mm from a side wall and from the toilet, basin or bath beside it; the warnings give the
-  "offset". The floor in front of it and of the toilet beside it may overlap. With "boxed":true it is at least
+  "offset". With "boxed":true it is at least
   630mm deep: the 150mm box and 480mm of bidet.
 - A bench in tiers takes at least 500mm for the upper bench and 350mm for each tier in front of it, and keeps
   600mm clear in front of its lowest tier: where the room is too shallow for that, the warning says how deep it
@@ -322,7 +317,6 @@ CLEARANCES
 - wall_cabinet and hood hang on the wall and take no floor: they may hang in any piece's clearance or a window's, but not in a
   door's landing. A mirror, flat on the wall, blocks no clearance at all.
 - "clearance" overrides the depth on every side and corner the item has one; "clearance":0 turns it off.
-- plandl compile --clearances shades every clearance: furniture amber, doors and openings green, windows blue.
 
 INFERENCE
 - plandl infer writes into each object's "inferred" what the compiler computes for it: the grid's "outer_dimensions",
@@ -370,6 +364,8 @@ SOURCES
 - What a pocket door's wall holds: a pocket leaves only a thin skin of board on each side of the leaf. Pipes and vents cannot pass through it, and long screws would reach the leaf; its split studs hold a towel bar, not a fixture that carries weight (Bob Vila, inspectandtest.net). A mirror is light and can be glued.
 - Kitchen islands: NKBA asks 24in (600mm) of counter a seat, 15in (380mm) of knee space at a 36in counter, and 44in (about 1100mm) from the counter to anything behind a seated diner where people walk past; kitchen makers overhang a breakfast bar 250-300mm over a 600mm base unit.
 - Cooktops: a 60cm cooktop is a glass 590 x 520mm let into a 600mm worktop (Franke); NKBA asks at least 12in (about 300mm) of worktop on one side of a cooking surface and 15in (about 380mm) on the other, 9in (about 230mm) behind one on an island, and none under a window that opens.
+- Corner units: a diagonal corner cabinet or sink base takes 36in (about 900mm) along each wall, or 39 or 42in, its ends 24in (about 600mm) deep.
+- Corner basins: those for a small WC are 300-450mm along each wall (Arezzo 310, RAK 315mm).
 - Corner baths: symmetric corner baths are 1200-1500mm along each wall, often 1300 or 1400mm (Carron 1300, BetteArco and Villeroy & Boch 1400mm), offset ones about 1500 x 1000mm, left- or right-handed; they stand 520-590mm high.
 - Columns: a 250mm square reinforced concrete column is the least EN 1992-1-2's table gives for 60 minutes of fire at a usual load (250mm wide, its bars 46mm in), and as thick as the default bearing wall, so it stands flush in one; 300-400mm is usual under several storeys, and steel ones are 100-200mm.
 - Partitions: shower screens are 8-10mm toughened glass, 2000mm high; slatted screens are usually 40x40mm battens; one person walks through 600mm (Neufert).
