@@ -116,7 +116,7 @@ export const FURNITURE_TYPICAL_WIDTHS: Readonly<Record<FurnitureType, string>> =
   TV_STAND: "1200-2000mm; a low cabinet with the screen standing at its back, about 200mm wider than the screen",
   TABLE: "1200-1800mm; \"width\" x \"depth\" is the tabletop, chairs are drawn around it, one per 650mm on the front and back and one at each end of a table 700mm or more deep; CHAIRS lists the sides; SHAPE=ROUND 900-1500mm across, SHAPE=OVAL 1600-2400mm long; TYPE=COFFEE, a low table for a sofa, 900-1400mm wide and 600mm deep",
   ISLAND: "1200-2000mm; with STOOLS, 600mm of \"width\" a stool",
-  TOILET: "400-600mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
+  TOILET: "360-500mm; a wall-hung one and the boxed-in frame that holds it take 690mm too; TYPE=SQUAT a squat pan 400-450mm wide and 530-630mm long (IS 2556 Orissa pans 580 x 440 and 630 x 450mm), drawn about 100mm off its wall",
   BIDET: "350-370mm; a floor-standing one reaches 550-580mm from its wall, TYPE=WALL_HUNG 530-540mm, or 690mm with the box BOXED=TRUE puts behind it; usually beside the toilet",
   SHOWER: "800-1000mm; a QUADRANT, PENTAGON or CORNER_ENTRY tray 800x800 to 1000x1000 (\"depth\" = \"width\" unless offset), a WALK_IN tray 1200-1700mm",
   BATHTUB: "1500-1800mm; a corner bath (QUADRANT or PENTAGON) 1200-1500mm, as deep as it is wide, or offset about 1500x1000mm with \"depth\" written",
