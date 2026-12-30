@@ -18,11 +18,11 @@
       "y":[0,1],
       "door":{"wall":"top","offset":300,"width":900},
       "window":{"wall":"bottom","offset":2600,"width":1600},
-      "fridge":{"wall":"right","offset":3200,"width":600},
+      "fridge":{"wall":"right","offset":3300,"width":600},
       "cabinet:1":{"wall":"right","offset":0,"width":2000},
       "sink":{"wall":"right","offset":700,"width":800},
       "oven":{"wall":"right","offset":2000,"width":600},
-      "cabinet:2":{"wall":"right","offset":2600,"width":600},
+      "cabinet:2":{"wall":"right","offset":2600,"width":700},
       "table":{"wall":"left","offset":700,"width":1400,"depth":800,"chairs":["front","end"]}
     },
     "room:Hall":{

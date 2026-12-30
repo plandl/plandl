@@ -8,7 +8,7 @@ import { CORNER_UNIT_END, cornerUnitWall } from "./corner-unit.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY, partitionBox, partsOfFloor, runsOut, standsAsWall } from "./partition.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
-import { WINDOW_CLEARANCE, BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
+import { WINDOW_CLEARANCE, BENCH_ACCESS_WIDTH, COT_BESIDE_BED, COT_WINDOW_GAP, BIDET, bidetFrame, CARPORT_MIN_ENTRY, CARPORT_MIN_SIZE, CARPORT_POST, GARAGE_DOOR_MIN_WIDTH, GARAGE_MIN_SIZE, CURTAIN_DEPTH, CURTAIN_STACK, doorFrame, benchTierDepths, benchTiers, clearanceRule, BALCONY_CANTILEVER, COFFEE_TABLE_GAP, UNIT_GAP, UNIT_GAP_MIN, UNIT_AT_WALL, UNIT_GAP_EDGE, FRIDGE_AIR, STEPS_WAY, STEPS_CLEAR, STEPS_TOUCH, defaultDepth, DOOR_CORNER_GAP, HEATER_SAFETY_DISTANCE, LEAF_BEFORE_DOORWAY, leastBenchDepth, PIPED_FURNITURE, POCKET_MIN_WALL, SAUNA_BENCH, SCREWED_FURNITURE, SEATED_PASS_MIN, SLIDING_DOOR_REACH, STEP_OUT_WIDTH, BED_ACCESS_WIDTH, BEDROOM_SIZES, CLEARANCE_CORNER, DOUBLE_BED_WIDTH, FURNITURE_CLEARANCES, TABLE_PUSHED_AGAINST, NIGHTSTAND_DEPTH, NIGHTSTAND_WIDTH, HEADROOM_SEATED, HEADROOM_STANDING, LOW_FLOOR_EMPTY, STAIR_MIN_GOING, STAIR_MIN_WIDTH, TALL_FURNITURE, TREE_TRUNK, UNDER_HOOKS, WALL_HUNG, GARDEN_PLANTS, DRIVEWAY_GATE_MIN_WIDTH, WALKWAY_MIN_WIDTH, WARDROBE_MIN_DEPTH, WARDROBE_WALL_GAP, vanityMirror, STACK_ABOVE_EXIT, STACK_ABOVE_NEAR, STACK_NEAR, STACK_SLENDERNESS, BARBECUE_HOUSE_DISTANCE, WET_STACK_REACH, BED_HEAD_GAP, BED_WINDOW_OVERLAP, BED_FOOT_ROOM, BED_SIDE_HEAD, BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS_WIDTH, HALL_PASS_MIN, LOUNGER_ACCESS_WIDTH, PASSAGE_LANE, SIDE_TABLE_MAX, STAIR_FOOT_CLEAR, TV_BED_CLEARANCE, WARDROBE_RAIL_DEPTH, STAIR_END_OPENING } from "./defaults.js";
 import { bedsideGap, wallPoints } from "./resolve.js";
 import { givenUp, besideFreeFloor, describeStairEnd, flightLengths, freeAtEnd, openingReaches, stairBeside, stairUnderside, straightTreads, wallInStair, wayOntoStair, stairFrame } from "./stairs.js";
 import { lowFloor } from "./under-stair.js";
@@ -213,6 +213,8 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   COOKTOP_UNDER_WINDOW: "a cooktop stands under a window on its wall",
   BED_HEAD_AT_WINDOW: `a bed's head stands against a window: the window, in the wall within ${BED_HEAD_GAP}mm behind it, runs more than ${BED_WINDOW_OVERLAP}mm across the bed's width`,
   COT_AT_WINDOW: `a cot stands less than ${COT_WINDOW_GAP}mm from a window`,
+  UNIT_GAP: `in a kitchen, a unit stops less than ${UNIT_GAP}mm short of a wall, a wardrobe or the next unit, leaving a slot too narrow to use; beside a fridge, a slot up to ${FRIDGE_AIR}mm is for air`,
+  COFFEE_TABLE_CLOSE: `a coffee table stands less than ${COFFEE_TABLE_GAP}mm from the front of a sofa or armchair`,
   WARDROBE_WALL_GAP: `a wardrobe stops less than ${WARDROBE_WALL_GAP}mm short of a wall at one end, leaving a slot too narrow to use`,
   SHOWER_NOT_IN_CORNER: "a \"quadrant\", \"pentagon\" or \"corner\" shower does not stand in a room corner, with its back and its corner end against walls",
   BATH_NOT_IN_CORNER: "a \"quadrant\" or \"pentagon\" bath does not stand in a room corner, with its back and its corner end against walls",
@@ -243,7 +245,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   OPENING_SPANS_ROOMS: "a door or opening spans the walls of two different rooms",
   ENCLOSED_EMPTY_CELL: "a grid cell surrounded by rooms belongs to no room",
   UNUSED_GRID_LINE: "a line of the grid, or a gridline, is the edge of no room, terrace, stair or void on any storey, so it can be dropped",
-  STEPS_BLOCKED: { terraceEdges: "outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from" },
+  STEPS_BLOCKED: { terraceEdges: "outside steps run into the house, a terrace, a window well, a garage's ramp or other steps, or a wall stands along the edge they go down from, or furniture or plants on the terrace leave less than " + STEPS_WAY + "mm of a flight's top clear (all of a narrower one), " + STEPS_CLEAR + "mm deep" },
   FURNITURE_IN_RAILING: { terraceEdges: "a piece stands in a \"solid\" railing, which stands just inside the edge of its terrace" },
   WINDOW_WELL_TOO_DEEP: { basements: `a basement window's well is deeper than ${WELL_MAX_DEPTH / 1000}m from the ground to its sill (a tall window's, to the floor)` },
   WINDOW_WELL_BLOCKED: { basements: "a basement window's well runs into a terrace of the ground storey or another well" },
@@ -283,7 +285,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
 };
 
 /** The checks that give advice, not warnings: a matter of judgement, which check --strict never fails on. */
-export const ADVICE: ReadonlySet<string> = new Set(["PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY",
+export const ADVICE: ReadonlySet<string> = new Set(["COFFEE_TABLE_CLOSE", "PRIVATE_THROUGH_DAY_ROOM", "BEDROOM_SMALL_FOR_BED", "BED_HEAD_AT_WINDOW", "COT_AT_WINDOW", "LOW_FLOOR_EMPTY",
   "BATHROOM_NARROW", "DOOR_HINGE_SIDE", "BEARING_NOT_STACKED", "WET_ROOM_NOT_STACKED", "FEW_BATHROOMS", "DAY_ROOM_DEEPER", "CIRCULATION_SHARE", "FIREPLACE_NO_CHIMNEY", "CHIMNEY_STACK_TALL"]);
 
 /** Every warning check gives, by its code, with what it means. */
@@ -3754,7 +3756,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
         run.found.push({ units: [owner.item], message: `${lead} ${why}${fix ? ` ${fix}` : ""}`, gap: nearest.gap, depth: first.depth, floors: floor.length ? floor : [], needed });
         continue;
       }
-      warn(plan, "CLEARANCE_BLOCKED", `${lead} ${why}${fix ? ` ${fix}` : ""}${instead}`, other.location, { ...piecePlace(other), areas: floor });
+      const code = owner.item && coffeeTableAtSeat(owner.item, other) ? "COFFEE_TABLE_CLOSE" : "CLEARANCE_BLOCKED";
+      warn(plan, code, `${lead} ${why}${fix ? ` ${fix}` : ""}${instead}`, other.location, { ...piecePlace(other), areas: floor });
     }
     {
       const window = owner.opening?.type === "WINDOW" ? owner.opening : undefined;
@@ -3970,6 +3973,47 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
         item.location,
         { ...piecePlace(item), areas: [counterClockwise(slot)] }
       );
+    }
+  }
+  // Kitchen units stand in a closed run: a slot beside one, too narrow to use, is dirt nobody reaches. Measured from each end
+  // to the nearest wall, wardrobe or other unit, across the piece's depth but for its corners. Said once for two units.
+  const kitchens = new Set(plan.furniture.filter(({ type }) => type === "COOKTOP" || type === "OVEN").map(({ room }) => compoundOf(room)));
+  const slotted = new Set<string>();
+  for (const item of plan.furniture) {
+    if (!unit(item) || !kitchens.has(compoundOf(item.room)) || item.padding > UNIT_AT_WALL) continue;
+    const [origin, alongEnd] = item.footprint as [Point, Point];
+    const along = { x: (alongEnd.x - origin.x) / item.width, y: (alongEnd.y - origin.y) / item.width };
+    const alongOf = (point: Point): number => (point.x - origin.x) * along.x + (point.y - origin.y) * along.y;
+    const [near, far] = [Math.min(UNIT_GAP_EDGE, item.depth / 4), item.depth - Math.min(UNIT_GAP_EDGE, item.depth / 4)];
+    const neighbours = plan.furniture.filter((other) => other !== item && !other.setInto && !WALL_HUNG.includes(other.type) && (other.storey ?? "") === (item.storey ?? ""));
+    for (const end of ["START", "END"] as const) {
+      const outward = (a: number): number => end === "START" ? -a : a - item.width;
+      const strip = end === "START" ? localRectangle(item, -UNIT_GAP, near, 1, far) : localRectangle(item, item.width - 1, near, item.width + UNIT_GAP, far);
+      const reach = (areas: Point[][]): number => Math.min(...areas.map((area) => intersection(strip, area)).filter((part) => part.length >= 3 && Math.abs(signedArea(part)) > 100).flat().map((point) => outward(alongOf(point))));
+      const beside = [...besideWalls.map((wall) => ({ gap: reach([wall]), piece: undefined })), ...neighbours.map((piece) => ({ gap: reach(occupied(piece)), piece }))]
+        .filter(({ gap }) => Number.isFinite(gap)).sort((a, b) => a.gap - b.gap)[0];
+      if (!beside || beside.gap <= UNIT_GAP_MIN || beside.gap >= UNIT_GAP) continue;
+      const { gap, piece } = beside;
+      // A plant, a table or a bed beside a run is no part of it.
+      if (piece && !unit(piece) && piece.type !== "WARDROBE") continue;
+      if ((item.type === "FRIDGE" || piece?.type === "FRIDGE") && gap <= FRIDGE_AIR + EPSILON) continue;
+      const pair = piece ? [item, piece].map((one) => plan.furniture.indexOf(one)).sort((a, b) => a - b).join(":") : "";
+      if (piece && slotted.has(pair)) continue;
+      slotted.add(pair);
+      // Where a merged room goes on past the start of the member's own wall, no offset of the member's says it.
+      const outside = end === "START" && item.offset - gap < -EPSILON;
+      const wider = end === "END" ? ` with WIDTH=${mm(item.width + gap)}` : outside ? `, ${mm(gap)} longer at its ${endWord(item.side, end)} end` : ` with OFFSET=${mm(item.offset - gap)} WIDTH=${mm(item.width + gap)}`;
+      const moved = outside ? `by ${mm(gap)}` : `with OFFSET=${mm(item.offset + (end === "START" ? -gap : gap))}`;
+      const what = piece ? describeFurniture(piece, item) : `the wall on its ${endWord(item.side, end)} side`;
+      const fix = item.type === "CABINET" && !item.unitCorner ? `Run it on${wider}`
+        : `${piece?.type === "CABINET" && !piece.unitCorner ? `Make that cabinet ${mm(gap)} wider, or move` : "Move"} the ${pieceWord(item)} up ${moved}`;
+      // A piece in a run brings the run with it: the slot would only move to its other end.
+      const behind = end === "START" ? localRectangle(item, item.width - 1, near, item.width + UNIT_GAP_MIN, far) : localRectangle(item, -UNIT_GAP_MIN, near, 1, far);
+      const next = item.type === "CABINET" && !item.unitCorner || piece?.type === "CABINET" && !piece.unitCorner ? undefined
+        : neighbours.find((other) => other !== piece && unit(other) && occupied(other).some((area) => Math.abs(signedArea(intersection(behind, area))) > 100));
+      const withRun = !next ? "" : next.type === "CABINET" && !next.unitCorner ? `, and make the cabinet on its other side ${mm(gap)} wider` : ", and the run beside it with it";
+      const slot = end === "START" ? localRectangle(item, -gap, 0, 0, item.depth) : localRectangle(item, item.width, 0, item.width + gap, item.depth);
+      warn(plan, "UNIT_GAP", `${capitalize(describeFurniture(item))} stops ${mm(gap)} short of ${what}, a slot too narrow to use. ${fix}${withRun}, or leave at least ${mm(UNIT_GAP)}.`, item.location, { ...piecePlace(item), areas: [counterClockwise(slot)] });
     }
   }
   // A corner shower or bath is entered across the room's corner, and a corner fireplace, unit or basin faces across it, so it
@@ -4759,6 +4803,51 @@ function checkTerraceEdges(plan: ResolvedPlan): void {
       const left = Math.max(before, after);
       warn(plan, "STEPS_BLOCKED", `${capitalize(describePartition(wall))} stands along the edge the STEPS on ${flight.terrace}_${flight.side} go down from, across ${mm(Math.min(span[1], to) - Math.max(span[0], from))} of their ${mm(to - from)}. ${left >= PARTITION_WAY ? `Keep the steps beside it, ${mm(left)} wide at most, or remove their OFFSET and WIDTH and they leave it out by themselves` : "Put the steps on another side, or make the partition shorter"}.`, flight.location, { storey: flight.storey, outlines: [flight.outline], areas: mergeAreas([wall.footprint]) });
     }
+  }
+  // What stands on the terrace at the top of its steps: people need a way on and off between the pieces. A table's chairs
+  // are pushed in.
+  for (const flight of steps) {
+    const terrace = flight.terrace === undefined ? undefined : plan.terraces.find(({ name }) => name === flight.terrace);
+    if (!terrace) continue;
+    const length = Math.hypot(flight.end.x - flight.start.x, flight.end.y - flight.start.y);
+    if (length <= EPSILON) continue;
+    const along = { x: (flight.end.x - flight.start.x) / length, y: (flight.end.y - flight.start.y) / length };
+    const local = (point: Point): [along: number, inward: number] => {
+      const [x, y] = [point.x - flight.start.x, point.y - flight.start.y];
+      return [x * along.x + y * along.y, -(x * flight.out.x + y * flight.out.y)];
+    };
+    const floor = (from: number, to: number): Point[] => counterClockwise(([[from, 0], [to, 0], [to, STEPS_CLEAR], [from, STEPS_CLEAR]] as const)
+      .map(([a, b]) => ({ x: flight.start.x + along.x * a - flight.out.x * b, y: flight.start.y + along.y * a - flight.out.y * b })));
+    const top = floor(0, length);
+    const standing = plan.furniture.filter((item) => !WALL_HUNG.includes(item.type) && item.type !== "HOOKS"
+      && plan.terraces.some((other) => other.name === item.room && other.compound === terrace.compound && other.storey === terrace.storey))
+      .map((item) => ({ item, parts: (item.type === "TABLE" ? [item.outline ?? item.footprint] : occupiedFloor(item)).map((part) => intersection(part, top)).filter((part) => part.length >= 3 && Math.abs(signedArea(part)) > OVERLAP_TOLERANCE / 10) }))
+      .filter(({ parts }) => parts.length > 0)
+      .map(({ item, parts }) => {
+        const points = parts.flat().map(local);
+        return { item, parts, from: Math.min(...points.map(([a]) => a)), to: Math.max(...points.map(([a]) => a)), away: Math.min(...points.map(([, b]) => b)) };
+      }).sort((a, b) => a.from - b.from);
+    if (standing.length === 0) continue;
+    let [clear, at] = [0, 0];
+    for (const { from, to } of standing) {
+      clear = Math.max(clear, from - at);
+      at = Math.max(at, to);
+    }
+    clear = Math.max(clear, length - at);
+    const least = Math.min(STEPS_WAY, length);
+    // A corner of a piece in a narrow flight's way is stepped past.
+    if (clear >= least - STEPS_TOUCH) continue;
+    const further = (piece: { item: ResolvedFurniture; away: number }): string => {
+      const by = Math.ceil((STEPS_CLEAR - piece.away) / 10) * 10;
+      return `${names.piece(piece.item)} ${mm(by)} further in`;
+    };
+    warn(
+      plan,
+      "STEPS_BLOCKED",
+      `${capitalize(listed(standing.map(({ item }) => names.piece(item))))} ${standing.length === 1 ? "stands" : "stand"} at the top of the STEPS on ${flight.terrace}_${flight.side}, leaving ${clear < 1 ? "none" : mm(clear)} of their ${mm(length)} clear. Keep at least ${mm(least)} of it clear, ${mm(STEPS_CLEAR)} deep, to walk on and off: move ${listed(standing.map(further))} or aside, or put the steps on another side.`,
+      standing[0]!.item.location,
+      { storey: terrace.storey, areas: mergeAreas(standing.flatMap(({ parts }) => parts)), outlines: [flight.outline] }
+    );
   }
   for (const item of plan.furniture) {
     const parapet = (plan.railings ?? []).filter((railing) => railing.type === "SOLID" && railing.storey === item.storey)

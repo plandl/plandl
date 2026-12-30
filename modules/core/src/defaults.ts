@@ -809,6 +809,22 @@ export const SHOWER_SHAPE_RULES: Readonly<Record<ShowerShape, ShowerShapeRule>> 
 
 /** A WARDROBE end this close to a wall, but not against it, leaves a gap too narrow to use; check warns below it, mm. */
 export const WARDROBE_WALL_GAP = 150;
+/** A kitchen unit this close to a wall, a wardrobe or the next unit, but not against it, leaves a slot too narrow to use, mm. */
+export const UNIT_GAP = 150;
+/** A slot no wider than this is a joint or a rounding, mm. */
+export const UNIT_GAP_MIN = 10;
+/** A unit whose back stands further than this from its wall is not part of the run along it, mm. */
+export const UNIT_AT_WALL = 60;
+/** The slot beside a unit is measured this far in from its back and its front, so that a skew corner is not one, mm. */
+export const UNIT_GAP_EDGE = 60;
+/** A fridge may keep this much air beside it, mm. */
+export const FRIDGE_AIR = 50;
+/** At the top of outside steps this much of the edge stays clear to walk on and off, or all of narrower steps, mm. */
+export const STEPS_WAY = 900;
+/** How far in from the top of outside steps the floor stays clear, mm. */
+export const STEPS_CLEAR = 700;
+/** How much less than STEPS_WAY passes, mm: a piece's corner is stepped past. */
+export const STEPS_TOUCH = 60;
 /** An outside step's tread is this deep, mm. */
 export const OUTSIDE_TREAD = 300;
 /** Outside steps written without TREADS have this many. */

@@ -27,7 +27,7 @@ const errors = (source) => resolve(source).diagnostics.filter((diagnostic) => di
 function warnings(source) {
   const { diagnostics } = resolve(source);
   assert.deepEqual(diagnostics.filter((diagnostic) => diagnostic.severity === "error"), []);
-  return diagnostics.filter((diagnostic) => diagnostic.code.startsWith("CLEARANCE") || diagnostic.code === "FURNITURE_OVERLAP").map((diagnostic) => [diagnostic.code, diagnostic.message]);
+  return diagnostics.filter((diagnostic) => diagnostic.code.startsWith("CLEARANCE") || diagnostic.code === "COFFEE_TABLE_CLOSE" || diagnostic.code === "FURNITURE_OVERLAP").map((diagnostic) => [diagnostic.code, diagnostic.message]);
 }
 const tableOf = (source) => resolve(source).furniture.find((item) => item.type === "TABLE");
 
@@ -71,7 +71,7 @@ test("a wrong TYPE, and other names for a coffee table, say what to write", () =
 test("it stands between a sofa and its TV, at least 300mm from the seat, and messages call it a coffee table", () => {
   for (const line of [COFFEE, ROUND, OVAL]) assert.deepEqual(warnings(living(SOFA, line, TV)), [], line);
   assert.deepEqual(warnings(living(SOFA, at(1200, " TYPE=COFFEE"), TV)), []);
-  assert.deepEqual(warnings(living(SOFA, at(1100, " TYPE=COFFEE"), TV)), [["CLEARANCE_BLOCKED", "The coffee table in Living is 200mm from the front of the sofa. Leave at least 300mm between a coffee table and the seat."]]);
+  assert.deepEqual(warnings(living(SOFA, at(1100, " TYPE=COFFEE"), TV)), [["COFFEE_TABLE_CLOSE", "The coffee table in Living is 200mm from the front of the sofa. Leave at least 300mm between a coffee table and the seat."]]);
   assert.equal(warnings(living(SOFA, ROUND.replace("1.3m", "1.1m"), TV))[0][1], "The coffee table in Living is 200mm from the front of the sofa. Leave at least 300mm between a coffee table and the seat.");
   assert.match(warnings(living("ARMCHAIR WALL=Living_BOTTOM OFFSET=2.6m WIDTH=850mm", at(1050, " TYPE=COFFEE")))[0][1], /^The coffee table in Living is 200mm from the front of the armchair\. Leave at least 300mm/);
   // With chairs it is a dining table, in the way of both.

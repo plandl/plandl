@@ -15,7 +15,7 @@ const room = (type, width, height, pieces) => ({
   version: "1.0",
   "plan:T": { grid: { lines_x: [width], lines_y: [height] }, "room:R": { type, x: [0, 1], y: [0, 1], "door:Out": { wall: "right", offset: height - 1300, width: 900, opening: "outward" }, ...pieces } }
 });
-const blocked = (...args) => check(room(...args)).filter(({ code }) => /^CLEARANCE/.test(code)).map(({ message }) => message);
+const blocked = (...args) => check(room(...args)).filter(({ code }) => /^CLEARANCE|^COFFEE_TABLE_CLOSE$/.test(code)).map(({ message }) => message);
 
 /** [what, a room that warns and how it says so, the same room that does not]. */
 const LIMITS = [

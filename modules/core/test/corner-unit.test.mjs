@@ -118,7 +118,8 @@ test("its aisle is kept from what stands before it, but not from the units besid
 
 test("turned and mirrored, it stays in its corner, its units beside it", () => {
   for (const sink of [CORNER, { ...CORNER, depth: 850 }]) {
-    const source = kitchen({ sink, ...UNITS });
+    // The run on the left goes on to its end, 850 or 900mm from the corner.
+    const source = kitchen({ sink, ...UNITS, "cabinet:3": { wall: "left", offset: 1800, width: 1500 - (sink.depth ?? 900) } });
     for (const [turns, mirror] of [[0, true], [1, false], [2, false], [3, false], [1, true], [2, true], [3, true]]) {
       const turned = orientPlan(source, turns, mirror);
       assert.deepEqual(found(turned), found(source), `${turns} ${mirror}`);

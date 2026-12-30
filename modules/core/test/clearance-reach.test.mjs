@@ -145,7 +145,7 @@ test("a coffee table stands between the sofa and the TV", () => {
     "SOFA WALL=Living_BOTTOM OFFSET=2m WIDTH=2.2m DEPTH=900mm",
     `TABLE WALL=Living_BOTTOM OFFSET=2.5m PADDING=${padding}mm WIDTH=1.2m DEPTH=600mm ${chairs}`,
     "TV_STAND WALL=Living_TOP OFFSET=2m WIDTH=2m PADDING=2.2m DEPTH=400mm"
-  ), "CLEARANCE_BLOCKED");
+  ), "CLEARANCE_BLOCKED", "COFFEE_TABLE_CLOSE");
   assert.deepEqual(room(1300), []);
   assert.deepEqual(room(1200), []);
   const close = room(1100);
