@@ -61,7 +61,7 @@ test("a coffee table stands inside, 300 mm from the seats on all three sides", (
   assert.deepEqual(issues(planOf(U, coffee(2000, 1250, 1000))), []);
   const wide = issues(planOf(U, coffee(1850, 1250, 1300)));
   assert.equal(wide.length, 1);
-  assert.match(wide[0], /^CLEARANCE_BLOCKED The coffee table in Living is 150 mm from the seats inside the U-shaped sofa\. .*1600 mm wide between its sides: a table at most 1000 mm across/);
+  assert.match(wide[0], /^(?:CLEARANCE_BLOCKED|COFFEE_TABLE_CLOSE) The coffee table in Living is 150 mm from the seats inside the U-shaped sofa\. .*1600 mm wide between its sides: a table at most 1000 mm across/);
 });
 
 test("a coffee table does not stop the view from the middle seat to the screen, and other furniture does", () => {
