@@ -39,7 +39,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
-"sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sofa:<n>" ... "corner"|"chaise"?:"start|end|both","return"?:length|[start,end]
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
 "wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
@@ -188,7 +188,7 @@ get_plandl_spec.
 - grid (3.0 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
 - walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
 - doors-windows (7.4 KB): doors of each type, openings, windows, curtains
-- furniture (16.8 KB): each kind's parameters: beds, sofas, tables, kitchens
+- furniture (17.2 KB): each kind's parameters: beds, sofas, tables, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.1 KB): default walls; each furniture kind's standard depth and typical widths
 - clearances (8.4 KB): the floor each piece, door and window keeps free, and how it is counted
@@ -207,4 +207,4 @@ get_plandl_spec.
 - commands (3.4 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
 - checks (13.4 KB): every error, warning and advice by its code, but the add-ons'
-- sources (5.0 KB): the standards behind the sizes and rules
+- sources (4.9 KB): the standards behind the sizes and rules

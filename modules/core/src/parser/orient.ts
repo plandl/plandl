@@ -224,6 +224,9 @@ function swapEnds(line: Line): void {
     const end = line.get(key);
     if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
   }
+  // A U-shaped sofa's sides, each with a length of its own: [start,end].
+  const reach = /^\[([^,\]]+),([^,\]]+)\]$/.exec(line.get("RETURN") ?? "");
+  if (reach) line.set("RETURN", `[${reach[2]!.trim()},${reach[1]!.trim()}]`);
   const chairs = line.get("CHAIRS");
   if (chairs) line.set("CHAIRS", chairs.replace(/\b(START|END)\b/g, (end) => OTHER_END[end]!));
 }

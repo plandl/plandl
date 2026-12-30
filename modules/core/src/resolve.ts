@@ -33,6 +33,7 @@ import {
   TERRACE_ROOF_OVERHANG,
   TERRACE_ROOF_TYPE,
   SHOWER_SHAPE_RULES,
+  SOFA_INSIDE,
   SOFA_RETURNS,
   WALL_HUNG,
   WINDOW_CLEARANCE,
@@ -319,6 +320,18 @@ function furnitureClearance(
         { where: "START" as const, depth: side, area: edgeRectangle(at(0, from), at(0, to), back(along), side) },
         { where: "END" as const, depth: side, area: edgeRectangle(at(width, from), at(width, to), along, side) }
       ] : [])
+    ];
+  }
+  if (furniture.wing && furniture.otherWing) {
+    // A sofa in a U: the floor inside it, for the legs of all who sit round it, and its open side, where they get in. That
+    // starts where its shorter side ends.
+    const inside = [furniture.depth, width - furniture.depth] as const;
+    const mouth = Math.min(furniture.wing.reach, furniture.otherWing.reach);
+    const legs = override ?? Math.max(depth, mouth - itemDepth);
+    const way = override ?? depth;
+    return [
+      ...(legs > 0 ? [{ where: "FRONT" as const, depth: legs, area: edgeRectangle(at(inside[0], itemDepth), at(inside[1], itemDepth), inward, legs) }] : []),
+      ...(way > 0 ? [{ where: "MOUTH" as const, depth: way, area: edgeRectangle(at(inside[0], mouth), at(inside[1], mouth), inward, way) }] : [])
     ];
   }
   const front = rule.front && !endOn && !(rule.ends === "BED" && !double && !furniture.footBench) ? sideDepth("FRONT") : 0;
@@ -1878,6 +1891,19 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       }
       wing = { ...definition.wing, reach };
     }
+    let otherWing: ResolvedFurniture["otherWing"];
+    if (wing && definition.otherWing) {
+      const reach = definition.otherReach ? length(definition.otherReach, "SOFA RETURN", diagnostics) : definition.reach ? wing.reach : SOFA_RETURNS[definition.otherWing.shape];
+      if (reach <= depth + EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `SOFA RETURN ${mmText(reach)} must be deeper than the sofa's DEPTH ${mmText(depth)}.`, definition.location);
+        continue;
+      }
+      if (width < 2 * depth + SOFA_INSIDE - EPSILON) {
+        report(diagnostics, "INVALID_PARAMETER", `A SOFA with a side at both ends has its two sides, each as deep as its DEPTH, and the seats between them: WIDTH ${mmText(width)} leaves ${mmText(Math.max(0, width - 2 * depth))} between the sides, and legs need ${mmText(SOFA_INSIDE)}. Make WIDTH at least ${mmText(2 * depth + SOFA_INSIDE)}, usually 2700-3600mm.`, definition.location);
+        continue;
+      }
+      otherWing = { ...definition.otherWing, reach };
+    }
     const segments = segmentsFor(descendants(roomName), side);
     const { rotate } = definition;
     // Turned, a bed takes its nightstands with it off the wall: only the bed is placed along it.
@@ -1903,7 +1929,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       continue;
     }
     const { segment } = placed;
-    const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0, desktop?.reach ?? 0);
+    const reach = padding + Math.max(depth + (footBench?.depth ?? 0), wing?.reach ?? 0, otherWing?.reach ?? 0, desktop?.reach ?? 0);
     // A round piece is as deep as it is wide, and its WIDTH is what is written.
     const across = ROUND_PLANTS.includes(definition.furnitureType) || tableShape === "ROUND";
     // A turned piece is checked where it stands once turned, below.
@@ -1930,6 +1956,12 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
         if (desktop.at === "START") along[1] = along[0]! + second;
         else along[0] = along[1]! - second;
       }
+      // Past the shorter side of a U-shaped sofa, only the longer one is left to ask of.
+      const [first, last] = [wing?.reach ?? 0, otherWing?.reach ?? 0];
+      if (otherWing && Math.abs(first - last) > EPSILON && fitted && covers(floor, rectFor(along[0]!, along[1]!, padding + Math.min(first, last)), triangles)) {
+        if (first > last) along[1] = along[0]! + depth;
+        else along[0] = along[1]! - depth;
+      }
       // One that stands off its wall and runs on past it, where the wall steps out behind it, needs only its own floor.
       const steppedOver = !fitted && padding > 0 && covers(floor, rectFor(along[0]!, along[1]!, reach, padding), triangles);
       if (!steppedOver && !covers(floor, rectFor(along[0]!, along[1]!, reach), triangles)) {
@@ -1950,7 +1982,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
           deepest = Math.floor(low + 0.02);
         }
         const body = reach - padding;
-        const wingReach = wing?.reach ?? (deepest > padding + depth + EPSILON ? desktop?.reach : undefined) ?? 0;
+        const wingReach = (otherWing ? Math.max(wing!.reach, otherWing.reach) : wing?.reach) ?? (deepest > padding + depth + EPSILON ? desktop?.reach : undefined) ?? 0;
         const compound = segment.room.compound;
         const label = `${definition.furnitureType} on ${definition.wall} (OFFSET ${definition.offset.raw}, WIDTH ${definition.width.raw})`;
         let message: string;
@@ -2013,6 +2045,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       ...(nightstands.length > 0 ? { nightstands } : {}),
       ...(footBench ? { footBench } : {}),
       ...(wing ? { wing } : {}),
+      ...(otherWing ? { otherWing } : {}),
       ...(definition.furnitureType === "TABLE"
         ? { chairs: tableShape ? [...(definition.chairs ?? ["FRONT", "BACK", "START", "END"])] : tableChairs(width, depth, definition.chairs).sides }
         : {}),

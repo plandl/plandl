@@ -216,7 +216,8 @@ the sofa), a bench at the foot of a bed (`"foot_bench":true` on the bed, never a
 (`"flowers":true` on the table), vanity desks for make-up (a desk of `"type":"vanity"`, 450mm deep, with its own oval
 mirror and a chair: write no `mirror` for it, and stand it beside a window, not under it; a bathroom vanity is a `sink`),
 L-shaped desks (`"corner":"start"` and `"return":1400`, how far the second top reaches), corner desks (`"corner"` alone)
-and curved ones (`"shape":"curved"`), a wardrobe or a cabinet whose end by a door is cut back so its leaf and people get past
+and curved ones (`"shape":"curved"`), U-shaped sofas (`"corner":"both"`, or a `"corner"` at one
+end and a `"chaise"` at the other), a wardrobe or a cabinet whose end by a door is cut back so its leaf and people get past
 (`"angled":"end"`, or `"rounded"` for open shelves),
 armchairs and other loose pieces turned to any angle (`"rotate":45`, degrees clockwise as drawn about the piece's
 middle; its corners swing out, so an armchair at 45 needs `"padding":180`), floor-length

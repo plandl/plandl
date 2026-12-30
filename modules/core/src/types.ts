@@ -293,7 +293,7 @@ export const HALF_CORNERS: readonly HalfCorner[] = ["BOTTOM_LEFT", "BOTTOM_RIGHT
 export type FurnitureEnd = "START" | "END";
 /** A side of a piece of furniture: FRONT away from its wall, BACK toward it, START and END its two ends. */
 export type FurnitureFace = "FRONT" | "BACK" | "START" | "END";
-/** A SOFA's L-shaped part: a CORNER sofa has a second seated side, a CHAISE sofa a lounge seat. */
+/** A SOFA's part at an end, reaching out from the wall: a CORNER is a second seated side, a CHAISE a lounge seat. One at each end makes a U. */
 export type SofaWing = "CORNER" | "CHAISE";
 /**
  * A SHOWER enclosure other than the plain tray with its door on the front. QUADRANT (curved front), PENTAGON (a
@@ -399,8 +399,10 @@ export interface FurnitureDefinition extends DefinitionBase {
   nightstands?: FurnitureEnd | "BOTH";
   /** BED FOOT_BENCH=TRUE: a bench across its foot, part of the bed. */
   footBench?: true;
-  /** SOFA: a corner or chaise at one end. */
+  /** SOFA: a corner or chaise at one end, or of a U-shaped one the START's. */
   wing?: { shape: SofaWing; at: FurnitureEnd };
+  /** SOFA with a corner or chaise at both ends, a U: the END's. */
+  otherWing?: { shape: SofaWing; at: "END" };
   /** TABLE: the sides chairs stand on, as written; none for TYPE=COFFEE. */
   chairs?: FurnitureFace[];
   /** TABLE TYPE=COFFEE: a low table for a sofa. Omitted for a table without TYPE. */
@@ -418,6 +420,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   seats?: Scalar;
   /** SOFA with CORNER or CHAISE, DESK with CORNER: how far that end reaches from the wall. */
   reach?: Scalar;
+  /** SOFA with a corner or chaise at both ends and RETURN=[start,end]: how far the END's reaches; both reach as far as `reach` without it. */
+  otherReach?: Scalar;
   /** SHOWER: the enclosure, and the end it stands in the corner at (for WALK_IN, the end with the open entry). */
   enclosure?: { shape: ShowerShape; at: FurnitureEnd };
   /** BATHTUB or SINK QUADRANT or PENTAGON: a corner bath or basin, and the end it stands in the corner at. Omitted for a rectangular one. */
@@ -1126,9 +1130,10 @@ export interface ResolvedClearance {
   /**
    * Furniture: FRONT (away from its wall), BACK (between it and its wall), START and END (beyond the low and high
    * OFFSET end of its WIDTH), and the corners between two of them, such as FRONT_END: the front clearance carried on
-   * past the high-OFFSET end, or for a WARDROBE or CABINET with that end ANGLED, in front of the cut. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
+   * past the high-OFFSET end, or for a WARDROBE or CABINET with that end ANGLED, in front of the cut. Of
+   * a U-shaped SOFA, FRONT is the floor inside it and MOUTH its open side, where one gets in to the seats. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
    */
-  where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END";
+  where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END" | "MOUTH";
   /** How far it reaches from the item or the wall face, mm; for a corner, as far as the front or back clearance. */
   depth: number;
   /**
@@ -1163,8 +1168,10 @@ export interface ResolvedFurniture {
   nightstands?: FurnitureEnd[];
   /** BED FOOT_BENCH=TRUE: the bench across its foot, centred on the bed: how long it is and how far it reaches past the foot. */
   footBench?: { width: number; depth: number };
-  /** SOFA: the corner or chaise, reaching `reach` from the wall at one end. */
+  /** SOFA: the corner or chaise, reaching `reach` from the wall at one end; of a U-shaped one the START's. */
   wing?: { shape: SofaWing; at: FurnitureEnd; reach: number };
+  /** SOFA with a corner or chaise at both ends, a U: the END's. */
+  otherWing?: { shape: SofaWing; at: "END"; reach: number };
   /**
    * TABLE: the sides chairs stand on, from CHAIRS or the default (front, back, and the ends of a deep table; every
    * side of a round or oval table).

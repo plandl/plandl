@@ -68,7 +68,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
-"sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sofa:<n>" ... "corner"|"chaise"?:"start|end|both","return"?:length|[start,end]
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
 "wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
@@ -359,7 +359,11 @@ FURNITURE
   right against a bed's side ("padding" takes it past a nightstand) it is a bedside cot, reached from the bed.
 - A sofa with "corner":"start" or "end" is an L-shaped corner sofa: "width" is its whole length on the wall, "depth"
   the seat, and at that end a second seated side runs "return" (default 1700mm) from the wall. "chaise" instead adds a
-  chaise longue there, "return" default 1600mm. Put a corner sofa's corner end in the room's corner.
+  chaise longue there, "return" default 1600mm. Put a corner sofa's corner end in the room's corner. A side at both
+  ends makes a U: "both", or a "corner" at one end and a "chaise" at the other, "return" one length or [start,end].
+  Between them it needs 600mm, so "width" is at least twice "depth" and 600mm; keep that floor clear, and 600mm
+  before the open side to get in. Only a coffee table stands inside:
+    "sofa":{"wall":"top","offset":800,"width":3300,"corner":"start","chaise":"end","return":[1900,1600]}
 - A table's "chairs" lists the sides chairs stand on: "front" (away from the wall), "back" (toward it), "start",
   "end"; [] for none. Without it, chairs stand on the front and back, one per 650mm of width, and at both ends of
   a table at least 700mm deep. Leave "back" out to stand a table against its wall; in Kitchen:

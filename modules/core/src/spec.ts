@@ -48,6 +48,7 @@ import { BED_SIDE_WALL_MIN, CHAIR_PULL_OUT, DESK_ACCESS_WIDTH, DOUBLE_BED_ACCESS
   SHOWER_SHAPE_RULES,
   SHOWER_SHAPE_SOURCE,
   OVAL_TABLE_DEPTH,
+  SOFA_INSIDE,
   SOFA_RETURNS,
   STAIR_MAX_RISER,
   STAIR_MIN_GOING,
@@ -278,7 +279,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "bed:<n>" ... "nightstands"?:"start|end|both","foot_bench"?:true
 "desk:<n>" ... "type"?:"vanity","shape"?:"curved","corner"?:"start|end","return"?:length
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
-"sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
+"sofa:<n>" ... "corner"|"chaise"?:"start|end|both","return"?:length|[start,end]
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
 "wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
@@ -569,7 +570,11 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   right against a bed's side ("padding" takes it past a nightstand) it is a bedside cot, reached from the bed.
 - A sofa with "corner":"start" or "end" is an L-shaped corner sofa: "width" is its whole length on the wall, "depth"
   the seat, and at that end a second seated side runs "return" (default ${SOFA_RETURNS.CORNER}mm) from the wall. "chaise" instead adds a
-  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner.
+  chaise longue there, "return" default ${SOFA_RETURNS.CHAISE}mm. Put a corner sofa's corner end in the room's corner. A side at both
+  ends makes a U: "both", or a "corner" at one end and a "chaise" at the other, "return" one length or [start,end].
+  Between them it needs ${SOFA_INSIDE}mm, so "width" is at least twice "depth" and ${SOFA_INSIDE}mm; keep that floor clear, and ${FURNITURE_CLEARANCES.SOFA.depth}mm
+  before the open side to get in. Only a coffee table stands inside:
+    "sofa":{"wall":"top","offset":800,"width":3300,"corner":"start","chaise":"end","return":[1900,1600]}
 - A table's "chairs" lists the sides chairs stand on: "front" (away from the wall), "back" (toward it), "start",
   "end"; [] for none. Without it, chairs stand on the front and back, one per ${TABLE_CHAIR_SPACING}mm of width, and at both ends of
   a table at least ${TABLE_END_CHAIR_DEPTH}mm deep. Leave "back" out to stand a table against its wall; in Kitchen:
@@ -989,6 +994,7 @@ plandl.org/spec/checks.txt).`,
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
 - Corner units: ${CORNER_UNIT_SOURCE}.
+- U-shaped sofas: 2300-4300mm wide (Wayfair), one 3350 x 1660mm (Lowe's).
 - Angled ends: ${CUT_ENDS_SOURCE}.
 - Corner basins: ${BASIN_SOURCE}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
