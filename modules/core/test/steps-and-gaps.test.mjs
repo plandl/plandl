@@ -103,3 +103,13 @@ test("a coffee table under 300mm from its seat is advice, not a warning", () => 
   assert.deepEqual(of(living(1100), "CLEARANCE_BLOCKED"), []);
   assert.deepEqual(of(living(1200), "COFFEE_TABLE_CLOSE"), []);
 });
+
+test("at a corner sofa a coffee table's distance is to the return where that is nearer than the long side", () => {
+  const living = (offset, padding = 1300) => messages({
+    grid: { lines_x: [6000], lines_y: [5000] },
+    "room:Living": { type: "living", x: [0, 1], y: [0, 1], door: { wall: "bottom", offset: 4500, width: 900 }, sofa: { wall: "top", offset: 0, width: 2600, corner: "start" }, table: { wall: "top", offset, padding, width: 900, depth: 600, type: "coffee" } }
+  }, "COFFEE_TABLE_CLOSE");
+  assert.deepEqual(living(1000), ["The coffee table in Living is 100 mm from the corner sofa. Leave at least 300 mm between a coffee table and the seat."]);
+  assert.match(living(1250, 1100)[0], /is 200 mm from the front of the corner sofa\./);
+  assert.deepEqual(living(1200), []);
+});

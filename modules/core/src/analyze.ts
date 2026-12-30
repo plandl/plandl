@@ -3725,9 +3725,13 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       const first = nearest.clearance;
       const floor = mergeAreas(hits.flatMap((hit) => hit.parts));
       const what = capitalize(partIn(other, floor, owner.item));
+      // A coffee table is measured to the seat itself: a corner sofa's return comes nearer than its long front.
+      const toSeat = owner.item && coffeeTableAtSeat(owner.item, other) ? gapBetween(owner.item, other) : undefined;
+      const beside = toSeat !== undefined && toSeat < nearest.gap - 1;
+      const gap = beside ? toSeat : nearest.gap;
       const lead = owner.opening
         ? `${what} ${WALL_HUNG.includes(other.type) || other.type === "HOOKS" ? "hangs" : "stands"} ${nearest.gap > 10 ? `${mm(nearest.gap)} ` : ""}in front of ${describeOpening(owner.opening, other)}.`
-        : `${capitalize(partIn(other, floor))} ${nearest.gap > 10 ? `is ${mm(nearest.gap)} from` : "stands right against"} ${edgeOf(owner.item!, first.where, other)}.`;
+        : `${capitalize(partIn(other, floor))} ${gap > 10 ? `is ${mm(gap)} from` : "stands right against"} ${beside ? describeFurniture(owner.item!, other) : edgeOf(owner.item!, first.where, other)}.`;
       const stools = owner.item?.stools;
       const screenToBed = owner.item?.type === "TV_STAND" && other.type === "BED";
       const why = screenToBed
