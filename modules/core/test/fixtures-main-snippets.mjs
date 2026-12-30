@@ -93,6 +93,7 @@ export const MAIN_SNIPPETS = {
   '"sink":{"wall":"top","offset":0,"width":900,"corner":"start"},': (members) => plan(into(kitchen, "room:Kitchen", members)),
   // Two baths, each in a bathroom of its own.
   '"bathtub:1":{"wall":"top","offset":0,"width":1400,"shape":"quadrant","corner":"start"},': (members) => Object.entries(members).map(([key, value]) => plan(room("Bath", 2800, 3000, { "door:1": door("bottom", 200, 800, { opening: "outward" }), [key]: value }))),
+  '"sink":{"wall":"bottom","offset":0,"width":400,"shape":"quadrant","corner":"start"}': (members) => plan(room("WC", 1000, 2100, { "door:1": door("right", 600, 700, { opening: "outward" }), toilet: { wall: "top", offset: 260, width: 380 }, ...members })),
   '"toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}': (members) => plan(room("WC", 900, 1800, { "door:1": door("bottom", 50, 700, { opening: "outward" }), ...members })),
   '"bidet":{"wall":"top","offset":1830,"width":360},': (members) => plan(into(bidets, "room:Bath", members)),
   '"bidet:2":{"wall":"left","offset":1200,"width":360,"type":"wall_hung","boxed":true}': (members) => plan(into(bidets, "room:Ensuite", members)),

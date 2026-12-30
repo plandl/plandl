@@ -1,7 +1,9 @@
-// node --test modules/core/test/*.test.mjs (after npm run build) — SINK CORNER=START|END, a sink across a room's corner.
+// node --test modules/core/test/*.test.mjs (after npm run build) — CABINET and SINK CORNER=START|END, a unit across a room's corner, and
+// SINK SHAPE=QUADRANT|PENTAGON CORNER=START|END, a small basin in one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cornerSink, inferPlan, orientPlan, parsePlan, planSchema, resolveSource } from "@plandl/core/internal";
+import { cornerBasin } from "@plandl/core/geometry";
+import { cornerUnit, inferPlan, orientPlan, parsePlan, planSchema, resolveSource } from "@plandl/core/internal";
 
 const CORNER = { wall: "top", offset: 0, width: 900, corner: "start" };
 // A kitchen 3.5 x 3.3m inside, its sink in the top left corner and an L of units from it along the top and left walls.
@@ -25,7 +27,7 @@ test("a corner sink is a unit between two runs: its ends 600mm deep, its front a
   const source = kitchen({ sink: CORNER, ...UNITS });
   assert.deepEqual(found(source), []);
   const sink = sinkOf(source);
-  assert.deepEqual([sink.width, sink.depth, sink.sinkCorner, sink.setInto, sink.corner], [900, 900, "START", undefined, undefined]);
+  assert.deepEqual([sink.width, sink.depth, sink.unitCorner, sink.setInto, sink.corner], [900, 900, "START", undefined, undefined]);
   // The room's inner faces are at 50 and 3350mm.
   assert.deepEqual(rounded(sink.outline), [[50, 3350], [950, 3350], [950, 2750], [650, 2450], [50, 2450]]);
   const [aisle] = sink.clearance;
@@ -36,7 +38,7 @@ test("a corner sink is a unit between two runs: its ends 600mm deep, its front a
 
 test("without a corner a sink is what it was", () => {
   const sink = sinkOf(kitchen({ sink: { wall: "top", offset: 0, width: 900 } }));
-  assert.deepEqual([sink.depth, sink.outline, "sinkCorner" in sink], [600, undefined, false]);
+  assert.deepEqual([sink.depth, sink.outline, "unitCorner" in sink], [600, undefined, false]);
 });
 
 test("depth is width unless written, and neither is under 750mm", () => {
@@ -51,7 +53,7 @@ test("depth is width unless written, and neither is under 750mm", () => {
 
 test("the bowl is square to the front and inside the unit, whatever its size, with the tap behind it", () => {
   for (const [width, depth] of [[750, 750], [780, 780], [900, 900], [1050, 1050], [900, 1200], [1500, 800]]) {
-    const { bowl, tap, front: [p, q], facing, outline, mirrored } = cornerSink(width, depth, "END");
+    const { bowl, tap, front: [p, q], facing, outline, mirrored } = cornerUnit(width, depth, "END");
     const ahead = (point) => (point.a - p.a) * facing.a + (point.d - p.d) * facing.d;
     const name = `${width}x${depth}`;
     assert.equal(mirrored, true);
@@ -146,7 +148,7 @@ test("infer writes its depth, the schema takes corner on a sink, and an option m
     ...units
   }, { plan: { "group:Sink": { default: "Corner" } } });
   assert.deepEqual(found(source), []);
-  assert.equal(sinkOf(source).sinkCorner, "START");
+  assert.equal(sinkOf(source).unitCorner, "START");
 });
 
 test("a pocket door's leaf behind it: it is piped to the corner's other wall instead", () => {
@@ -159,4 +161,106 @@ test("a pocket door's leaf behind it: it is piped to the corner's other wall ins
   const pipes = (sink) => found(flat(sink)).filter((line) => line.includes("POCKET_WALL_FIXTURE"));
   assert.match(pipes({ wall: "right", offset: 2400, width: 900, corner: "end" })[0], /To pipe it to the other wall of its corner, write it on Kitchen\.top with "corner":"end"/);
   assert.deepEqual(pipes({ wall: "top", offset: 2600, width: 900, corner: "end" }), []);
+});
+
+// Corner cabinets.
+const CABINET = { "cabinet:9": CORNER };
+const cabinetOf = (source) => resolve(source).furniture.find((item) => item.unitCorner);
+
+test("a corner cabinet is laid out as a corner sink is, and is part of the runs beside it", () => {
+  const { "cabinet:1": beside, ...units } = UNITS;
+  const source = kitchen({ ...CABINET, sink: { ...beside, width: 700 }, "cabinet:1": { wall: "top", offset: 2800, width: 400 }, "cabinet:3": units["cabinet:3"], cooktop: { wall: "left", offset: 1200, width: 600 }, "cabinet:4": { wall: "left", offset: 800, width: 400 }, fridge: { wall: "left", offset: 0, width: 600 } });
+  assert.deepEqual(found(source), []);
+  const cabinet = cabinetOf(source);
+  assert.deepEqual([cabinet.type, cabinet.depth, cabinet.unitCorner], ["CABINET", 900, "START"]);
+  assert.deepEqual(cabinet.outline, sinkOf(kitchen({ sink: CORNER })).outline);
+  assert.deepEqual(cabinet.clearance, sinkOf(kitchen({ sink: CORNER })).clearance);
+  const straight = resolve(kitchen({ cabinet: { wall: "top", offset: 0, width: 900 } })).furniture[0];
+  assert.deepEqual([straight.depth, straight.outline, "unitCorner" in straight], [600, undefined, false]);
+});
+
+test("its worktop takes a hot pan from the cooktop beside it, on either wall", () => {
+  const landing = (pieces) => found(kitchen(pieces)).filter((line) => line.includes("COOKTOP_NO_LANDING"));
+  const cooktops = [[{ wall: "top", offset: 900, width: 600 }, { wall: "top", offset: 1500, width: 400 }], [{ wall: "left", offset: 1800, width: 600 }, { wall: "left", offset: 1400, width: 400 }]];
+  for (const [cooktop, cabinet] of cooktops) {
+    assert.deepEqual(landing({ ...CABINET, cooktop, cabinet }), []);
+    assert.equal(landing({ sink: CORNER, cooktop, cabinet }).length, 1);
+  }
+});
+
+test("what a wrong corner cabinet is told", () => {
+  const says = (pieces, code) => found(kitchen(pieces)).filter((line) => line.includes(code));
+  assert.match(says({ "cabinet:9": { ...CORNER, offset: 300 } }, "CABINET_NOT_IN_CORNER")[0], /The corner cabinet in Kitchen .*its left end stops 300 mm short of the wall beside it; use "offset":0\. \("corner":"start" puts/);
+  assert.match(says({ "cabinet:9": { ...CORNER, width: 600 } }, "INVALID_PARAMETER")[0], /A corner cabinet's "width" 600 mm is too small: .*to make it the same\.$/);
+  assert.match(says({ ...CABINET, cabinet: { wall: "top", offset: 0, width: 3200 } }, "OVERLAP")[0], /A corner cabinet is a unit of its own: start the cabinet beside it with "offset":900,"width":2300\.$/);
+  // It holds no sink and no cooktop, though they would fit in the square it stands in.
+  for (const sink of [{ wall: "top", offset: 50, width: 800 }, { wall: "left", offset: 2450, width: 800 }]) {
+    assert.match(says({ ...CABINET, sink }, "OVERLAP")[0], /make the sink the corner unit, on Kitchen\.top with "offset":0,"width":900,"corner":"start", and remove the cabinet\.$/);
+  }
+  assert.match(says({ ...CABINET, cooktop: { wall: "top", offset: 150, width: 600 } }, "OVERLAP")[0], /Move it: "offset":900\.$/);
+  assert.match(says({ ...CABINET, sink: CORNER }, "OVERLAP")[0], /remove the corner cabinet\.$/);
+});
+
+// Corner basins.
+const BASIN = { wall: "bottom", offset: 0, width: 400, shape: "quadrant", corner: "start" };
+/** A WC 900mm wide inside, its toilet on the top wall and its door in the right one. */
+const wc = (sink, { width = 1000, height = 2100 } = {}) => JSON.stringify({ version: "1.0", "plan:Home": {
+  grid: { lines_x: [width], lines_y: [height] },
+  "room:WC": { x: [0, 1], y: [0, 1], type: "wc", "door:1": { wall: "right", offset: 600, width: 700, opening: "outward" }, toilet: { wall: "top", offset: (width - 100) / 2 - 190, width: 380 }, sink }
+} });
+
+test("a corner basin has a corner bath's outline, small, and fits a WC 900 mm wide", () => {
+  for (const shape of ["quadrant", "pentagon"]) for (const [corner, offset] of [["start", 0], ["end", 500]]) {
+    const source = wc({ ...BASIN, shape, corner, offset });
+    assert.deepEqual(found(source), [], `${shape} ${corner}`);
+    const basin = sinkOf(source);
+    assert.deepEqual([basin.depth, basin.corner, basin.unitCorner, basin.setInto], [400, { shape: shape.toUpperCase(), at: corner.toUpperCase() }, undefined, undefined]);
+    assert.equal(basin.outline.length, shape === "quadrant" ? 20 : 5);
+    const [aisle] = basin.clearance;
+    const across = Math.hypot(aisle.area[1].x - aisle.area[0].x, aisle.area[1].y - aisle.area[0].y);
+    assert.equal(aisle.depth, 700);
+    assert.ok(Math.abs(across - 400 * (shape === "quadrant" ? 0.7 : 0.55) * Math.SQRT2) < 0.1, `${across}`);
+  }
+});
+
+test("a corner basin needs room before it: across the corner, or straight out from one of its walls", () => {
+  const blocked = (size) => found(wc(BASIN, size)).filter((line) => /corner basin/.test(line) && /CLEARANCE_(BLOCKED|INTO_WALL)/.test(line) && /stand at it|in front of it/.test(line));
+  assert.deepEqual(blocked({ width: 900 }), []);
+  assert.equal(blocked({ width: 800, height: 1500 }).length > 0, true);
+});
+
+test("what a wrong corner basin is told", () => {
+  const says = (sink) => found(wc({ ...BASIN, ...sink })).filter((line) => /INVALID|MISSING_P|NOT_IN_CORNER|CONFLICT/.test(line));
+  assert.match(says({ width: 900 })[0], /"width" 900 mm is too large: .*250–700 mm along each wall.*leave "shape" out: "width":900,"corner":"start"\.$/);
+  assert.match(says({ depth: 200 })[0], /"depth" 200 mm is too small/);
+  assert.match(says({ corner: undefined })[0], /requires "corner", the end in the room's corner: write "corner":"start" or "corner":"end"\.$/);
+  assert.match(says({ shape: undefined })[0], /A corner sink's "width" 400 mm is too small.*A small hand basin in a corner has a shape too: "shape":"quadrant" or "shape":"pentagon"\.$/);
+  assert.match(says({ shape: "round" })[0], /"shape" must be rectangle, quadrant or pentagon/);
+  assert.match(says({ offset: 200 })[0], /SINK_NOT_IN_CORNER The corner basin in WC .*use "offset":0\. \("corner":"start" puts the corner at its left end\.\)$/);
+});
+
+test("turned and mirrored, corner cabinets and basins stay in their corners", () => {
+  for (const source of [kitchen({ ...CABINET, "cabinet:1": UNITS["cabinet:1"] }), wc(BASIN), wc({ ...BASIN, shape: "pentagon", width: 450, depth: 350 })]) {
+    const area = (plan) => plan.furniture.find((item) => item.outline).outline.reduce((sum, p, i, all) => sum + p.x * all[(i + 1) % all.length].y - all[(i + 1) % all.length].x * p.y, 0);
+    for (let turns = 0; turns < 4; turns += 1) for (const mirror of [false, true]) {
+      const turned = orientPlan(source, turns, mirror);
+      assert.deepEqual(found(turned).map((line) => line.split(" ")[1]), found(source).map((line) => line.split(" ")[1]), `${turns} ${mirror}`);
+      assert.ok(Math.abs(Math.abs(area(resolve(turned))) - Math.abs(area(resolve(source)))) < 1);
+    }
+  }
+});
+
+test("a corner basin's bowl keeps a rim on every side, however uneven the basin, and the tap stands behind it", () => {
+  for (const shape of ["QUADRANT", "PENTAGON"]) for (const width of [250, 400, 550, 700]) for (const depth of [250, 350, 400, 700]) {
+    const { outline, bowl, facing, tap } = cornerBasin(width, depth, shape, "START");
+    const inside = ({ a, d }) => Math.min(...outline.map((p, i) => { const q = outline[(i + 1) % outline.length]; return ((q.a - p.a) * (d - p.d) - (q.d - p.d) * (a - p.a)) / Math.hypot(q.a - p.a, q.d - p.d); }));
+    const edge = Array.from({ length: 72 }, (_, k) => {
+      const [x, y] = [bowl.rx * Math.cos(k * Math.PI / 36), bowl.ry * Math.sin(k * Math.PI / 36)];
+      return { a: bowl.a + x * facing.d + y * facing.a, d: bowl.d - x * facing.a + y * facing.d };
+    });
+    const label = `${shape} ${width} x ${depth}`;
+    assert.ok(Math.min(...edge.map(inside)) > Math.min(width, depth) * 0.08 - 0.01, label);
+    assert.ok(bowl.rx > Math.min(width, depth) * 0.2, label);
+    assert.ok(inside(tap) > 15 && Math.min(...edge.map((point) => Math.hypot(point.a - tap.a, point.d - tap.d))) > 15, `${label}: tap`);
+  }
 });

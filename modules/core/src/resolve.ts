@@ -41,7 +41,7 @@ import {
   STOVE_PADDING,
   STAIR_MIN_GOING
 } from "./defaults.js";
-import { CORNER_SINK_END, CORNER_SINK_MIN, cornerSink } from "./corner-sink.js";
+import { CORNER_UNIT_END, CORNER_UNIT_MIN, cornerUnit } from "./corner-unit.js";
 import { cornerFireplace, flueOf, localToPlan } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
 import type { ResolvedSelection } from "./options.js";
@@ -54,7 +54,7 @@ import { railedAcross } from "./open-edges.js";
 import { showerGeometry } from "./shower.js";
 import { tableGeometry } from "./table.js";
 import { ISLAND_SEATING_CLEARANCE, islandSeats } from "./island.js";
-import { bathGeometry, CORNER_BATH_CLEARANCE } from "./bath.js";
+import { bathGeometry, CORNER_BASIN, CORNER_BATH_CLEARANCE } from "./bath.js";
 import { COLUMN_SIZE, columnOutline } from "./column.js";
 import { RAILING_HEIGHT, SLAB_THICKNESS } from "./heights.js";
 import { carriesRoof, partitionThickness } from "./partition.js";
@@ -1808,7 +1808,7 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
     const tiers = benchTiers(definition.furnitureType, definition.tiers, room.roomType);
     const depth = definition.depth
       ? length(definition.depth, `${definition.furnitureType} DEPTH`, diagnostics)
-      : tableShape === "ROUND" || definition.corner || definition.sinkCorner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
+      : tableShape === "ROUND" || definition.corner || definition.unitCorner || definition.fireplace?.type === "CORNER" || ROUND_PLANTS.includes(definition.furnitureType) ? width : defaultDepth(definition.furnitureType, tiers, definition);
     // A round top is as deep as it is wide; an oval one is longer along its wall than it is deep.
     if (tableShape === "ROUND" && Math.abs(depth - width) > EPSILON) {
       report(diagnostics, "INVALID_PARAMETER", `A ROUND TABLE is WIDTH across both ways, but its DEPTH ${mmText(depth)} differs from its WIDTH ${mmText(width)}. Leave DEPTH out, or write SHAPE=OVAL for a table longer than it is deep.`, definition.location);
@@ -1826,9 +1826,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       report(diagnostics, "INVALID_PARAMETER", `A COT is at least ${mmText(COT_MIN_LENGTH)} long, and this one's longer side is ${mmText(Math.max(width, depth))}. Write WIDTH=1250mm with its long side on the wall, or WIDTH=700mm DEPTH=1250mm to stand it end-on.`, definition.location);
       continue;
     }
-    if (definition.sinkCorner && Math.min(width, depth) < CORNER_SINK_MIN - EPSILON) {
-      const written = width < CORNER_SINK_MIN - EPSILON ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`;
-      report(diagnostics, "INVALID_PARAMETER", `A corner sink's ${written} is too small: WIDTH runs along its wall from the corner and DEPTH along the other wall, and its ends are ${mmText(CORNER_SINK_END)} deep, as the units beside it are. Make WIDTH at least ${mmText(CORNER_SINK_MIN)}, usually 900mm, and leave DEPTH out to make it the same.`, definition.location);
+    const pieceKind = definition.furnitureType.toLowerCase();
+    if (definition.unitCorner && Math.min(width, depth) < CORNER_UNIT_MIN - EPSILON) {
+      const written = width < CORNER_UNIT_MIN - EPSILON ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`;
+      report(diagnostics, "INVALID_PARAMETER", `A corner ${pieceKind}'s ${written} is too small: WIDTH runs along its wall from the corner and DEPTH along the other wall, and its ends are ${mmText(CORNER_UNIT_END)} deep, as the units beside it are. Make WIDTH at least ${mmText(CORNER_UNIT_MIN)}, usually 900mm, and leave DEPTH out to make it the same.${pieceKind === "sink" ? " A small hand basin in a corner has a shape too: SHAPE=QUADRANT or SHAPE=PENTAGON." : ""}`, definition.location);
+      continue;
+    }
+    if (definition.furnitureType === "SINK" && definition.corner && (Math.min(width, depth) < CORNER_BASIN.min - EPSILON || Math.max(width, depth) > CORNER_BASIN.max + EPSILON)) {
+      const small = Math.min(width, depth) < CORNER_BASIN.min - EPSILON;
+      const wrong = small ? width < CORNER_BASIN.min - EPSILON : width > CORNER_BASIN.max + EPSILON;
+      report(diagnostics, "INVALID_PARAMETER", `A corner basin's ${wrong ? `WIDTH ${mmText(width)}` : `DEPTH ${mmText(depth)}`} is too ${small ? "small" : "large"}: a SINK SHAPE=${definition.corner.shape} is a hand basin, ${CORNER_BASIN.min}-${mmText(CORNER_BASIN.max)} along each wall, usually 400mm. ${small ? "Make it larger." : `Make it smaller, or for a sink between kitchen units in a corner leave SHAPE out: WIDTH=900 CORNER=${definition.corner.at}.`}`, definition.location);
       continue;
     }
     const footBench = definition.footBench ? { width: footBenchWidth(width), depth: FOOT_BENCH_DEPTH } : undefined;
@@ -2022,16 +2029,16 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       resolved.outline = geometry.outline.map(toPlan);
       const clearDepth = override ?? FIREPLACE_CLEARANCE;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
-    } else if (definition.sinkCorner) {
-      // A corner sink: its front across the corner, and the work aisle square in front of that.
-      resolved.sinkCorner = definition.sinkCorner;
-      const geometry = cornerSink(width, depth, definition.sinkCorner);
+    } else if (definition.unitCorner) {
+      // A corner cabinet or sink: its front across the corner, and the work aisle square in front of that.
+      resolved.unitCorner = definition.unitCorner;
+      const geometry = cornerUnit(width, depth, definition.unitCorner);
       const toPlan = localToPlan(resolved, geometry.mirrored);
       resolved.outline = geometry.outline.map(toPlan);
       const clearDepth = override ?? standardClearance;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
     } else if (definition.enclosure || definition.corner) {
-      // A shaped shower or a corner bath: its outline, and the activity space in front of its entry or its front only.
+      // A shaped shower, or a corner bath or basin: its outline, and the activity space in front of its entry or its front only.
       if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };
       if (definition.corner) resolved.corner = { ...definition.corner };
       const geometry = definition.enclosure
@@ -2047,8 +2054,10 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       };
       const shape = (definition.enclosure ?? definition.corner)!.shape;
       if (shape === "QUADRANT" || shape === "PENTAGON") resolved.outline = geometry.outline.map(toPlan);
-      const clearDepth = override ?? (definition.enclosure ? SHOWER_SHAPE_RULES[shape].depth : CORNER_BATH_CLEARANCE);
-      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+      const clearDepth = override ?? (definition.enclosure ? SHOWER_SHAPE_RULES[shape].depth : definition.furnitureType === "SINK" ? BASIN_CLEARANCE : CORNER_BATH_CLEARANCE);
+      // At a basin one stands before its front, no wider than it is.
+      const wide = definition.furnitureType === "SINK" && "across" in geometry ? [Math.min(CORNER_BATH_CLEARANCE, geometry.across)] : [];
+      resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth, ...wide).map(toPlan) }];
     } else {
       // A round piece, a table or a potted plant, stands on the floor inside its outline, not on its box's corners.
       const shape = tableShape ?? (definition.furnitureType === "PLANT" ? "ROUND" : undefined);

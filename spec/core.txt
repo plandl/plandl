@@ -40,8 +40,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
-"sink:<n>" ... "corner"?:"start|end"
-"shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
+"cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
+"shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
 "mirror:<n>" ... "tall"?:true
@@ -92,7 +92,7 @@ FURNITURE
 - Each piece keeps a clearance, floor in front of it that nothing else stands on and no wall cuts;
   clearances may overlap. Depths in mm: bed 600, cot 600, desk 900, cabinet 1000, wall_cabinet 0, sink 1000, fridge 1000, oven 1000, cooktop 1000, hood 0, mirror 0, sofa 600, armchair 600, tv_stand 1200, table 1100, island 1000, toilet 600, bidet 600, shower 700, bathtub 700, wardrobe 700, hooks 700, shoe_bench 600, washer 900, dishwasher 1000, lounger 600, bench 600, heater 500.
   Doors and openings keep a landing 800mm deep on each side. A window keeps 600mm in front free of tall
-  furniture (wardrobe, fridge, hooks); low furniture may stand there.
+  furniture (wardrobe, fridge, hooks).
   A double bed keeps it at the foot and both sides, a single bed or cot on one side, a table all round.
 - "nightstands":"both" adds a 450mm nightstand each side of a bed's headboard, beyond "width"; "foot_bench":true a bench
   across its foot. A table seats chairs front and back. A vanity desk is a dressing table; a bathroom vanity is a sink.
@@ -183,11 +183,11 @@ plandl spec [<section>] [--main | --all]   this core, one section, the main spec
 SECTIONS
 Load a section with plandl spec <section>, from plandl.org/spec/<section>.txt, or on the plandl.com MCP server with
 get_plandl_spec and its section.
-- syntax (5.7 KB): keys, nesting, values, every object and its parameters (in the core)
+- syntax (5.8 KB): keys, nesting, values, every object and its parameters (in the core)
 - grid (3.0 KB): the grid's lines and indices, gridlines, spaces as cells, names and labels
 - walls (6.6 KB): wall thicknesses, bearing lines, columns, partitions, a terrace's ground, "offset"
 - doors-windows (7.4 KB): doors of each type, openings, glass doors, windows, curtains
-- furniture (15.9 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
+- furniture (15.7 KB): each kind's parameters: beds, sofas, tables, islands, showers, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.4 KB): default walls; each furniture kind's standard depth and typical widths
 - clearances (8.5 KB): the floor each piece, door and window keeps free, and how it is counted
@@ -205,5 +205,5 @@ get_plandl_spec and its section.
 - changes (1.9 KB): a JSON Merge Patch of what changes
 - commands (3.5 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
-- checks (13.2 KB): every error, warning and advice by its code, but the add-ons'
-- sources (6.0 KB): the standards behind the sizes and rules
+- checks (13.4 KB): every error, warning and advice by its code, but the add-ons'
+- sources (6.1 KB): the standards behind the sizes and rules

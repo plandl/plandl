@@ -69,8 +69,8 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "desk:<n>" ... "type"?:"vanity"
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
-"sink:<n>" ... "corner"?:"start|end"
-"shower:<n>", "bathtub:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
+"cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
+"shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
 "mirror:<n>" ... "tall"?:true
@@ -398,9 +398,10 @@ FURNITURE
     "cooktop:1":{"wall":"top","offset":2000,"width":600},
     "island":{"wall":"top","offset":500,"padding":1600,"width":2400,"stools":"front"},
     "cooktop:2":{"wall":"top","offset":1400,"padding":1600,"width":600}
-- A sink with "corner":"start" or "end" stands across the room's corner at that end of its wall, a base unit between
-  the runs on both walls, set into no worktop. "width" runs from the corner along its wall and "depth", the same unless
-  written, along the other, each at least 750mm; its ends are 600mm deep. The units beside it start past it; in Kitchen:
+- A cabinet or sink with "corner":"start" or "end" stands across the room's corner at that end of its wall, a base
+  unit between the runs on both walls; neither is set into the other. "width" runs from the corner along its wall and
+  "depth", the same unless written, along the other, each at least 750mm; its ends are 600mm deep. The units
+  beside it start past it. In Kitchen:
     "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
     "cabinet":{"wall":"top","offset":900,"width":2300}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
@@ -413,18 +414,19 @@ FURNITURE
   "depth" is the rectangle round it; "depth" is "width" unless written, for an offset bath. In Bath:
     "bathtub:1":{"wall":"top","offset":0,"width":1400,"shape":"quadrant","corner":"start"},
     "bathtub:2":{"wall":"top","offset":1200,"width":1500,"depth":1000,"shape":"quadrant","corner":"end"}
+- A sink takes these shapes too, a corner hand basin, 250-700mm along each wall, 400mm in a small WC. In WC:
+    "sink":{"wall":"bottom","offset":0,"width":400,"shape":"quadrant","corner":"start"}
 - A toilet with "type":"squat" is a squat pan (an Asian or Turkish toilet) set in the floor, its hooded end toward the
   wall, with a footrest on each side and a flush cistern high on the wall; "seated", the default, is a toilet with a
   seat. "width" is the pan's, about 450mm; "depth", as for a seated toilet 700mm, takes the pan and the drain and pipe
   behind it. Either is the toilet a WC needs. The floor kept clear is 800mm wide, centred on the pan, from the wall
-  to 500mm in front of it, 1.2m deep in all, for knees and elbows beside the pan and heels past it. In WC:
+  to 500mm in front of it. In WC:
     "toilet":{"wall":"top","offset":175,"width":450,"type":"squat"}
 - A bidet is a ceramic bidet on its own foot, its tap at the back and its rim 400mm up, usually beside the toilet.
   "type":"wall_hung" hangs it on its wall, 100mm clear of the floor; "floor_standing" is the default. "width" is
-  about 360mm; "depth", unless written, is 570mm, or 540mm for a wall-hung one. A wall-hung toilet stands out from its
-  wall on a box with its cistern and flush button, which the toilet's 700mm has room for. A bidet needs no box;
-  "boxed":true puts one behind a wall-hung bidet to line it up with the toilet, 150mm deep, 540mm wide and
-  840mm high. "depth" counts the box and is then 690mm. Both kinds keep the same floor clear, and neither is the
+  about 360mm; "depth", unless written, is 570mm, or 540mm for a wall-hung one.
+  "boxed":true puts a box behind a wall-hung bidet, like a wall-hung toilet's, to line the two up, 150mm deep,
+  540mm wide and 840mm high. "depth" counts the box and is then 690mm. Both kinds keep the same floor clear, and neither is the
   toilet a WC needs. In Bath, then in Ensuite:
     "bidet":{"wall":"top","offset":1830,"width":360},
     "toilet":{"wall":"top","offset":2450,"width":500}

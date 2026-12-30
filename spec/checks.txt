@@ -72,7 +72,8 @@ which check --strict never fails on:
   WARDROBE_WALL_GAP       a wardrobe stops less than 150mm short of a wall at one end, leaving a slot too narrow to use
   SHOWER_NOT_IN_CORNER    a "quadrant", "pentagon" or "corner" shower does not stand in a room corner, with its back and its corner end against walls
   BATH_NOT_IN_CORNER      a "quadrant" or "pentagon" bath does not stand in a room corner, with its back and its corner end against walls
-  SINK_NOT_IN_CORNER      a "corner" sink does not stand in a room corner, with its back and its corner end against walls
+  CABINET_NOT_IN_CORNER   a "corner" cabinet does not stand in a room corner, with its back and its corner end against walls
+  SINK_NOT_IN_CORNER      a "corner" sink or basin does not stand in a room corner, with its back and its corner end against walls
   DOOR_OVER_DROP          a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it
   SLIDING_DOOR_NO_WALL    a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way
   SLIDING_DOOR_BLOCKED    furniture or a partition stands or hangs within 60mm of the wall where a sliding door's leaf runs
