@@ -398,6 +398,19 @@ function mm(value: number): string {
   return `${Math.round(value)}mm`;
 }
 
+/** A size a whole number of mm short of what it needs: less than half a mm is rounding. */
+const HALF_MM = 0.5;
+
+/** A size that is less than `least`, in words that show it: to the mm, rounded down, where m() would name `least` itself. */
+function under(value: number, least: number): string {
+  return m(value) === m(least) ? mm(Math.min(Math.round(value), Math.ceil(least) - 1)) : m(value);
+}
+
+/** The same for an area. */
+function sqmUnder(value: number, least: number): string {
+  return sqm(value) === sqm(least) ? `${Number((Math.floor(value / 1e4) / 100).toFixed(2))} m²` : sqm(value);
+}
+
 function sqm(value: number): string {
   return `${Number((value / 1e6).toFixed(2))} m²`;
 }
@@ -1915,16 +1928,16 @@ function checkRooms(plan: ResolvedPlan): HallDoor[] {
     const area = (room.compound === room.name ? room.area : parts.reduce((sum, part) => sum + areaOf(part), 0)) - low;
     const width = narrowSide(plan, room, parts);
     const problems: string[] = [];
-    if (whole && area + EPSILON < minimum.area) problems.push(`it has ${sqm(area)}${low > 0 ? `, without the ${sqm(low)} under the stair less than ${mm(HEADROOM_SEATED)} high,` : ""} (at least ${sqm(minimum.area)})`);
-    if (width !== undefined && width + EPSILON < minimum.width) problems.push(`it is ${m(width)} wide (at least ${m(minimum.width)})`);
+    if (whole && area + EPSILON < minimum.area) problems.push(`it has ${sqmUnder(area, minimum.area)}${low > 0 ? `, without the ${sqm(low)} under the stair less than ${mm(HEADROOM_SEATED)} high,` : ""} (at least ${sqm(minimum.area)})`);
+    if (width !== undefined && width + HALF_MM < minimum.width) problems.push(`it is ${under(width, minimum.width)} wide (at least ${m(minimum.width)})`);
     const long = room.innerDimensions ? Math.max(...room.innerDimensions) : undefined;
-    if (whole && minimum.length !== undefined && long !== undefined && long + EPSILON < minimum.length) problems.push(`it is ${m(long)} long (at least ${m(minimum.length)})`);
+    if (whole && minimum.length !== undefined && long !== undefined && long + HALF_MM < minimum.length) problems.push(`it is ${under(long, minimum.length)} long (at least ${m(minimum.length)})`);
     if (problems.length > 0) {
       warn(plan, "ROOM_TOO_SMALL", `${index.label(room.name)} is too small for ${withArticle(ROOM_WORDS[room.roomType])}: ${problems.join(" and ")}.`, room.location);
       continue;
     }
-    if (room.roomType === "BATHROOM" && width !== undefined && width + EPSILON < BATHROOM_USUAL_WIDTH) {
-      warn(plan, "BATHROOM_NARROW", `${index.label(room.name)} is ${m(width)} wide, narrower than the usual ${m(BATHROOM_USUAL_WIDTH)}. It works with the toilet and the shower or bath at opposite ends and the basin between them; or make it ${mm(Math.ceil((BATHROOM_USUAL_WIDTH - width) / 10 - 1e-6) * 10)} wider.`, room.location);
+    if (room.roomType === "BATHROOM" && width !== undefined && width + HALF_MM < BATHROOM_USUAL_WIDTH) {
+      warn(plan, "BATHROOM_NARROW", `${index.label(room.name)} is ${under(width, BATHROOM_USUAL_WIDTH)} wide, narrower than the usual ${m(BATHROOM_USUAL_WIDTH)}. It works with the toilet and the shower or bath at opposite ends and the basin between them; or make it ${mm(Math.ceil((BATHROOM_USUAL_WIDTH - width) / 10 - 1e-6) * 10)} wider.`, room.location);
       continue;
     }
     // A double bedroom by the UK's standard: advice, as doubles of 10-11 m² are common elsewhere.
@@ -1932,7 +1945,7 @@ function checkRooms(plan: ResolvedPlan): HallDoor[] {
     const double = BEDROOM_SIZES.double;
     const short = [
       ...(whole && area + EPSILON < double.area ? [`it has ${sqm(area)}`] : []),
-      ...(width !== undefined && width + EPSILON < double.width ? [`it is ${m(width)} wide`] : [])
+      ...(width !== undefined && width + HALF_MM < double.width ? [`it is ${under(width, double.width)} wide`] : [])
     ];
     if (short.length === 0) continue;
     warn(
@@ -4957,7 +4970,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
         }
       }
       if (flight.part !== "BOTTOM") continue;
-      if (flight.going + EPSILON < STAIR_MIN_GOING) {
+      if (flight.going + HALF_MM < STAIR_MIN_GOING) {
         const needed = STAIR_MIN_GOING * straightTreads(flight);
         const turn = flight.shape === "SPIRAL" ? " between its platforms" : flight.shape === "STRAIGHT" ? "" : flight.winders > 0 ? ` plus ${flight.winders} winders`
           : flight.shape === "C" ? " plus two landings" : " plus a landing";
@@ -4971,10 +4984,10 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           stair.location
         );
       }
-      if (flight.width + EPSILON < STAIR_MIN_WIDTH) {
-        const what = flight.shape === "SPIRAL" ? `The spiral has ${m(flight.width)} from the centre post to the edge. Increase both spans of the square` : flight.shape === "STRAIGHT" ? `${stair.name} is ${m(flight.width)} wide between its walls`
-          : flight.shape === "U" ? `Each flight of ${stair.name} is ${m(flight.width)} wide, half its clear width`
-          : `Each flight of ${stair.name} is ${m(flight.width)} wide (WIDTH)`;
+      if (flight.width + HALF_MM < STAIR_MIN_WIDTH) {
+        const what = flight.shape === "SPIRAL" ? `The spiral has ${under(flight.width, STAIR_MIN_WIDTH)} from the centre post to the edge. Increase both spans of the square` : flight.shape === "STRAIGHT" ? `${stair.name} is ${under(flight.width, STAIR_MIN_WIDTH)} wide between its walls`
+          : flight.shape === "U" ? `Each flight of ${stair.name} is ${under(flight.width, STAIR_MIN_WIDTH)} wide, half its clear width`
+          : `Each flight of ${stair.name} is ${under(flight.width, STAIR_MIN_WIDTH)} wide (WIDTH)`;
         warn(plan, "STAIR_TOO_NARROW", `${what}, and a stair needs at least ${m(STAIR_MIN_WIDTH)}.`, stair.location);
       } else {
         // The wall of a room under the flight beside it stands half in the first flight, which starts on the floor. A later
@@ -4999,7 +5012,7 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
           const room = index.label(index.root(acrossWall(beside.wall, (name) => name === stair.name)[0]!)!.name);
           const short = STAIR_MIN_WIDTH - beside.clear;
           const wider = flight.shape === "U" ? `Make ${stair.name} ${mm(Math.ceil(2 * short / 10) * 10)} wider` : `Move that wall ${mm(Math.ceil(short / 10) * 10)} away from that flight`;
-          warn(plan, "STAIR_TOO_NARROW", `The ${["first", "second", "third"][beside.number - 1]} flight of ${stair.name} is ${m(beside.clear)} wide between its wall and the wall of ${room}, which stands beside it on the stair's cells; a stair needs at least ${m(STAIR_MIN_WIDTH)}. ${wider}, or take ${room} off the stair.`, stair.location);
+          warn(plan, "STAIR_TOO_NARROW", `The ${["first", "second", "third"][beside.number - 1]} flight of ${stair.name} is ${under(beside.clear, STAIR_MIN_WIDTH)} wide between its wall and the wall of ${room}, which stands beside it on the stair's cells; a stair needs at least ${m(STAIR_MIN_WIDTH)}. ${wider}, or take ${room} off the stair.`, stair.location);
         }
       }
     }

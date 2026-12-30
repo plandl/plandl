@@ -102,3 +102,26 @@ test("a home with no bathroom, WC or toilet at all is told so, once", () => {
   assert.deepEqual(codes(home({ bedrooms: 1, baths: [], kitchen: "" })), ["NO_BATHROOM"]);
   assert.deepEqual(codes(home({ bedrooms: 0, baths: [], kitchen: "" })), []);
 });
+
+test("a size a little short of its minimum is told to the millimetre, never as the minimum itself", () => {
+  const width = (mm) => {
+    const parsed = parseLines(plan(`GRID LINES_X=[${mm + 100}mm] LINES_Y=[5m]`, "ROOM NAME=Bed TYPE=BEDROOM X=[0,1] Y=[0,1]", "DOOR BETWEEN=[OUTSIDE,Bed] SIDE=BOTTOM WIDTH=900mm"));
+    return resolvePlan(parsed.document, parsed.diagnostics).diagnostics.filter(({ code }) => code === "ROOM_TOO_SMALL").map(({ message }) => message);
+  };
+  assert.match(width(2147)[0], /it is 2147mm wide \(at least 2\.15m\)/);
+  assert.match(width(2149)[0], /it is 2149mm wide/);
+  assert.match(width(2100)[0], /it is 2\.1m wide/);
+  assert.deepEqual(width(2150), []);
+});
+
+test("a stair's tread less than half a millimetre short is rounding", () => {
+  const steep = (length) => {
+    const parsed = parseLines(plan(`STOREY NAME=Ground HEIGHT=2.8m`, `GRID LINES_X=[2m,6m] LINES_Y=[${length + 100}mm,6m]`, "STAIR NAME=Up X=[0,1] Y=[0,1] UP=TOP", "ROOM NAME=Hall X=[1,2] Y=[0,2]", "ROOM NAME=Store X=[0,1] Y=[1,2]",
+      "STOREY NAME=Upper HEIGHT=2.8m", "ROOM NAME=Landing X=[0,2] Y=[1,2]", "ROOM NAME=Room X=[1,2] Y=[0,1]"));
+    return resolvePlan(parsed.document, parsed.diagnostics).diagnostics.filter(({ code }) => code === "STAIR_TOO_STEEP").map(({ message }) => /treads are (\d+)mm deep/.exec(message)[1]);
+  };
+  // 14 risers and 13 treads of 220mm: 2860mm.
+  assert.deepEqual(steep(2860), []);
+  assert.deepEqual(steep(2855), []);
+  assert.deepEqual(steep(2850), ["219"]);
+});
