@@ -243,5 +243,5 @@ test("BIDET is in the spec's core, its furniture section, the clearances and the
   assert.match(specSection("furniture").text, /unless written, is 570mm, or 540mm for a wall-hung one/);
   assert.match(specSection("furniture").text, /least 220mm from a side wall and from the toilet, basin or bath beside it/);
   assert.match(specSection("clearances").text, /bidet +600mm +in front and beside it, 800mm wide/);
-  assert.match(PLANDL_GUIDE, /^- Bidets: .*A floor-standing one .*Duravit.*A wall-hung one .*Duravit.*NKBA/m);
+  assert.match(PLANDL_GUIDE, /^- Bidets: .*A floor-standing one .*Duravit.*a wall-hung one .*Duravit.*NKBA/m);
 });

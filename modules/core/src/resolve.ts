@@ -42,6 +42,7 @@ import {
   STAIR_MIN_GOING
 } from "./defaults.js";
 import { CORNER_UNIT_END, CORNER_UNIT_MIN, cornerUnit } from "./corner-unit.js";
+import { cutEndsClearance, cutEndsOutline } from "./cut-ends.js";
 import { bodyParts, CORNER_DESK, DESK_RETURN_DEPTH, DESK_SEAT_MIN, deskGeometry } from "./desk.js";
 import { cornerFireplace, flueOf, localToPlan } from "./fireplace.js";
 import { applySelection, checkedSelections, defaultSelection, describePicked, hasOptions, normalizeSelection, optionSetup, pickedBeyond, recordSelections } from "./options.js";
@@ -2073,6 +2074,14 @@ function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], contex
       resolved.outline = geometry.outline.map(toPlan);
       const clearDepth = override ?? standardClearance;
       resolved.clearance = clearDepth === 0 ? [] : [{ where: "FRONT", depth: clearDepth, area: geometry.clearance(clearDepth).map(toPlan) }];
+    } else if (definition.cutEnds) {
+      // A wardrobe or a cabinet with an end cut: its real floor, and the floor in front of it and of an angled end.
+      resolved.cutEnds = { ...definition.cutEnds };
+      resolved.outline = cutEndsOutline(resolved, definition.cutEnds);
+      resolved.clearance = override === 0 ? [] : [
+        ...furnitureClearance(resolved, standardClearance, override, freeWall),
+        ...cutEndsClearance(resolved, definition.cutEnds, override ?? standardClearance, freeWall)
+      ];
     } else if (definition.enclosure || definition.corner) {
       // A shaped shower, or a corner bath or basin: its outline, and the activity space in front of its entry or its front only.
       if (definition.enclosure) resolved.enclosure = { ...definition.enclosure };

@@ -379,6 +379,10 @@ export interface Desktop {
   curved?: true;
 }
 
+/** An end of a WARDROBE or a CABINET with its front corner taken off: ANGLED straight across, a door on it, or ROUNDED, open shelves. */
+export type CutEnd = "ANGLED" | "ROUNDED";
+export type CutEnds = Partial<Record<FurnitureEnd, CutEnd>>;
+
 export interface FurnitureDefinition extends DefinitionBase {
   kind: "furniture";
   furnitureType: FurnitureType;
@@ -420,6 +424,8 @@ export interface FurnitureDefinition extends DefinitionBase {
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
   unitCorner?: FurnitureEnd;
+  /** WARDROBE or CABINET ANGLED and ROUNDED: the ends cut. Omitted for a rectangular one. */
+  cutEnds?: CutEnds;
   /** POOL STEPS=START|END: entry steps across that end. Without it the pool has a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT TYPE, as written; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */
@@ -1120,14 +1126,14 @@ export interface ResolvedClearance {
   /**
    * Furniture: FRONT (away from its wall), BACK (between it and its wall), START and END (beyond the low and high
    * OFFSET end of its WIDTH), and the corners between two of them, such as FRONT_END: the front clearance carried on
-   * past the high-OFFSET end. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
+   * past the high-OFFSET end, or for a WARDROBE or CABINET with that end ANGLED, in front of the cut. Doors, openings and windows: FRONT is the named room's side, BACK the other side.
    */
   where: "FRONT" | "BACK" | "START" | "END" | "FRONT_START" | "FRONT_END" | "BACK_START" | "BACK_END";
   /** How far it reaches from the item or the wall face, mm; for a corner, as far as the front or back clearance. */
   depth: number;
   /**
    * A rectangle: the edge it starts from first (area[0], area[1]), then the far edge. A corner starts from the edge
-   * it shares with the end clearance beside it.
+   * it shares with the end clearance beside it, an angled end's from the cut.
    */
   area: Point[];
 }
@@ -1191,6 +1197,8 @@ export interface ResolvedFurniture {
   corner?: { shape: BathShape; at: FurnitureEnd };
   /** CABINET or SINK CORNER=START|END: a corner unit, and the end it stands in the corner at. Omitted for a straight one. */
   unitCorner?: FurnitureEnd;
+  /** WARDROBE or CABINET ANGLED and ROUNDED: the ends cut (cutEndsGeometry draws them). Omitted for a rectangular one. */
+  cutEnds?: CutEnds;
   /** POOL: the end with entry steps; omitted for a pool entered by a ladder. */
   steps?: FurnitureEnd;
   /** TREE, BUSH or PLANT: its TYPE; omitted for the default, DECIDUOUS or for a PLANT LEAFY. */

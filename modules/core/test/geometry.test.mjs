@@ -14,7 +14,7 @@ const NAMES = `
   ROOF_OVERHANG SLAB_THICKNESS SLIDING_DOOR_REACH SQUAT_TOILET STAIR_DEPTH STAIR_RAILING_HEIGHT STOOL_SEAT_HEIGHT
   STOOL_SIZE TABLE_FLOWERS_HEIGHT TREE_FORMS TREE_TRUNK VANITY_DESK WALL_CABINET_BOTTOM WALL_HUNG anticlockwise
   area attachedParts atticProfile band bathGeometry benchTierLayout bidetFrame bidetGeometry clipConvex convexPieces
-  cooktopGlass cooktopZones cornerBasin cornerFireplace cornerUnit defaultPitch deskGeometry doorFrame doorLeafWidth edgeWithoutPartitions
+  cooktopGlass cooktopZones cornerBasin cornerFireplace cornerUnit cutEndsGeometry defaultPitch deskGeometry doorFrame doorLeafWidth edgeWithoutPartitions
   enclosedCourtyards facingBox flightRailings flightsAcross freeDepth furnitureHeight gableHead givenUp glassSpans
   groundBank groundCuts groundHoles groundOver groundPits isDiagonal islandStools joinedTerraces leftAtEnd
   lowCeilings lowestOver occupiedFloor offsetRings offsetRingsWithSources openCorners openEdges openingHeights

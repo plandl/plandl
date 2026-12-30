@@ -70,6 +70,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
+"wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -412,6 +413,10 @@ FURNITURE
   beside it start past it. In Kitchen:
     "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
     "cabinet":{"wall":"top","offset":900,"width":2300}
+- A wardrobe or a cabinet by a door may have its end cut back, so the door's leaf and people get past: "angled":"start",
+  "end" or "both" cuts the front corner of that end off at 45 degrees, half the depth each way, with a door on the cut;
+  "rounded" rounds it as much, with open shelves. Each end is cut one way, and a "corner" cabinet at none. In Bedroom:
+    "wardrobe":{"wall":"right","offset":0,"width":1800,"angled":"end"}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
   "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
   room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less

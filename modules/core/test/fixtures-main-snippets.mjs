@@ -84,6 +84,7 @@ export const MAIN_SNIPPETS = {
   '"desk:1":{"wall":"top","offset":0,"width":1600,"corner":"start","return":1400},': (members) => plan(room("Study", 3600, 3800, {
     type: "office", "door:1": door("bottom", 200, 900), "window:1": door("right", 1500, 1200), ...members
   })),
+  '"wardrobe":{"wall":"right","offset":0,"width":1800,"angled":"end"}': (members) => plan(room("Bedroom", 3500, 4000, { "door:1": door("bottom", 200, 900), "window:1": door("top", 800, 1500), ...members })),
   '"desk":{"wall":"top","offset":3200,"width":1000,"type":"vanity"}': (members) => plan(room("Bedroom", 5000, 4000, {
     type: "bedroom",
     "door:1": door("bottom", 200, 900),

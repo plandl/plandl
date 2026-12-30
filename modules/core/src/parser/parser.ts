@@ -175,9 +175,10 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "OPENING") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "DOOR") return { explicit: ["WALL", "OFFSET", "BETWEEN", "SIDE", "AT", "WIDTH", "HINGE", "OPENING", "TYPE", "SLIDE", "LEAVES", "GLASS", "ENTRANCE", "STEPS", "CLEARANCE"], inferred: PASSAGE_INFERENCE };
   if (command === "BED") return { explicit: [...FURNITURE_FIELDS, "NIGHTSTANDS", "FOOT_BENCH"], inferred: ["DEPTH"] };
+  if (command === "WARDROBE") return { explicit: [...FURNITURE_FIELDS, "ANGLED", "ROUNDED"], inferred: ["DEPTH"] };
   if (command === "TABLE") return { explicit: [...FURNITURE_FIELDS, "CHAIRS", "SHAPE", "TYPE", "FLOWERS"], inferred: ["DEPTH"] };
   if (command === "DESK") return { explicit: [...FURNITURE_FIELDS, "TYPE", "SHAPE", "CORNER", "RETURN"], inferred: ["DEPTH"] };
-  if (command === "CABINET") return { explicit: [...FURNITURE_FIELDS, "CORNER"], inferred: ["DEPTH"] };
+  if (command === "CABINET") return { explicit: [...FURNITURE_FIELDS, "CORNER", "ANGLED", "ROUNDED"], inferred: ["DEPTH"] };
   if (command === "SINK") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER"], inferred: ["DEPTH"] };
   if (command === "SOFA") return { explicit: [...FURNITURE_FIELDS, "CORNER", "CHAISE", "RETURN"], inferred: ["DEPTH"] };
   if (command === "SHOWER") return { explicit: [...FURNITURE_FIELDS, "SHAPE", "CORNER", "ENTRY"], inferred: ["DEPTH"] };
@@ -1317,6 +1318,25 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (at !== "START" && at !== "END") invalid(shape, "START or END, the end of the sofa it stands at");
     else wing = { shape, at };
   }
+  // WARDROBE and CABINET ANGLED and ROUNDED=START|END|BOTH: ends with their front corner taken off, each cut one way.
+  let cutEnds: FurnitureDefinition["cutEnds"];
+  for (const cut of ["ANGLED", "ROUNDED"] as const) {
+    if (fields[cut] === undefined) continue;
+    const at = stringValue(fields[cut]);
+    const piece = keyword.toLowerCase();
+    if (at !== "START" && at !== "END" && at !== "BOTH") {
+      invalid(cut, `START, END or BOTH, the ends of the ${piece} ${cut === "ANGLED" ? "cut off at an angle" : "rounded off, with open shelves"}`);
+      continue;
+    }
+    if (unitCorner) {
+      parser.error("CONFLICTING_PARAMETERS", `A corner ${piece}'s front is cut across the room's corner already, so it takes no ${cut}. Remove ${cut}, or remove CORNER=${unitCorner} for a ${piece} along its wall.`, keywordToken);
+      continue;
+    }
+    for (const end of at === "BOTH" ? ["START", "END"] as const : [at]) {
+      if (cutEnds?.[end]) parser.error("CONFLICTING_PARAMETERS", `ANGLED and ROUNDED both name ${end}, and an end of a ${piece} is cut one way. Write ${end} in one of them only.`, keywordToken);
+      else cutEnds = { ...cutEnds, [end]: cut };
+    }
+  }
   // FIREPLACE CORNER=START|END: in the corner at that end of its wall; TYPE=FREESTANDING: a metal stove off the wall.
   let fireplace: FurnitureDefinition["fireplace"];
   if (keyword === "FIREPLACE") {
@@ -1421,6 +1441,7 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     enclosure,
     ...(corner ? { corner } : {}),
     ...(unitCorner ? { unitCorner } : {}),
+    ...(cutEnds ? { cutEnds } : {}),
     ...(steps === "START" || steps === "END" ? { steps } : {}),
     ...((ROUND_PLANTS as readonly string[]).includes(keyword) && plantType && plantType !== (keyword === "PLANT" ? "LEAFY" : "DECIDUOUS") ? { plantType: plantType as FurnitureDefinition["plantType"] } : {}),
     ...(toiletType === "SQUAT" ? { toiletType: "SQUAT" as const } : {}),

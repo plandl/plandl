@@ -86,6 +86,7 @@ import { BASIN_SOURCE, BATH_SOURCE, CORNER_BASIN } from "./bath.js";
 import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { CORNER_UNIT_END, CORNER_UNIT_MIN, CORNER_UNIT_SOURCE } from "./corner-unit.js";
+import { CUT_ENDS_SOURCE } from "./cut-ends.js";
 import { CORNER_DESK, DESK_RETURN_DEPTH, DESK_SEAT_MIN, DESK_SOURCE } from "./desk.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
@@ -279,6 +280,7 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
 "table:<n>" ... "shape"?:"rectangle|round|oval","chairs"?:["front|back|start|end",...] | "type"?:"coffee"
 "sofa:<n>" ... "corner"?:"start|end" | "chaise"?:"start|end","return"?:length
 "cabinet:<n>", "sink:<n>" ... "corner"?:"start|end"
+"wardrobe:<n>", "cabinet:<n>" ... "angled"|"rounded"?:"start|end|both"
 "shower:<n>", "bathtub:<n>", "sink:<n>" ... "shape"?:"quadrant|pentagon","corner":"start|end"
 "shower:<n>" ... "shape"?:"corner_entry","corner":"start|end" | "walk_in","entry":"start|end"
 "island:<n>" ... "stools"?:"front|back","seats"?:n
@@ -621,6 +623,10 @@ Doors, openings, windows and furniture take "clearance"?:length. A door, either 
   beside it start past it. In Kitchen:
     "sink":{"wall":"top","offset":0,"width":900,"corner":"start"},
     "cabinet":{"wall":"top","offset":900,"width":2300}
+- A wardrobe or a cabinet by a door may have its end cut back, so the door's leaf and people get past: "angled":"start",
+  "end" or "both" cuts the front corner of that end off at 45 degrees, half the depth each way, with a door on the cut;
+  "rounded" rounds it as much, with open shelves. Each end is cut one way, and a "corner" cabinet at none. In Bedroom:
+    "wardrobe":{"wall":"right","offset":0,"width":1800,"angled":"end"}
 - A shower without a shape is a tray with its door along the front. "shape":"quadrant" (a curved door),
   "pentagon" (a door on the diagonal) and "corner_entry" (two sliding doors meeting at the outer corner) stand in a
   room corner, entered across it: "corner" is the end in it, so write offset 0 for "start", or the wall's length less
@@ -699,11 +705,11 @@ const GUIDE = {
    of cells; add lines where room sizes differ.
 3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
-5. Run plandl check and fix every warning. Run plandl infer to read areas and access in the plan.
-6. Run plandl png and look at the image: proportions, door swings, furniture. Edit and check again.
+5. Run plandl check and fix every warning. Run plandl infer to read areas and access.
+6. Run plandl png and look: proportions, door swings, furniture. Edit and check again.
 To change a plan, write only a patch (section changes).
-For a house with several storeys, plan the ground storey first, place the stair where it is free on both storeys,
-then write the upper storey over the rooms below, starting with a landing at the head of the stair.
+With storeys, plan the ground storey first, place the stair where it is free on both,
+then write the upper one over the rooms below, starting with a landing at the stair's head.
 Every diagnostic gives its line, column and JSON Pointer and what to change, with numbers. Fix errors first.`,
 
   changes: `CHANGING A PLAN
@@ -904,6 +910,7 @@ ${clearanceTable(MAIN_FURNITURE)}
 - A shaped shower keeps a smaller activity space in front of its entry instead of a strip along its whole front
   (width x depth; "clearance" sets the depth). ${SHOWER_SHAPE_SOURCE}.
 ${showerTable}
+- An "angled" end keeps its piece's clearance before the cut too, unless a wall stands nearer that end.
 - Where two sides that meet at a corner both have a clearance, the corner between them is clear too, as deep as
   both, measured straight to the item: round the foot of a double bed, but not at a table's corners.
 - A table's sides with chairs keep ${FURNITURE_CLEARANCES.TABLE.depth}mm; its sides without keep a ${FURNITURE_CLEARANCES.TABLE.walkway}mm walkway, or nothing
@@ -982,6 +989,7 @@ plandl.org/spec/checks.txt).`,
 - Kitchen islands: ${jsonTerms(ISLAND_SOURCE)}.
 - Cooktops: ${jsonTerms(COOKTOP_SOURCE)}.
 - Corner units: ${CORNER_UNIT_SOURCE}.
+- Angled ends: ${CUT_ENDS_SOURCE}.
 - Corner basins: ${BASIN_SOURCE}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
 - Columns: ${jsonTerms(COLUMN_SOURCE)}.
@@ -1093,9 +1101,9 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.gridRooms, LANGUAGE.names]),
   section("walls", "Walls and wall coordinates", "wall thicknesses, bearing lines, columns, partitions, a terrace's ground, \"offset\"",
     [LANGUAGE.walls, LANGUAGE.partitions, LANGUAGE.wallCoordinates], [GUIDE.columns, GUIDE.partitions]),
-  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, glass doors, windows, curtains",
+  section("doors-windows", "Doors, openings and windows", "doors of each type, openings, windows, curtains",
     [LANGUAGE.doors], [GUIDE.doors]),
-  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, islands, showers, kitchens",
+  section("furniture", "Furniture", "each kind's parameters: beds, sofas, tables, kitchens",
     [LANGUAGE.furniture], [GUIDE.furniture]),
   section("room-types", "Room types", "\"type\" and each type's rules: windows, fixtures, least sizes, access",
     [LANGUAGE.roomTypes], [GUIDE.roomTypes]),
@@ -1111,7 +1119,7 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [LANGUAGE.storeys], [GUIDE.stairs], ["basements", "openStairs"]),
   section("roofs", "Roofs, covered terraces, outside steps, railings and walls", "pitch, gables, attics, covered terraces, outside steps, railings, walls",
     [], [], ["roofs", "coveredTerraces", "terraceEdges"]),
-  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; as an add-on, garages and cars (carports and pools: sites)",
+  section("carports-garages-saunas-pools", "Garages and saunas", "saunas; add-on: garages and cars (carports, pools: sites)",
     [LANGUAGE.saunas], [GUIDE.saunas], ["cars"]),
   section("fireplaces-chimneys", "Fireplaces, chimneys and vent channels", "fireplaces, stoves, chimneys and vent channels",
     [], [], ["fireplaces"]),

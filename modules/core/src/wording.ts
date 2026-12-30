@@ -78,6 +78,7 @@ export function pieceWord(item: ResolvedFurniture): string {
   if (item.enclosure) return item.enclosure.shape === "WALK_IN" ? "walk-in shower" : "corner shower";
   if (item.corner) return item.type === "SINK" ? "corner basin" : "corner bathtub";
   if (item.unitCorner) return item.type === "SINK" ? "corner sink" : "corner cabinet";
+  if (item.cutEnds) return `${Object.values(item.cutEnds).includes("ANGLED") ? "angled-end" : "rounded-end"} ${word}`;
   if (isCoffeeTable(item)) return "coffee table";
   if (item.shape) return `${item.shape.toLowerCase()} table`;
   if (item.desktop) return `${item.desktop.curved ? "curved " : ""}${item.deskType ? "vanity desk" : !item.desktop.at ? "desk" : item.desktop.reach === undefined ? "corner desk" : "L-shaped desk"}`;

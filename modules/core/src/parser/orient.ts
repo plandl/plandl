@@ -217,10 +217,10 @@ function wallLength(plan: ResolvedPlan, room: string, side: WallName, storey: st
   return space?.wallLengths?.[side];
 }
 
-/** Ends named by NIGHTSTANDS, the CORNER of a sofa, a desk, a sink, a fireplace, a shower or a bath, a sofa's CHAISE, a walk-in
- * shower's ENTRY, a POOL's STEPS and a table's CHAIRS, each now the other one. */
+/** Ends named by NIGHTSTANDS, the CORNER of a sofa, a desk, a sink, a fireplace, a shower or a bath, a sofa's CHAISE,
+ * an ANGLED or ROUNDED wardrobe or cabinet, a walk-in shower's ENTRY, a POOL's STEPS and a table's CHAIRS, each now the other one. */
 function swapEnds(line: Line): void {
-  for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "ENTRY", "STEPS"]) {
+  for (const key of ["NIGHTSTANDS", "CORNER", "CHAISE", "ANGLED", "ROUNDED", "ENTRY", "STEPS"]) {
     const end = line.get(key);
     if (end && OTHER_END[end]) line.set(key, OTHER_END[end]!);
   }

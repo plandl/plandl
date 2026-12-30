@@ -5,6 +5,7 @@
 import { acrossWall, wallFrom, wallRooms } from "./stacked-stairs.js";
 import { describeColumn } from "./column.js";
 import { CORNER_UNIT_END, cornerUnitWall } from "./corner-unit.js";
+import { cutEndsGeometry, cutEndsOutline } from "./cut-ends.js";
 import { chimneyOf, describeShaft } from "./fireplace.js";
 import { clearsWindow, describePartition, gapsPast, LOW_PARTITION, PARTITION_WAY, partitionBox, partsOfFloor, runsOut, standsAsWall } from "./partition.js";
 import { leastStackWidth, shaftStacks } from "./shafts.js";
@@ -21,7 +22,7 @@ import type { Names } from "./wording.js";
 import { backSide, endAsDrawn, isAngled, turnFootprint, turnVector, wallAxes } from "./turn.js";
 import { outward, tableGeometry } from "./table.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_STOOL_SPACING, islandStools, STOOL_SIZE } from "./island.js";
-import { boxIn, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
+import { boxIn, cutInto, COOKTOP_BEHIND, COOKTOP_LANDING, cooktopGlass, facingBox, WORKTOP_INSETS, WORKTOP_RUN, WORKTOP_UNITS, worktopUnit } from "./worktop.js";
 import { subtractConvex } from "./polygons.js";
 import { allSpaces, groundStorey, storeyPlan } from "./storeys.js";
 import { enclosedCourtyards } from "./courtyards.js";
@@ -2576,6 +2577,8 @@ function setInHint(a: ResolvedFurniture, b: ResolvedFurniture): string {
   if (item.side !== unit.side) return `${lead}write it on the ${its}'s wall, ${unit.wall}, wholly inside it.`;
   if (item.width > unit.width + EPSILON) return `${lead}make the ${its} at least ${mm(item.width)} wide, or write the units beside each other as one ${unit.type}.`;
   const box = boxIn(unit, item);
+  const cut = cutInto(unit, box);
+  if (cut) return `${lead}keep it off the ${endAsDrawn(unit, cut.at)} end, ${mm(cut.size)} of which is cut away: OFFSET=${mm(item.offset + (cut.at === "START" ? cut.size - box.a0 : unit.width - cut.size - box.a1))} for the ${it}, or remove ${unit.cutEnds![cut.at]}.`;
   const fixes: string[] = [];
   const low = item.offset - box.a0;
   if (box.a0 < -1 || box.a1 > unit.width + 1) fixes.push(`OFFSET ${mm(Math.max(0, low))}-${mm(low + unit.width - item.width)}`);
@@ -3046,6 +3049,27 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     const most = Math.floor(Math.min(...shared.flat().map(frameOf(desk)).map(({ d }) => d)) / 10 + EPSILON) * 10;
     return most < desk.depth + SHORT_RETURN ? "" : ` Or stop the second top of ${describeFurniture(desk, other)} before it: RETURN=${mm(most)}.`;
   };
+  /**
+   * The end of a wardrobe or a cabinet to cut off at an angle where that alone takes it out of the way: `clear` says so
+   * with the piece as it would then stand. "Or cut its right end off at an angle, 350mm each way: ANGLED=END."
+   */
+  const cutEnd = (item: ResolvedFurniture, clear: () => boolean): string => {
+    if ((item.type !== "WARDROBE" && item.type !== "CABINET") || item.unitCorner) return "";
+    const { outline, cutEnds } = item;
+    for (const end of ["START", "END"] as const) {
+      const other = cutEnds?.[end === "START" ? "END" : "START"];
+      if (cutEnds?.[end]) continue;
+      const ends = { ...cutEnds, [end]: "ANGLED" as const };
+      const { size } = cutEndsGeometry(item.width, item.depth, ends).cuts.find(({ at }) => at === end)!;
+      item.outline = cutEndsOutline(item, ends);
+      item.cutEnds = ends;
+      const frees = !(item.insets ?? []).some((inset) => cutInto(item, inset)) && clear();
+      if (outline) item.outline = outline; else delete item.outline;
+      if (cutEnds) item.cutEnds = cutEnds; else delete item.cutEnds;
+      if (frees) return ` Or cut its ${endAsDrawn(item, end)} end off at an angle, ${mm(size)} each way: ANGLED=${other === "ANGLED" ? "BOTH" : end}.`;
+    }
+    return "";
+  };
   // A clash is said once: two pieces that overlap, or a piece in a door's way, are not told again that one stands in
   // the floor the other needs.
   const clashed = new Set<string>();
@@ -3239,10 +3263,11 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       if (item.type === "MIRROR" ? overlapOf(occupied(item), [swing.area]) > touching(item) : bites(occupied(item), swing.area, touching(item))) {
         const shared = overlapsOf(occupied(item), [swing.area]);
         clashed.add(inSwingOf(item, swing.opening));
+        const angled = cutEnd(item, () => !swings.some((each) => bites(occupied(item), each.area, touching(item))));
         const keep = item.wall === swing.opening.wall && !item.rotate
           ? `Keep it out of OFFSET ${mm(swing.opening.offset)}-${mm(swing.opening.offset + swing.opening.width)} on that wall.`
           : `${swing.opening.leaves === 2 ? "Each leaf sweeps" : "The door sweeps"} ${mm(swing.radius)} into ${swing.swingsInto === OUTSIDE ? "the outside" : index.label(index.root(swing.swingsInto)?.name ?? swing.swingsInto)}. ${moveIt(movesOff(item, [swing.area])) || "Move one of them."}`;
-        warn(plan, "FURNITURE_IN_DOOR_SWING", `${capitalize(partIn(item, shared))} is in the way of ${describeOpening(swing.opening, item)} as it opens. ${keep}`, item.location, { ...piecePlace(item), areas: shared });
+        warn(plan, "FURNITURE_IN_DOOR_SWING", `${capitalize(partIn(item, shared))} is in the way of ${describeOpening(swing.opening, item)} as it opens. ${keep}${angled}`, item.location, { ...piecePlace(item), areas: shared });
       }
     }
   }
@@ -3317,7 +3342,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   /** The side of a piece a clearance lies at: "the front of the bed", "the left side of the bed in Bedroom1". */
   const edgeOf = (item: ResolvedFurniture, where: ResolvedClearance["where"], beside?: ResolvedFurniture): string => {
     const name = describeFurniture(item, beside);
-    if (where.includes("_")) return `the corner of ${name}`;
+    if (where.includes("_")) return item.cutEnds ? `the angled end of ${name}` : `the corner of ${name}`;
     if (where === "FRONT" && item.footBench) return `the bench at the foot of ${name}`;
     if (where === "FRONT") return `the ${item.enclosure ? "entry" : item.type === "BED" ? "foot" : "front"} of ${name}`;
     if (where === "BACK") return `the ${item.type === "CAR" ? "nose" : "back"} of ${name}`;
@@ -3325,7 +3350,7 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   };
   /** The same, said of a wall: "in front of it", "on its left side". */
   const sideOfIt = (item: ResolvedFurniture, where: ResolvedClearance["where"]): string => {
-    if (where.includes("_")) return "past its corner";
+    if (where.includes("_")) return item.cutEnds ? "in front of its angled end" : "past its corner";
     if (where === "FRONT") return item.enclosure ? "in front of its entry" : item.type === "BED" ? "at its foot" : "in front of it";
     if (where === "BACK") return item.type === "CAR" ? "at its nose" : "behind it";
     return `on its ${endAsDrawn(item, where as FurnitureEnd)} side`;
@@ -3761,7 +3786,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
       const special = (stools && first.where === stools.side) || owner.item?.type === "BIDET" || owner.item?.type === "HEATER" || (owner.item && coffeeTableAtSeat(owner.item, other));
       const kept = hits.map(({ clearance }) => screenToBed ? shallower(clearance, TV_BED_CLEARANCE) : clearance);
       const needed = kept.flatMap((clearance) => floorToward(owner, clearance, other.room)).filter((part) => part.length >= 3);
-      const instead = owner.item ? cotOrBench(owner.item, first, other) : "";
+      const instead = owner.item ? cotOrBench(owner.item, first, other)
+        : owner.opening!.type === "WINDOW" ? "" : cutEnd(other, () => wanted(owner).every((clearance) => overlapOf(floorToward(owner, clearance, other.room), floorOf(owner, other)) <= OVERLAP_TOLERANCE));
       const fix = special ? "" : eitherOf(other, movesOff(other, needed), owner.item, owner.item ? movesOff(owner.item, taken, kept.map(({ area }) => area)) : []);
       if (owner.item && unit(owner.item) && !unit(other) && !special) {
         const key = `${plan.furniture.indexOf(other)}@${owner.item.storey ?? ""}:${owner.item.wall}`;
