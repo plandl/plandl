@@ -32,6 +32,20 @@ Give `check` the file before its flags. A language change usually touches the pa
 
 `scripts/convert-drafts.mjs` turns a plan written before 1.0 was final into 1.0: storey levels, `"shape"`, `"width"` and `"depth"` on a plot, a group's `"default"`.
 
+## After a release
+
+A release of the language is not out until what reads plans has the new version. In order:
+
+1. Tag the version commit `v<version>` on `main`.
+2. plandl-render, if the drawing needs something new: its range of `@plandl/core`, the `plandl` its tests use, and a release of its own.
+3. plandl.org: the packages in `package.json` **and** in `modules/playground/package.json`, the front page's live editor; then the pages and an example that show what is new.
+4. plandl.com: the editor, and every backend that checks plans, the MCP server and the plan store included, or a plan with the new parts is refused when saved.
+5. [SkyPlanDL](https://github.com/plandl/skyplandl): `package.json`.
+
+`packages/plandl/package.json` pins the exact `@plandl/svg` the command draws with: raise it to the newest before a release. After a release of the drawing alone, `npx plandl png` keeps the old drawing until `plandl` is released again.
+
+The maintainers' full checklist, with the deployments, is `AGENTS.md` in the private plandl.com repository.
+
 ## Contributing
 
 - Report bugs and propose language changes as [GitHub issues](https://github.com/plandl/plandl/issues). Open an issue before a large or language-level change, so the design can be agreed first.
