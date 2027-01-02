@@ -1,4 +1,4 @@
-PlanDL 1.0 guide
+PlanDL 1.1 guide
 
 This guide goes with the PlanDL language specification (plandl spec, or plandl.org/spec.txt), which says what each
 object of a plan means. The guide says how to write a good plan and what plandl check expects of one: the workflow,

@@ -1,3 +1,4 @@
+import { markGlassDoors, readApartment } from "./apartment.js";
 import { locateDiagnostics, withoutEchoes } from "./json/locate.js";
 import {
   BASIN_CLEARANCE,
@@ -69,7 +70,7 @@ import { turnFootprint, turnVector, wallAxes } from "./turn.js";
 import { slideRoom, slidesInFrame } from "./sliding.js";
 import { setDoorsInWindows } from "./glazing.js";
 import { OUTSIDE } from "./types.js";
-import { SPEC_VERSION } from "./version.js";
+import { BASE_VERSION } from "./version.js";
 import { didYouMean } from "./names.js";
 import { addGridLines, findLine, lineLabel, lineNames, rangeLabel } from "./gridlines.js";
 import { defaultPitch, terraceRoofHeight, terraceRoofShapes } from "./roofs.js";
@@ -509,7 +510,7 @@ const indoor = (room: ResolvedRoom | undefined): boolean => room !== undefined &
 function resolveLayout(document: PlanDocument, diagnostics: Diagnostic[], context: LayoutContext): ResolvedPlan {
   const defaults: WallDefaults = { ...DEFAULT_WALLS };
   const plan: ResolvedPlan = {
-    version: document.version?.value ?? SPEC_VERSION,
+    version: document.version?.value ?? BASE_VERSION,
     defaults,
     rooms: [],
     terraces: [],
@@ -3169,7 +3170,10 @@ function resolveSelected(document: PlanDocument, parseDiagnostics: Diagnostic[],
         );
       }
     }
+    const apartment = readApartment(document.definitions, diagnostics);
     const plan = resolveLayout(document, diagnostics, {});
+    if (apartment) plan.apartment = apartment;
+    markGlassDoors(plan);
     measureHouse(plan);
     if (!hasErrors(diagnostics)) analyzePlan(plan, document);
     return plan;
@@ -3204,7 +3208,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
         continue;
       }
       storeyOf.set(definition, current);
-    } else if (current >= 0 && (definition.kind === "default" || definition.kind === "bearing" || definition.kind === "gridline")) {
+    } else if (current >= 0 && (definition.kind === "default" || definition.kind === "apartment" || definition.kind === "bearing" || definition.kind === "gridline")) {
       report(diagnostics, "GLOBAL_IN_STOREY", `${definition.kind.toUpperCase()} applies to every storey. Move it out of the storey, into the plan.`, definition.location);
     }
   }
@@ -3273,7 +3277,7 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
 
   const first = layouts[0]!;
   const plan: ResolvedPlan = {
-    version: document.version?.value ?? SPEC_VERSION,
+    version: document.version?.value ?? BASE_VERSION,
     grid: first.grid,
     defaults: first.defaults,
     storeys: [],
@@ -3329,6 +3333,9 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
     plan.storeys!.push(resolved);
     elevation += heights[index]!;
   });
+  const apartment = readApartment(document.definitions, diagnostics);
+  if (apartment) plan.apartment = apartment;
+  markGlassDoors(plan);
   markDrops(plan);
   riseShafts(plan);
   plan.totalArea = plan.storeys!.reduce((sum, storey) => sum + storey.area, 0);
@@ -3343,14 +3350,14 @@ function resolveStoreys(document: PlanDocument, parseDiagnostics: Diagnostic[]):
 /**
  * Doors above the ground storey with no floor outside: a Juliet balcony each, with a guard across it, so not a way in.
  * When the ground storey itself has no way in from outside, it is taken for a basement, and the doors above it are the
- * entrances they were written as.
+ * entrances they were written as. An apartment's way in is its front door alone: upstairs there is no other.
  */
 function markDrops(plan: ResolvedPlan): void {
   const first = groundStorey(plan)!.name;
   const below = new Set(plan.storeys!.filter((storey) => storey.basement).map((storey) => storey.name));
   const grounds = new Set([OUTSIDE, ...plan.terraces.filter((terrace) => terrace.storey === first).map((terrace) => terrace.name)]);
   const entered = plan.connections.some((connection) => connection.storey === first && connection.rooms.some((name) => grounds.has(name)) && connection.rooms.some((name) => !grounds.has(name)));
-  if (!entered) return;
+  if (!entered && !plan.apartment) return;
   plan.connections = plan.connections.filter((connection) => {
     if (connection.storey === first || below.has(connection.storey!) || connection.type !== "DOOR" || !connection.rooms.includes(OUTSIDE)) return true;
     const doors = plan.openings.filter((opening) => opening.type === "DOOR" && !opening.overhead && opening.storey === connection.storey && opening.location.line === connection.location.line);

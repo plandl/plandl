@@ -94,7 +94,7 @@ import { CUT_ENDS_SOURCE } from "./cut-ends.js";
 import { CORNER_DESK, DESK_RETURN_DEPTH, DESK_SEAT_MIN, DESK_SOURCE } from "./desk.js";
 import { COOKTOP_BEHIND, COOKTOP_LANDING, COOKTOP_SOURCE } from "./worktop.js";
 import { ISLAND_MIN_BASE, ISLAND_OVERHANG, ISLAND_SOURCE, ISLAND_STOOL_SPACING, STOOL_REACH, STOOL_SEAT_HEIGHT } from "./island.js";
-import { SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
+import { BASE_VERSION, SPEC_VERSION, SUPPORTED_VERSIONS } from "./version.js";
 
 import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS, parameterNames } from "./parser/parser.js";
 
@@ -224,10 +224,10 @@ const LANGUAGE = {
   version: `VERSION
 - A plan is a JSON file named <name>.plandl.json: one object, its "version" first, then the plan under the key
   "plan:<name>":
-    {"version":"${SPEC_VERSION}","plan:House":{"grid":{"lines_x":[7000],"lines_y":[4000]},"room:Living":{"x":[0,1],"y":[0,1]}}}
-- "version" is the version of this specification the plan is written against. This compiler reads PlanDL
-  ${SUPPORTED_VERSIONS.join(", ")}. Any other version is an error (UNSUPPORTED_VERSION), and so is a malformed one
-  (INVALID_VERSION: write MAJOR.MINOR, such as "${SPEC_VERSION}"). A plan without "version" is read as ${SPEC_VERSION}, with a warning.
+    {"version":"${BASE_VERSION}","plan:House":{"grid":{"lines_x":[7000],"lines_y":[4000]},"room:Living":{"x":[0,1],"y":[0,1]}}}
+- "version" is the oldest version that has all the plan uses: "${BASE_VERSION}", unless a part says it is newer. This
+  compiler reads PlanDL ${SUPPORTED_VERSIONS.join(" and ")}. Errors: another (UNSUPPORTED_VERSION), a malformed one
+  (INVALID_VERSION), one older than a part (VERSION_TOO_OLD). Without "version" it is ${BASE_VERSION}, with a warning.
 - A file holds one plan: a second "plan:" key is an error.`,
 
   lexical: `KEYS, NESTING AND VALUES
@@ -709,7 +709,7 @@ ${ADDONS_REF}`;
 const GUIDE = {
   workflow: `WORKFLOW
 1. List the rooms the brief needs, with a type and a target area for each.
-2. Write {"version":"${SPEC_VERSION}","plan:House":{...}} and its "grid": choose grid lines so each room is a rectangle
+2. Write {"version":"${BASE_VERSION}","plan:House":{...}} and its "grid": choose grid lines so each room is a rectangle
    of cells; add lines where room sizes differ.
 3. Connect the rooms with doors "between" them, starting with an entrance from "outside" into a hall or living room.
 4. Add windows on outer walls, then furniture away from door swings and out of each other's clearances.
@@ -1140,8 +1140,10 @@ export const SPEC_SECTIONS: readonly SpecSection[] = [
     [], [], ["fireplaces"]),
   section("indoor-plants", "Indoor plants and flowers", "potted plants, planters, flowers on a table",
     [], [], ["indoorPlants"]),
-  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants, furniture; a planted courtyard",
+  section("gardens", "Plots: land, fence, paths, garden", "a plot's fence, gates, paths, plants; a planted courtyard",
     [], [], ["plots"]),
+  section("apartments", "Apartments", "one home in a building of many",
+    [], [], ["apartments"]),
   section("sites", "Buildings, carports, pools on a plot", "buildings on a plot, each built to a plan; carports, pools",
     [], [], ["buildings"]),
   section("options", "Options", "alternatives a reader picks",
@@ -1178,7 +1180,7 @@ const clearanceList = MAIN_FURNITURE.map((type) => `${lower(type)} ${FURNITURE_C
 
 /** A small plan that passes plandl check --strict, as plandl writes it; the tests hold it to both. */
 export const CORE_EXAMPLE = `{
-  "version":"${SPEC_VERSION}",
+  "version":"${BASE_VERSION}",
   "plan:House":{
     "grid":{"lines_x":[4100,5400,7200],"lines_y":[3000,6000]},
     "room:Bedroom":{
@@ -1230,12 +1232,11 @@ export const CORE_EXAMPLE = `{
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is an LLM-first language for floor plans on a rectangular grid, in JSON. This core ends with an index of
-sections; those marked add-on go beyond a home. The main
-specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
+PlanDL is a language for floor plans on a grid, in JSON. This core ends with an index of sections; those marked
+add-on go beyond a home. The main specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
 
 SYNTAX
-- A plan is a .plandl.json file, {"version":"${SPEC_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
+- A plan is a .plandl.json file, {"version":"${BASE_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
   ("room:Kitchen", "bed:1"), and "grid" and "default"; the only one of a kind in its object may be bare, "bed".
   Parameters are lowercase keys.
 - The plan holds the grid, the spaces and the doors and openings between them; a space holds what is on its

@@ -16,8 +16,9 @@ import { inferredOf, objectOf, splitComment, type LineRecord } from "./raise.js"
 import { readJson } from "./read.js";
 import { capitals, jsonRules, planNames, spaceKinds } from "./rules.js";
 import { validatePlan } from "./schema.js";
+import { tooNew } from "./versions.js";
+import { BASE_VERSION } from "../version.js";
 
-const SPEC_VERSION = "1.0";
 const error = (code: string, message: string, at = "", line = 1, column = 1): Diagnostic => ({ code, message, severity: "error", location: { line, column, pointer: at } });
 
 /**
@@ -28,7 +29,7 @@ const error = (code: string, message: string, at = "", line = 1, column = 1): Di
 export function parsePlan(source: string): ParseResult {
   const empty = { definitions: [], unread: true as const };
   if (!/^\s*[{[]/.test(source.replace(/^\uFEFF/, "")) && source.trim() !== "") {
-    return { document: empty, diagnostics: [error("NOT_JSON", `A PlanDL ${SPEC_VERSION} plan is JSON, an object that starts with {: {"version":"${SPEC_VERSION}","plan:House":{"grid":{...},"room:Living":{...}}}.`)] };
+    return { document: empty, diagnostics: [error("NOT_JSON", `A PlanDL plan is JSON, an object that starts with {: {"version":"${BASE_VERSION}","plan:House":{"grid":{...},"room:Living":{...}}}.`)] };
   }
   const read = readJson(source);
   if (read.json === undefined) return { document: empty, diagnostics: read.diagnostics };
@@ -48,8 +49,10 @@ export function parsePlan(source: string): ParseResult {
   // Where a value should not be at all, how it is spelled is no matter.
   const spelled = own.filter((rule) => rule.code !== "WORD_CASE" || !unknown.some((problem) => rule.location!.pointer!.startsWith(problem.pointer)));
   const diagnostics = [...read.diagnostics, ...spelled.map(where), ...schema.map(where)];
-  if (json.version === undefined) {
-    diagnostics.push({ code: "MISSING_VERSION", message: `The plan has no "version", so it is read as PlanDL ${SPEC_VERSION}. Start it with "version":"${SPEC_VERSION}".`, severity: "warning", location: { line: 1, column: 1, pointer: "" } });
+  const newer = tooNew(json);
+  if (newer) diagnostics.push(where(newer));
+  else if (json.version === undefined) {
+    diagnostics.push({ code: "MISSING_VERSION", message: `The plan has no "version", so it is read as PlanDL ${BASE_VERSION}. Start it with "version":"${BASE_VERSION}".`, severity: "warning", location: { line: 1, column: 1, pointer: "" } });
   }
   const lowered = lowerPlan(json);
   diagnostics.push(...lowered.diagnostics.map(where));

@@ -6,6 +6,7 @@
 // compiler resolves the sections and places them as plans of their own.
 
 import type { Diagnostic } from "../types.js";
+import { BASE_VERSION } from "../version.js";
 
 /** A length or an area written as a string, with or without a unit: "900mm", "3.4m", "+2m", "12sqm", "900". */
 const UNIT_STRING = /^([+-]?)(\d+(?:\.\d+)?|\.\d+)(mm|cm|m|sqm)?$/;
@@ -139,7 +140,8 @@ class Writer {
     if (NAMED.has(kind) && key.includes(":") && !(OPTIONAL_NAME.has(kind) && /^\d+$/.test(nameOf(key)))) parts.push(`NAME=${lineValue(own.name ?? nameOf(key), "name")}`);
     for (const [field, value] of Object.entries({ ...own, ...extra })) {
       if (field === "note" || field === "name" || field === "inferred" || (kind === "STOREY" && field === "level") || isChild(field, value)) continue;
-      this.numbers(field, value, at);
+      // An apartment's level counts storeys.
+      if (kind !== "APARTMENT") this.numbers(field, value, at);
       if (kind === "GRID" && (field === "lines_x" || field === "lines_y")) this.gridLines(field, value, at);
       if (field === "wall" && space !== undefined && typeof value === "string" && /^[a-z]+$/.test(value)) parts.push(`WALL=${space}_${value.toUpperCase()}`);
       else parts.push(`${field.toUpperCase()}=${lineValue(value, field)}`);
@@ -163,7 +165,7 @@ class Writer {
   /** A building's lines: grid and defaults, its parts, each space's walls' parts, then its storeys. */
   building(building: JsonObject, root: string): void {
     this.use(building);
-    for (const key of ["grid", "default"]) if (building[key] !== undefined) this.element(key, building[key], `${root}${pointer(key)}`);
+    for (const key of ["apartment", "grid", "default"]) if (building[key] !== undefined) this.element(key, building[key], `${root}${pointer(key)}`);
     const contents = (object: JsonObject, at: string): void => {
       for (const [key, value] of Object.entries(object)) {
         if (!isChild(key, value) || kindOf(key) === "storey") continue;
@@ -189,7 +191,7 @@ class Writer {
 export function lowerPlan(json: JsonObject): LoweredPlan {
   const writer = new Writer();
   const diagnostics: Diagnostic[] = [];
-  const version = typeof json.version === "string" ? json.version : "1.0";
+  const version = typeof json.version === "string" ? json.version : BASE_VERSION;
   const plots = Object.keys(json).filter((key) => kindOf(key) === "plot");
   const buildings = Object.keys(json).filter((key) => kindOf(key) === "plan");
   writer.push(`VERSION ${version}`, "");

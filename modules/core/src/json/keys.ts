@@ -3,7 +3,7 @@
 //
 // Keys are "kind:name" for what there may be several of, "kind:name:group:option" (one group:option pair for each option
 // it needs) for what is in the plan only when its options are picked, and a bare kind for what a building has once
-// (grid, default). The compiler reads a plan as lines (parser/parser.ts): lower.ts writes the JSON as those lines, and
+// (grid, default, apartment). The compiler reads a plan as lines (parser/parser.ts): lower.ts writes the JSON as those lines, and
 // raise.ts reads lines back into JSON.
 
 import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS } from "../parser/parser.js";
@@ -12,7 +12,7 @@ import { COMMANDS, PLOT_COMMANDS, VALUE_WORDS } from "../parser/parser.js";
 export type JsonObject = Record<string, any>;
 
 /** Kinds a building has once: keyed bare, "grid". */
-export const UNIQUE = new Set(["GRID", "DEFAULT"]);
+export const UNIQUE = new Set(["APARTMENT", "GRID", "DEFAULT"]);
 /** Kinds whose NAME is their key's name. */
 export const NAMED = new Set(["ROOM", "TERRACE", "STAIR", "VOID", "STOREY", "GRIDLINE", "GROUP", "GATE", "PATH", "CARPORT", "POOL", "PLOT", "BUILDING"]);
 /** Of those, the ones that may go unnamed: a key name of digits is no NAME. */
@@ -21,7 +21,7 @@ export const OPTIONAL_NAME = new Set(["PATH", "GATE"]);
 export const SPACES = new Set(["ROOM", "TERRACE", "STAIR", "VOID"]);
 export const WALL_SIDE = /^(.+)_(TOP|BOTTOM|LEFT|RIGHT|DIAGONAL)$/;
 /** The order a building's parts are written in. */
-export const ORDER = ["note", "grid", "gridline", "default", "bearing", "group", "room", "terrace", "stair", "void", "door", "opening", "partition", "column", "roof", "chimney", "vent", "steps", "railing"];
+export const ORDER = ["note", "apartment", "grid", "gridline", "default", "bearing", "group", "room", "terrace", "stair", "void", "door", "opening", "partition", "column", "roof", "chimney", "vent", "steps", "railing"];
 
 /**
  * Kinds whose name is free, so an object holding just one of them may key it bare, "bed" for "bed:1": every kind but

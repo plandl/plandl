@@ -44,6 +44,9 @@ export const UNPLACED = {
   ROOF_NOTHING_TO_COVER: storeys({ stair: "ROOM NAME=Side X=[1,2] Y=[0,1]", down: "OPENING BETWEEN=[Ground,Side] WIDTH=900mm", up: "", ground: ["ROOF TYPE=FLAT"], upperRoom: "ROOM NAME=Landing X=[0,2] Y=[0,1]" })
 };
 
+/** An apartment of one room, its front door on top. */
+const apartment = (...lines) => ["VERSION 1.1", "APARTMENT LEVEL=3", "GRID LINES_X=[6m] LINES_Y=[1.5m,6m]", "ROOM NAME=Room X=[0,1] Y=[1,2]", "DOOR WALL=Room_TOP OFFSET=500mm WIDTH=1m", ...lines].join("\n");
+
 /** A plan for every warning that has a place. */
 export const PLACED = {
   ENTRANCE_NOT_OUTSIDE: storeys({ upper: ["DOOR WALL=Landing_LEFT OFFSET=1m WIDTH=900mm ENTRANCE=TRUE"] }),
@@ -134,6 +137,8 @@ export const PLACED = {
   SINK_NOT_IN_CORNER: room("", "SINK WALL=Room_TOP OFFSET=1m WIDTH=900mm CORNER=START"),
   DESK_NOT_IN_CORNER: room("", "DESK WALL=Room_TOP OFFSET=1m WIDTH=1200mm CORNER=START"),
   FIREPLACE_NOT_IN_CORNER: room("", "FIREPLACE WALL=Room_TOP OFFSET=1m WIDTH=1m CORNER=START", "CHIMNEY WALL=Room_TOP OFFSET=1m WIDTH=400mm"),
+  CORRIDOR_WINDOW: apartment("WINDOW WALL=Room_TOP OFFSET=3m WIDTH=1m"),
+  BALCONY_GARDEN: apartment("TERRACE NAME=Balcony TYPE=GARDEN X=[0,1] Y=[0,1]"),
   DOOR_OVER_DROP: storeys({ upper: ["DOOR WALL=Landing_LEFT OFFSET=1m WIDTH=1.2m LEAVES=2 OPENING=OUTWARD GLASS=TRUE"] }),
   SLIDING_DOOR_NO_WALL: flat(doors[0], sliding.replace("SLIDE=END", "SLIDE=START")),
   SLIDING_DOOR_BLOCKED: flat(doors[0], sliding, "WARDROBE WALL=Bedroom_RIGHT OFFSET=1.5m WIDTH=1.9m"),

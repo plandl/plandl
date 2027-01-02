@@ -33,7 +33,7 @@ const MAIN_ROOM_TYPES = except(ROOM_TYPES, ADDON_ROOM_TYPES);
 // What only the add-ons have, as a plan writes it: kinds in keys ("roof:1"), parameters and values quoted. A new kind,
 // parameter or type is missing from the main specification until it is written there or added to the add-ons (and,
 // for a kind or a parameter, here). A plot's buildings are "building:<name>"; every file has its "plan:<name>".
-const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", "STEPS", "RAILING", ...ADDON_FURNITURE];
+const ADDON_KINDS = ["ROOF", "PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "PATH", "CHIMNEY", "VENT", "GROUP", "STEPS", "RAILING", "APARTMENT", ...ADDON_FURNITURE];
 const ADDON_PARAMETERS = ["KNEE_WALL", "ANCHOR", "BEYOND", "DECK", "DOWN", "EDGE", "ENTRANCE_OFFSET", "FLOWERS", "GABLES", "HASH", "PLAN", "NORTH", "OVER", "COVERS", "PITCH", "POINTS", "STEPS", "SURROUND", "TREADS", "TO", "PICK", "MIRROR"];
 const ADDON_TYPES = ["SPIRAL", ...ADDON_ROOM_TYPES, ...ADDON_DOOR_TYPES, ...TERRACE_TYPES, ...ROOF_TYPES, ...TREE_TYPES, ...BUSH_TYPES, ...POTTED_PLANT_TYPES];
 // The compiler's parameters a plan does not write as parameters: a name and its options are in the key, a fence is an
@@ -172,7 +172,7 @@ test("every example in the add-ons checks with no errors", () => {
   }
 });
 
-const BARE_KINDS = new Set(lower(COMMANDS).filter((kind) => !["grid", "default", "version"].includes(kind)));
+const BARE_KINDS = new Set(lower(COMMANDS).filter((kind) => !["apartment", "grid", "default", "version"].includes(kind)));
 /** The objects written inline in a text, "kind:name":{...} or bare, "bed":{...}, each with its kind. */
 function fragmentsOf(text) {
   const fragments = [];

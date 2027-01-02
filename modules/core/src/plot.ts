@@ -42,7 +42,7 @@ import type {
   SourceLocation,
   WallSide
 } from "./types.js";
-import { SPEC_VERSION } from "./version.js";
+import { BASE_VERSION, SPEC_VERSION } from "./version.js";
 // Late-bound: plot.ts and resolve.ts import each other, so these are used only inside functions.
 import { parseLines } from "./parser/parser.js";
 import { orientPlacedSource } from "./parser/orient.js";
@@ -60,6 +60,13 @@ const EPSILON = 1e-6;
 export const PATH_WIDTH = 1200;
 
 type Bounds = Box;
+
+/** An apartment is no building of its own, so a plot has none. */
+function onPlot(diagnostics: Diagnostic[], what: string, location: SourceLocation): Diagnostic {
+  const diagnostic: Diagnostic = { code: "APARTMENT_PART", message: `${what} is an apartment, one home in a building of many, and a plot's buildings are built to the plan of a whole one. Check and draw the apartment in a file of its own, without a plot, or take APARTMENT out of its plan.`, severity: "error", location };
+  diagnostics.push(diagnostic);
+  return diagnostic;
+}
 
 function report(diagnostics: Diagnostic[], code: string, message: string, location?: SourceLocation): void {
   diagnostics.push({ code, message, severity: "error", location });
@@ -340,7 +347,7 @@ function writtenSide(side: WallSide, { rotate, mirror }: Pick<ResolvedPlacement,
 export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic[], options: ResolveOptions = {}): ResolvedPlan {
   const diagnostics = [...parseDiagnostics];
   const plan: ResolvedPlan = {
-    version: document.version?.value ?? SPEC_VERSION,
+    version: document.version?.value ?? BASE_VERSION,
     defaults: { ...DEFAULT_WALLS },
     rooms: [],
     terraces: [],
@@ -515,6 +522,7 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
     const resolved = resolvePlan(parsed.document, parsed.diagnostics);
     const own = resolved.diagnostics.filter((diagnostic) => diagnostic.code !== "MISSING_VERSION");
     diagnostics.push(...own);
+    if (resolved.apartment) own.push(onPlot(diagnostics, `PLAN ${section.name}`, resolved.apartment.location));
     embedded.set(section.name, { plan: resolved, source: section.source, failed: own.some((diagnostic) => diagnostic.severity === "error"), location: section.location });
   }
 
@@ -654,6 +662,10 @@ export function resolvePlot(document: PlanDocument, parseDiagnostics: Diagnostic
         const childWarnings = found.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
         if (childWarnings.length > 0) {
           warn(diagnostics, "PLAN_WARNINGS", `${what}: ${label} has ${childWarnings.length} warning${childWarnings.length === 1 ? "" : "s"}. The first is ${firstOf(childWarnings)} Run plandl check on it to see them all${rehash}.`, definition.location);
+        }
+        if (found.plan.apartment) {
+          onPlot(diagnostics, `${what}: ${label}`, definition.location);
+          return undefined;
         }
         child = found.plan;
         source = found.source;

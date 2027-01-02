@@ -1,4 +1,4 @@
-PlanDL 1.0, section checks: What check verifies (from the guide, then every error, warning and advice)
+PlanDL 1.1, section checks: What check verifies (from the guide, then every error, warning and advice)
 
 WHAT CHECK VERIFIES
 plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write

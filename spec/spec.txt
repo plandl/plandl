@@ -1,4 +1,4 @@
-PlanDL 1.0
+PlanDL 1.1
 
 PlanDL is an LLM-first language for floor plans on a rectangular grid, written as JSON. This specification is the language: every
 object an ordinary home is written with and what it means. The guide (plandl guide, or plandl.org/guide.txt) goes with it:
@@ -11,9 +11,9 @@ VERSION
 - A plan is a JSON file named <name>.plandl.json: one object, its "version" first, then the plan under the key
   "plan:<name>":
     {"version":"1.0","plan:House":{"grid":{"lines_x":[7000],"lines_y":[4000]},"room:Living":{"x":[0,1],"y":[0,1]}}}
-- "version" is the version of this specification the plan is written against. This compiler reads PlanDL
-  1.0. Any other version is an error (UNSUPPORTED_VERSION), and so is a malformed one
-  (INVALID_VERSION: write MAJOR.MINOR, such as "1.0"). A plan without "version" is read as 1.0, with a warning.
+- "version" is the oldest version that has all the plan uses: "1.0", unless a part says it is newer. This
+  compiler reads PlanDL 1.0 and 1.1. Errors: another (UNSUPPORTED_VERSION), a malformed one
+  (INVALID_VERSION), one older than a part (VERSION_TOO_OLD). Without "version" it is 1.0, with a warning.
 - A file holds one plan: a second "plan:" key is an error.
 
 KEYS, NESTING AND VALUES

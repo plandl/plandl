@@ -5,6 +5,7 @@ import { COMMANDS, PARTITION_NAMES, PLOT_COMMANDS, POTTED_PLANT_NAMES, RAILING_N
 import { RAILING_HEIGHT } from "../heights.js";
 import { didYouMean } from "../names.js";
 import { POTTED_PLANT_TYPES } from "../types.js";
+import { SPEC_VERSION } from "../version.js";
 import { BARE, isObject, NAMED, pointer, type JsonObject } from "./keys.js";
 
 type SchemaNode = JsonObject;
@@ -169,9 +170,11 @@ export function planSchema(): SchemaNode {
     parts[keyPattern(kind)] = ref(kind.toLowerCase());
   }
   Object.assign(parts, onNamedWall);
+  const apartmentObject = objectFor("APARTMENT", false, {}, [], { level: { type: "integer", description: "How many storeys above the street the apartment is, 0 the one at the street; only the view from its windows follows it" } });
+  apartmentObject.description = "The plan is an apartment, one home in a building of many; new in PlanDL 1.1";
   definitions.storey = objectFor("STOREY", false, parts, ["BASEMENT"], { level: { type: "integer", description: "0 the storey at ground level, 1 the one above it, -1 a basement" } });
   definitions.storey.required = ["level"];
-  definitions.plan = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
+  definitions.plan = { ...objectFor("GRID", false, { ...parts, [keyPattern("STOREY")]: ref("storey") }), properties: { note: { type: "string" }, apartment: apartmentObject, grid: objectFor("GRID", false), default: objectFor("DEFAULT", false) } };
   const plotParts: Record<string, SchemaNode> = { [keyPattern("BUILDING")]: ref("plot-building") };
   for (const kind of PLOT_COMMANDS.filter((command) => command !== "PLOT" && command !== "BUILDING")) {
     // A carport holds its roof; the carport is what it is over.
@@ -190,8 +193,8 @@ export function planSchema(): SchemaNode {
   definitions.plot.properties.fence = { anyOf: [value, ref("plot-fence")] };
   cached = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: "https://plandl.org/schema/plan-1.0.json",
-    title: "PlanDL 1.0 plan",
+    $id: `https://plandl.org/schema/plan-${SPEC_VERSION}.json`,
+    title: `PlanDL ${SPEC_VERSION} plan`,
     type: "object",
     properties: { version: { type: "string" }, note: { type: "string" } },
     patternProperties: { [keyPattern("PLOT")]: ref("plot"), ["^plan:[^:]+$"]: ref("plan") },
@@ -230,7 +233,7 @@ export function validatePlan(json: unknown, root: SchemaNode = planSchema()): Ar
     if (typeof node.pattern === "string" && typeof value === "string" && !new RegExp(node.pattern).test(value)) errors.push({ pointer: at, message: `${JSON.stringify(value)} is no wall: write a side of a space by its name, such as "Stair.right".` });
     if (node.type === "integer" && Number.isInteger(value)) return;
     if (typeof node.type === "string" && typeOf(value) !== node.type) {
-      errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : `a ${node.type}`}.${value === true && /\/flowers$/.test(at) ? ' For a vase of flowers write "flowers":true on the table it stands on.' : ""}` });
+      errors.push({ pointer: at, message: `is ${typeOf(value) === "array" ? "a list" : `a ${typeOf(value)}`}, not ${node.type === "object" ? "an object" : node.type === "integer" ? "a whole number" : `a ${node.type}`}.${value === true && /\/flowers$/.test(at) ? ' For a vase of flowers write "flowers":true on the table it stands on.' : ""}` });
       return;
     }
     if (node.type !== "object" || !isObject(value)) return;

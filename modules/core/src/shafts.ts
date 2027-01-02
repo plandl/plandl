@@ -99,7 +99,8 @@ export function shaftStacks(plan: ResolvedPlan, roof: RoofOptions | false = {}):
     const roofBase = last ? (last.basement ? 0 : last.elevation + last.height) : DEFAULT_STOREY_HEIGHT;
     const exit = Math.max(roofBase, highestOver(faces, shaft.footprint) ?? roofBase);
     const near = Math.max(exit, highestOver(faces, grown(shaft.footprint, STACK_NEAR)) ?? exit);
-    const top = shaft.type === "CHIMNEY" ? Math.max(exit + STACK_ABOVE_EXIT, near + STACK_ABOVE_NEAR) : exit + VENT_ABOVE_ROOF;
+    // Over an apartment it goes on up through the other homes: what is drawn stops at the ceiling.
+    const top = plan.apartment ? exit : shaft.type === "CHIMNEY" ? Math.max(exit + STACK_ABOVE_EXIT, near + STACK_ABOVE_NEAR) : exit + VENT_ABOVE_ROOF;
     const least = Math.min(shaft.width, shaft.wallThickness + shaft.depth);
     return { shaft, bottom, exit, near, top, least };
   });

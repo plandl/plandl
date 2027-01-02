@@ -1,5 +1,7 @@
 import { GABLE_HEAD_CLEARANCE, GABLE_MIN_HEIGHT } from "./attic.js";
 import {
+  APARTMENT_LEVEL,
+  APARTMENT_LEVEL_MAX,
   BARBECUE_CLEARANCE,
   BASEMENT_SOURCE,
   CAR_DOOR_SPAN,
@@ -9,6 +11,7 @@ import {
   CARPORT_POST_SPACING,
   CARPORT_SOURCE,
   CARPORT_TWO_CARS,
+  DEFAULT_WALLS,
   CHIMNEY_SOURCE,
   FIREPLACE_CLEARANCE,
   HEARTH_DEPTH,
@@ -77,7 +80,7 @@ import { BEYOND_TYPES, BUSH_TYPES, FENCE_TYPES, PARTITION_TYPES, POTTED_PLANT_TY
 // compiler's own tables, and leaves its types out of the main specification's lists. To add one, add an entry here,
 // give its warnings its id in WARNINGS (analyze.ts), and name it in a section of SPEC_SECTIONS (spec.ts).
 
-export type AddonId = "basements" | "openStairs" | "roofs" | "coveredTerraces" | "terraceEdges" | "fireplaces" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
+export type AddonId = "basements" | "openStairs" | "roofs" | "coveredTerraces" | "terraceEdges" | "fireplaces" | "apartments" | "cars" | "indoorPlants" | "plots" | "buildings" | "options";
 
 export interface Addon {
   readonly heading: string;
@@ -371,6 +374,44 @@ export const ADDONS: Readonly<Record<AddonId, Addon>> = {
   the ridge, or make it wider.`,
     furniture: ["FIREPLACE"],
     sources: [`Fireplaces and chimneys: ${CHIMNEY_SOURCE}`]
+  },
+
+  apartments: {
+    heading: "APARTMENTS",
+    lines: [
+      `"apartment":{"level"?:a whole number from 0}`
+    ],
+    text: `- "apartment" in a plan says it is one home in a building of many, such as a flat. New in PlanDL 1.1: the
+  file says "version":"1.1" (VERSION_TOO_OLD otherwise). It has no name, and "apartment":{} alone is enough:
+    {"version":"1.1","plan:Flat":{
+      "apartment":{"level":6},
+      "grid":{"lines_x":[1400,7400],"lines_y":[1500,6000]},
+      "room:Hall":{"type":"circulation","x":[0,1],"y":[1,2]},
+      "room:Studio":{"x":[1,2],"y":[1,2],
+        "window":{"wall":"bottom","offset":500,"width":2400,"tall":true},
+        "door":{"wall":"bottom","offset":500,"width":900,"glass":true,"opening":"outward"}},
+      "terrace:Balcony":{"x":[1,2],"y":[0,1],"railing":{"type":"glass"}},
+      "door:Front":{"between":["outside","Hall"],"side":"top","width":1000},
+      "door:Hall-Studio":{"between":["Hall","Studio"],"width":900}}}
+- "level" is how many storeys above the street its front door is: 0 at the street, at most ${APARTMENT_LEVEL_MAX}, ${APARTMENT_LEVEL} without it. It moves
+  nothing in the plan. It is how high the view from the windows is.
+- The front door is a solid door between "outside" and a room, as in a house, and opens onto the corridor the
+  building's homes share; a second one is another way to it. Put no window in that wall: it would look into the
+  corridor (CORRIDOR_WINDOW). The other outer walls may have windows; leave them out of a wall a neighbour is behind.
+- A terrace is a balcony, or a loggia where rooms stand on both sides of it, with a glass door from a room and a railing
+  along its open sides. It is never a way in, and nothing under it is asked for. It is paved: a lawn
+  (BALCONY_GARDEN), trees, bushes and flower beds (MISPLACED_FIXTURE) need the ground, so only a terrace at "level":0
+  has them, and a balcony has "plant" and "planter". A glazed loggia is a terrace with a glass partition along its edge.
+- A glass door with no terrace outside it opens over a drop: a guard is drawn across it, and it opens inward
+  (DOOR_OVER_DROP). It is no way in, unless it is the front door and says "entrance":true.
+- An apartment on two floors has storeys: the one with its front door is "level":0, the other "level":1, and a
+  stair joins them. Its upper floor may reach over a neighbour's rooms.
+- Outer walls are ${DEFAULT_WALLS.outerThickness}mm, as a house's. Those shared with neighbours or the corridor are the building's too: write
+  "default":{"outer_thickness":250} where all of them are thinner.
+- Drawings show a short piece of the corridor outside the front door, whose size means nothing. 3D has no roof and no
+  land: the city is outside the windows, and a walk starts in the corridor.
+- Errors (APARTMENT_PART): a roof, a basement, a garage, outside steps or stairs, and a building of a plot
+  built to an apartment's plan. The building itself, its stairs and its lift are not written.`
   },
 
   cars: {

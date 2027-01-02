@@ -20,6 +20,8 @@ const WAY_THROUGH = 500;
  */
 export function enclosedCourtyards(plan: ResolvedPlan): ReadonlyMap<string, string> {
   const enclosed = new Map<string, string>();
+  // An apartment's terraces are balconies, in the air.
+  if (plan.apartment) return enclosed;
   const grid = plan.grid;
   const ground = groundStorey(plan)?.name;
   const part = ground === undefined ? plan : storeyPlan(plan, ground);

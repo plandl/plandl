@@ -218,6 +218,12 @@ export interface DefaultDefinition extends DefinitionBase {
   outerThickness?: Scalar;
 }
 
+/** APARTMENT LEVEL=6: the plan is one home in a building of many, and how many storeys above the street it is. */
+export interface ApartmentDefinition extends DefinitionBase {
+  kind: "apartment";
+  level?: number;
+}
+
 /** A quarter turn clockwise, in degrees: how a placed plan is turned on the site. */
 export type PlanRotation = 0 | 90 | 180 | 270;
 
@@ -766,6 +772,7 @@ export type Definition =
   | StoreyDefinition
   | RoomDefinition
   | DefaultDefinition
+  | ApartmentDefinition
   | BearingDefinition
   | ColumnDefinition
   | ShaftDefinition
@@ -1565,6 +1572,12 @@ export interface ResolvedPlan {
   version: string;
   grid?: ResolvedGrid;
   defaults: WallDefaults;
+  /**
+   * Present only for an apartment, one home in a building of many: the storeys above the street its front door is, for
+   * the view from its windows, and where the plan says so. Its front door opens onto the building's corridor, its
+   * terraces are balconies, and it has no roof.
+   */
+  apartment?: { level: number; location: SourceLocation };
   /** Present only when the plan declares STOREY blocks, lowest first. */
   storeys?: ResolvedStorey[];
   /** Sum of the storey areas, mm². Present with storeys. */

@@ -938,3 +938,16 @@ export const HEADROOM_STANDING = 2000;
 /** Empty floor under a stair lower than HEADROOM_SEATED that a room other than a store may take before check says so, mm². */
 export const LOW_FLOOR_EMPTY = 5e5;
 export const HEADROOM_SOURCE = "the UK's space standard counts floor under 1.5m high only as storage, and none under 900mm (10(f), (g)); Approved Document K asks 2m over stairs (1.11), the IRC 6ft 8in (2032mm) in front of fixtures (R305.1), and Geberit 1.45-1.55m over a WC under a slope. 300mm holds a timber flight with its lining, or a thin concrete one";
+
+// ---------- apartments ----------
+
+/** How many storeys above the street an apartment is when it does not say, for the view from its windows. */
+export const APARTMENT_LEVEL = 4;
+/** The highest storey an apartment may be on: no building has more. */
+export const APARTMENT_LEVEL_MAX = 200;
+/**
+ * The piece of the building's corridor drawings show outside an apartment's front door: how wide it is, and how far it
+ * runs on past each side of the door, mm. The plan says nothing of the corridor, so these are only how it is drawn.
+ */
+export const CORRIDOR_WIDTH = 1600;
+export const CORRIDOR_LENGTH = 1700;
