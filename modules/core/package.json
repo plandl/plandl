@@ -1,6 +1,6 @@
 {
   "name": "@plandl/core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "PlanDL, an LLM-first language for floor plans: parse, check and resolve plans into rooms, walls, doors, windows and furniture",
   "keywords": [
     "plandl",
