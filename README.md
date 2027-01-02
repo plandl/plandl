@@ -86,7 +86,7 @@ A second skill, `trace-floor-plan`, comes with it: give the agent a picture of a
 
 In Gemini CLI, `gemini extensions install https://github.com/plandl/plandl`. The repository also has plugin manifests for Cursor and Codex.
 
-**The MCP server**, `https://plandl.com/mcp`, works in any client that takes remote servers. It gives an agent the specification, checks, draws, saves and loads plans, opens a plan in the chat to view in 3D or edit, and changes the plan you have open in the editor when you give it a remote control code. None of that needs an account. Turning a picture of a floor plan into PlanDL is free too, but asks you to sign in. See [plandl.com/mcp](https://plandl.com/mcp) and its [privacy policy](https://plandl.com/privacy).
+**The MCP server**, `https://plandl.com/mcp`, works in any client that takes remote servers. It gives an agent the specification, checks, draws, saves and loads plans, opens a plan in the chat to view in 3D or edit, and changes the plan you have open in the editor when you give it a remote control code. No PlanDL account is needed. For a picture, a client with vision can read the image and follow the `image-to-plandl` section of `get_plandl_spec`. Only the draft JSON goes to PlanDL. With a shell, the [trace-floor-plan skill](skills/trace-floor-plan/SKILL.md) measures the drawing locally. See [plandl.com/mcp](https://plandl.com/mcp) and its [privacy policy](https://plandl.com/privacy).
 
 **A chat without tools** can write plans from the specification alone: paste in [plandl.org/spec/core.txt](https://plandl.org/spec/core.txt), about 15 KB, which ends with an index of the sections that hold the rest. [Getting a floor plan from Claude or ChatGPT](https://plandl.org/docs/chatgpt-claude-floor-plans/) goes through it.
 

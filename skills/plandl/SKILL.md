@@ -43,13 +43,6 @@ which the Claude Code plugin installs. The workflow below does not change:
   `render_svg` there.
 - `save_plan` stores a plan and returns its editor link, like `publish`.
 - `load_plan` reads a saved plan from its id or link.
-- `import_picture` reads a picture of an existing floor plan (PNG, JPEG, WebP or GIF, one plan to a picture) into PlanDL.
-  It returns an `import_id`: call `get_import` with it, about every 10 seconds, until it returns the plan, usually
-  within one to two minutes. Furniture is only approximate, so compare the plan with the picture, then check it and fix
-  what is wrong. It is free, but the user has to sign in to plandl.com with Google, which the first call asks for, and
-  there are limits: a few pictures an hour for each account, and a daily one shared by everyone. The picture goes through
-  OpenRouter to an AI model at OpenAI, and plandl.com keeps it privately for 30 days: import one only when the user wants
-  that, and leave out pictures with personal details.
 - `remote_control_read` and `remote_control_change` work on the plan the user has open in the editor on plandl.com, while
   they watch. The user turns on Remote control in the editor's menu and gives you its code. Read the plan first, then send
   small JSON Merge Patches, each with the `revision` the last answer gave. A change that would bring an error is refused.
@@ -58,13 +51,16 @@ which the Claude Code plugin installs. The workflow below does not change:
 `render_svg` and `open_plan` also save the plan, publicly, to return a view link. Pass `link: false` unless the
 user wants a link.
 
-`import_picture` takes a public `https` link to the picture file as `image_url`, or in ChatGPT the user's own file. A
-picture on disk can't be sent from the shell, since the call needs the user's sign-in: ask them to bring it in on
-plandl.com themselves (Import a picture, in the editor's menu) and to give you the plan's link, or to start remote control.
+## From an existing floor plan image
 
-For an accurate plan from a picture, use the `trace-floor-plan` skill instead, which `npx skills add plandl/plandl` installs beside
-this one. It needs a shell, and nothing else: scripts measure the walls, doors and windows on this computer, you say what they are,
-and the plan is laid over the picture and compared. `import_picture` is quicker and rougher.
+With a shell, use the companion `trace-floor-plan` skill to measure walls and openings in pixels and
+compare an overlay with the original. Without a shell, read the image in the client and call
+`get_plandl_spec` with `{"section":"image-to-plandl"}` for the tracing guide. If you cannot see the drawing,
+ask for a readable attachment or room dimensions.
+
+Keep the picture, file reference and URL out of MCP requests. Send only the resulting PlanDL JSON.
+Use a printed dimension or ask for one known length, flag estimates, check the draft and compare a
+`render_svg` PNG with `link: false` against the original. Save only at the user's request.
 
 ## Workflow
 

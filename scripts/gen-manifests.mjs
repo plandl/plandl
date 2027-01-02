@@ -26,7 +26,7 @@ export const PLUGIN = {
   name: "plandl",
   displayName: "PlanDL",
   description:
-    "Design, check and draw floor plans with PlanDL, an LLM-first language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG), a second skill that traces a picture of a floor plan and compares the two, and the plandl.com MCP server (load, save, check and draw plans, open them in an app to view in 2D and 3D and edit, and change the plan open in your editor, all with no sign-in; and turn a picture of a floor plan into one, with a free account).",
+    "Design, check and draw floor plans with PlanDL, an LLM-first language for house layouts. Adds the PlanDL skill (write a plan, check it with the plandl CLI, render it to PNG or SVG), a second skill that traces a picture of a floor plan and compares the two, and the plandl.com MCP server (load, save, check and draw plans, open them in an app to view in 2D and 3D and edit, and change the plan open in your editor, all with no sign-in).",
   shortDescription: "Design, check, draw and trace floor plans with PlanDL: two skills plus the plandl.com MCP server.",
   author: { name: "Dmitry Degtyarev", email: "contact@plandl.com", url: "https://plandl.org" },
   owner: { name: "PlanDL", email: "contact@plandl.com" },
