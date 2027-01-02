@@ -30,6 +30,8 @@ import { rampGround } from "./ramps.js";
 import { wallsAlong } from "./terrace-edges.js";
 import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { atticProfile } from "./attic.js";
+import { EDGE_PAST, EDGE_PAST_LOW, leastGap, WALK_THROUGH, waysOf } from "./ways.js";
+import type { Built, Place } from "./ways.js";
 import { openingHeights, windowGlass, furnitureHeight } from "./heights.js";
 import { openingOutline as atticOpening } from "./place.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
@@ -244,6 +246,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     buildings: "a post of a carport's roof stands in the clear floor its car needs",
     terraceEdges: `a wall on a terrace, higher than ${LOW_PARTITION}mm or before a \"tall\":true window, stands within ${WINDOW_CLEARANCE}mm in front of a window, outside it`
   },
+  WAY_BLOCKED: `the only way to a piece of furniture, a side of a table with chairs, or a door is through a gap narrower than ${EDGE_PAST}mm, between two pieces or a piece and a wall; ${EDGE_PAST_LOW}mm beside a piece no higher than a bed, a sofa or an armchair`,
   PARTITION_DIVIDES_ROOM: `a partition leaves no way at least ${PARTITION_WAY}mm wide between two parts of its room`,
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture or a partition stands where a window's curtains hang",
@@ -1306,24 +1309,25 @@ function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined
 }
 
 /** The doors and openings mainEntrance chooses from, the lowest rank first. */
-function waysIn(plan: ResolvedPlan, index: SpaceIndex): Array<{ room: string; rank: number; marked: boolean }> {
+function waysIn(plan: ResolvedPlan, index: SpaceIndex): Array<{ room: string; rank: number; marked: boolean; line: number }> {
   const marks = new Set(plan.openings.filter((opening) => opening.entrance).map((opening) => opening.location.line));
   const firstStorey = groundStorey(plan)?.name;
   const courtyards = enclosedCourtyards(plan);
   const outdoors = (name: string, marked: boolean): boolean => name === OUTSIDE
     || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && (marked || index.root(name)?.terraceType !== "CARPORT"));
   const closed = (name: string): boolean => courtyards.has(index.root(name)?.name ?? name);
-  return plan.connections.flatMap((connection): Array<{ room: string; rank: number; marked: boolean }> => {
+  return plan.connections.flatMap((connection): Array<{ room: string; rank: number; marked: boolean; line: number }> => {
+    const { line } = connection.location;
     const [a, b] = connection.rooms;
     const marked = marks.has(connection.location.line);
     const inside = outdoors(a, marked) && !outdoors(b, marked) ? b : outdoors(b, marked) && !outdoors(a, marked) ? a : undefined;
     const root = inside === undefined || closed(a) || closed(b) ? undefined : index.root(inside);
     if (!root || root.type !== "ROOM") return [];
     // Upstairs a door outside is over a drop, or onto a balcony.
-    if (marked) return root.storey === firstStorey ? [{ room: root.name, rank: -1, marked }] : [];
+    if (marked) return root.storey === firstStorey ? [{ room: root.name, rank: -1, marked, line }] : [];
     if (index.typeOf(root.name) === "GARAGE") return [];
     const rank = (index.typeOf(root.name) === "CIRCULATION" ? 0 : 4) + (connection.rooms.includes(OUTSIDE) ? 0 : 2) + (connection.type === "DOOR" ? 0 : 1);
-    return [{ room: root.name, rank, marked }];
+    return [{ room: root.name, rank, marked, line }];
   });
 }
 
@@ -1625,6 +1629,10 @@ const ACCESS_DOOR_WIDTH = { usual: 800, small: 700 } as const;
 
 /** The longest move a warning suggests to clear a piece, mm. */
 const MOVE_LIMIT = 2000;
+/** The pieces a blocked way may be opened by making smaller, and the least that is suggested, mm. */
+const SMALLER: Partial<Record<FurnitureType, { width: number; depth: number }>> = {
+  TABLE: { width: 600, depth: 600 }, DESK: { width: 800, depth: 500 }, SHOWER: { width: 800, depth: 800 }, CABINET: { width: 300, depth: 300 }, WARDROBE: { width: 500, depth: 550 }, BATHTUB: { width: 1500, depth: 700 }
+};
 
 /**
  * The parts of a compound that make up one room with `room`: its members of the same TYPE, the compound's own rectangle
@@ -4392,6 +4400,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   }
 
   // --- empty cells enclosed by rooms ---
+  if (!land) checkWays();
+
   if (plan.grid) {
     const columns = plan.grid.x.length - 1;
     const rows = plan.grid.y.length - 1;
@@ -4426,6 +4436,105 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
           areas: [rectangle(plan.grid.x[column]!, plan.grid.y[row]!, plan.grid.x[column + 1]!, plan.grid.y[row + 1]!)]
         });
       }
+    }
+  }
+
+  /** A gap too narrow to get through on the only way to a place in a room (ways.ts), unless a warning above is about the same gap. */
+  function checkWays(): void {
+    const stairs = openings.filter((opening) => connectionFor(opening)?.rooms.some((name) => index.typeOf(name) === "STAIR"));
+    // Someone comes in by the front door, or up or down the stairs on any other storey.
+    const doors = (plan.storeys?.[0]?.elevation ?? 0) === 0 ? waysIn(plan, index).sort((a, b) => a.rank - b.rank) : [];
+    const front = openings.filter((opening) => doors.some(({ rank, line }) => rank === doors[0]!.rank && line === opening.location.line));
+    const built = posts.filter(({ column, shaft, partition }) => column || shaft || partition).map(({ area, describe }) => ({ shape: area, describe }));
+    const { blocked, opens } = waysOf(plan, { openings, from: front.length > 0 ? front : stairs, built });
+    const said = plan.diagnostics.filter(({ code }) => /^(CLEARANCE_|FURNITURE_|COFFEE_|DOOR_|SLIDING_)/.test(code)).flatMap(({ place }) => place?.areas ?? []);
+    const nameOf = ({ item, opening, where }: Place, beside?: ResolvedFurniture): string => !item ? describeOpening(opening!, beside)
+      : item.type === "TABLE" ? `the chairs on ${edgeOf(item, where, beside)}` : item.stools?.side === where ? `the stools at ${describeFurniture(item, beside)}`
+        : where === "FRONT" && !item.otherWing ? describeFurniture(item, beside) : edgeOf(item, where, beside);
+    for (const { between: [piece, other], gap, across, places } of blocked) {
+      const line = [...across, across[0]];
+      const [xs, ys] = [across.map(({ x }) => x), across.map(({ y }) => y)];
+      const spot = rectangle(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1);
+      if (said.some((floor) => polygonDistance(line, floor) < 1 || overlapArea(spot, floor) > 0)) continue;
+      const second = "type" in other ? other : undefined;
+      const least = leastGap(piece, second);
+      const body = (item: ResolvedFurniture): Point[][] => [...bodyParts(item), ...attachedParts(item)];
+      const far = (a: Point[][], b: Point[][]): number => Math.min(...a.flatMap((p) => b.map((q) => overlapArea(p, q) > 0 ? 0 : polygonDistance(p, q))));
+      const altered = (item: ResolvedFurniture, change: (area: Point[]) => Point[], size: { width?: number; depth?: number } = {}): ResolvedFurniture => ({
+        ...item, ...size, footprint: change(item.footprint), clearance: item.clearance.map((clearance) => ({ ...clearance, area: change(clearance.area) })), ...(item.outline ? { outline: change(item.outline) } : {})
+      });
+      type Fix = { by: number; text: string };
+      // A piece in the room named already goes by its name alone.
+      const known = (item: ResolvedFurniture, beside: ResolvedFurniture): string => describeFurniture(item, index.root(item.room) === index.root(beside.room) ? item : undefined);
+      const shortest = (found: Fix[]): Fix | undefined => found.sort((a, b) => a.by - b.by)[0];
+      // The shortest move of a piece that leaves room to walk through, or else to get past.
+      const moveOf = (item: ResolvedFurniture, rest: Point[][]): Fix | undefined => {
+        if (cornerUnitWall(item)) return undefined;
+        for (const way of [WALK_THROUGH, least]) {
+          const found: Fix[] = [];
+          for (const [along, sign] of [[true, 1], [true, -1], [false, 1], [false, -1]] as const) {
+            const start = along ? item.offset : item.padding;
+            for (let to = (sign > 0 ? Math.floor(start / 10) + 1 : Math.ceil(start / 10) - 1) * 10; to >= 0 && Math.abs(to - start) <= MOVE_LIMIT; to += sign * 10) {
+              const [by, out] = along ? [to - start, 0] : [0, to - start];
+              const shift = mover(item, by, out);
+              if (far(body(item).map(shift), rest) < way || !fits(item, by, out)) continue;
+              if (!opens(item, altered(item, shift), places)) continue;
+              found.push({ by: Math.abs(to - start), text: placed(item, by, out) });
+              break;
+            }
+          }
+          if (found.length > 0) return shortest(found);
+        }
+        return undefined;
+      };
+      // Where no move helps, the largest size that does: a plain rectangle made up to a quarter shorter, from either end, or less deep.
+      const sizeOf = (item: ResolvedFurniture, rest: Point[][]): Fix | undefined => {
+        const smallest = SMALLER[item.type];
+        if (!smallest || item.outline || item.shape || item.desktop || item.cutEnds || item.enclosure || item.unitCorner || item.rotate || land) return undefined;
+        const at = frameOf(item);
+        const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+        const point = (a: number, d: number): Point => ({
+          x: origin.x + (alongEnd.x - origin.x) * a / item.width + (inwardEnd.x - origin.x) * d / item.depth, y: origin.y + (alongEnd.y - origin.y) * a / item.width + (inwardEnd.y - origin.y) * d / item.depth
+        });
+        for (const way of [WALK_THROUGH, least]) {
+          const found: Fix[] = [];
+          for (const from of ["END", "START", "FAR"] as const) {
+            const size = from === "FAR" ? item.depth : item.width;
+            const low = Math.max(size * 0.75, smallest[from === "FAR" ? "depth" : "width"]);
+            for (let to = Math.ceil(size / 10 - 1) * 10; to >= low; to -= 10) {
+              const less = size - to;
+              const change = (area: Point[]): Point[] => area.map(at).map(({ a, d }) => from === "FAR" ? point(a, d > 1 ? d - less : d) : from === "END" ? point(a > 1 ? a - less : a, d) : point(a < item.width - 1 ? a + less : a, d));
+              const smaller = altered(item, change, from === "FAR" ? { depth: to } : { width: to });
+              if (far([smaller.footprint], rest) < way || !opens(item, smaller, places)) continue;
+              found.push({ by: less / size, text: from === "FAR" ? `DEPTH at most ${mm(to)}` : from === "END" ? `WIDTH at most ${mm(to)}` : `WIDTH at most ${mm(to)} and OFFSET=${mm(item.offset + less)}` });
+              break;
+            }
+          }
+          if (found.length > 0) return shortest(found);
+        }
+        return undefined;
+      };
+      const rests = new Map<ResolvedFurniture, Point[][]>([[piece, second ? body(second) : [(other as Built).shape]], ...(second ? [[second, body(piece)] as const] : [])]);
+      const both = (fixOf: typeof moveOf): Array<Fix & { item: ResolvedFurniture }> => [...rests].flatMap(([item, rest]) => {
+        const fix = fixOf(item, rest);
+        return fix ? [{ item, ...fix }] : [];
+      }).sort((a, b) => a.by - b.by);
+      const moves = both(moveOf).map(({ item, text }, at) => `${at === 0 ? "Move" : "Or move"} ${known(item, piece)}: ${text}.`);
+      const sizes = moves.length > 0 ? [] : both(sizeOf).slice(0, 1).map(({ item, text }) => `Make ${known(item, piece)} smaller: ${text}.`);
+      // Chairs nobody can reach may be left out, if the table keeps some.
+      const table = places[0]!.item;
+      const kept = table?.type === "TABLE" && places.every(({ item }) => item === table) ? table.chairs!.filter((side) => places.every(({ where }) => where !== side)) : [];
+      if (kept.length > 0) sizes.push(`${moves.length + sizes.length > 0 ? "Or, if" : "If"} nobody sits on that side, write CHAIRS=[${kept.join(",")}].`);
+      const fix = [...moves, ...sizes];
+      if (fix.length === 0) fix.push(`Free another ${mm(Math.ceil(least - gap))} there: ${second ? "moving either of them" : "moving it"} along its wall or off it does not, so put ${second ? "one of them" : "it"} elsewhere or use a smaller one.`);
+      // The room is named once, with the first thing in it.
+      const [first, ...others] = places;
+      const anchor = first!.item ?? piece;
+      const placeNames = [...new Set([nameOf(first!), ...others.map((place) => nameOf(place, anchor))])];
+      const more = placeNames.length > 3 ? [...placeNames.slice(0, 2), `${placeNames.length - 2} more places`] : placeNames;
+      const who = second ? describeFurniture(second, piece) : (other as Built).describe;
+      const which = first!.item ? known(piece, first!.item) : describeFurniture(piece);
+      warn(plan, "WAY_BLOCKED", `Nobody can get to ${listed(more)}: the only way there is between ${which} and ${who}, ${gap < 1 ? "which touch" : `and the gap is ${mm(gap)}`}. Leave ${mm(WALK_THROUGH)} to walk through, or at least ${mm(least)} to get past sideways. ${fix.join(" ")}`, piece.location, { storey: piece.storey, outlines: [...pieceOutline(piece), ...(second ? pieceOutline(second) : []), [...across]] });
     }
   }
 }

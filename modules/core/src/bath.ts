@@ -7,7 +7,7 @@ import type { BathShape, FurnitureEnd } from "./types.js";
  * as it is wide, the default; an offset one, longer along one wall than the other, has its DEPTH written, and the wall
  * and the end it is written with make it left- or right-handed.
  */
-export const BATH_SOURCE = "symmetric corner baths are 1200-1500mm along each wall (Carron 1300, BetteArco and Villeroy & Boch 1400mm), offset ones about 1500 x 1000mm, left- or right-handed";
+export const BATH_SOURCE = "symmetric corner baths are 1200-1500mm along each wall (Carron 1300, BetteArco and Villeroy & Boch 1400mm), offset ones about 1500 x 1000mm";
 
 /** How far a corner bath's front leaves each wall before it curves or cuts across, as a share of its shorter side. */
 export const BATH_FLAT: Readonly<Record<BathShape, number>> = Object.freeze({ QUADRANT: 0.3, PENTAGON: 0.45 });

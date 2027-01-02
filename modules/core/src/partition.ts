@@ -20,9 +20,9 @@ export const SLAT_GAP = 40;
 export const LOW_PARTITION = 1200;
 /** A partition at least this high stands as a wall beside a shower or a bath, mm: a shower screen's usual height. */
 export const PARTITION_WALL_HEIGHT = 2000;
-/** The narrowest way past a partition from one part of its room to another, mm: one person edging through. */
+/** The narrowest way past a partition from one part of its room to another, mm: one person walking through (Neufert). */
 export const PARTITION_WAY = 600;
-export const PARTITION_SOURCE = "shower screens are 8-10mm toughened glass, 2000mm high; slatted screens are usually 40x40mm battens; one person walks through 600mm (Neufert)";
+export const PARTITION_SOURCE = "shower screens are 8-10mm toughened glass, 2000mm high; slatted screens are usually 40x40mm battens";
 
 /** How thick a partition is when its line gives only the length it runs, mm. */
 export function partitionThickness(type: PartitionType | undefined, inner: number, outside = false): number {

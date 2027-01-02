@@ -345,7 +345,7 @@ export function bidetGeometry(width: number, depth: number): { front: number; bo
     drain: BIDET.drain * out
   };
 }
-export const BIDET_SOURCE = "a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall (Ideal Standard, Duravit, Roca), a wall-hung one (TYPE=WALL_HUNG) 530-540mm, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Ideal Standard, Laufen). With BOXED=TRUE it hangs on a steel frame boxed in, in line with the box of a wall-hung toilet beside it: Geberit's Duofix frames are 100mm deep, under boards and tiles. One sits astride it: the room is measured from its centreline: US code asks 15in (381mm) to any fixture or wall and 21in (533mm) in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm and 600mm, as for a toilet. The two spaces may overlap (ICC A117.1 305.3), but neither fixture stands in the other's";
+export const BIDET_SOURCE = "a bidet is 350-370mm wide, its rim 385-430mm above the floor. A floor-standing one reaches 550-580mm from its wall (Ideal Standard, Duravit, Roca), a wall-hung one (TYPE=WALL_HUNG) 530-540mm, compact ones 480mm, its underside 80-145mm clear of the floor (Duravit, Laufen). With BOXED=TRUE it hangs on a steel frame boxed in, in line with the box of a wall-hung toilet beside it: Geberit's Duofix frames are 100mm deep. From its centreline US code asks 15in (381mm) to any fixture or wall and 21in (533mm) in front (IRC P2705.1, R307.1), the NKBA 18in (457mm) and 30in (762mm). PlanDL keeps 400mm and 600mm, as for a toilet. The two spaces may overlap (ICC A117.1 305.3), but neither fixture stands in the other's";
 /** Kitchen work aisle in front of counters and appliances: about 1m (NKBA asks 42in, 1070mm, for one cook). */
 export const KITCHEN_CLEARANCE = 1000;
 /**
@@ -390,8 +390,8 @@ export const UNDER_HOOKS: readonly FurnitureType[] = ["SHOE_BENCH", "BENCH"];
  * these.
  */
 export const WALL_HUNG: readonly FurnitureType[] = ["WALL_CABINET", "HOOD", "MIRROR"];
-export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep and 720mm tall, their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm), here 550mm. A cooker hood is 600-900mm wide and hangs 650mm above the hob (makers ask 650-750mm over a gas hob, 550-650mm over an electric one; NKBA 24-30in, 610-760mm)";
-export const MIRROR_SOURCE = "a mirror over a basin runs from 1.1-1.2m up to about 1.9-2m, for tall adults and children. A full-length mirror is 1.5-1.8m tall, hung 250-350mm off the floor, and shows one head to foot";
+export const WALL_UNITS_SOURCE = "kitchen wall units are 300-350mm deep and 720mm tall, their underside 500-600mm above the worktop (NKBA asks at least 15in, 380mm), here 550mm. A cooker hood is 600-900mm wide and hangs 650mm above the hob";
+export const MIRROR_SOURCE = "a mirror over a basin runs from 1.1-1.2m up to about 1.9-2m. A full-length mirror is 1.5-1.8m tall, hung 250-350mm off the floor, and shows one head to foot";
 /** HEATER: the safety distance kept free in front of a sauna heater, mm (manuals ask 50-870mm; about 500mm for a usual wall heater). */
 export const HEATER_SAFETY_DISTANCE = 500;
 /** POOL: the clear deck round the water, mm: 4ft, the width US public-pool codes ask (Idaho, Massachusetts, Oklahoma). */

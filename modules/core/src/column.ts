@@ -3,7 +3,7 @@ import type { Point, ResolvedColumn, ResolvedGrid } from "./types.js";
 
 /** COLUMN without WIDTH: square, this wide, the default bearing wall's thickness, mm. */
 export const COLUMN_SIZE = 250;
-export const COLUMN_SOURCE = "a 250mm square reinforced concrete column is the least EN 1992-1-2's table gives for 60 minutes of fire at a usual load, and as thick as the default bearing wall, so flush in one; 300-400mm is usual under several storeys, and steel ones are 100-200mm";
+export const COLUMN_SOURCE = "a 250mm square reinforced concrete column is the least EN 1992-1-2's table gives for 60 minutes of fire at a usual load; 300-400mm is usual under several storeys, and steel ones are 100-200mm";
 
 /** Straight pieces round a SHAPE=ROUND column. */
 const ROUND_STEPS = 32;

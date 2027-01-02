@@ -23,6 +23,7 @@ export * from "./desk.js";
 export * from "./cut-ends.js";
 export * from "./column.js";
 export * from "./partition.js";
+export * from "./ways.js";
 export * from "./table.js";
 export * from "./island.js";
 export * from "./worktop.js";

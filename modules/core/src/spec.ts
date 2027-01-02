@@ -87,6 +87,7 @@ import { shapedTableSeats } from "./table.js";
 import { BIDET_TYPES, DOOR_TYPES, FURNITURE_TYPES, PARTITION_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TOILET_TYPES, type FurnitureType, type RoomType } from "./types.js";
 import { BASIN_SOURCE, BATH_SOURCE, CORNER_BASIN } from "./bath.js";
 import { GLASS_PARTITION, LOW_PARTITION, PARTITION_SOURCE, PARTITION_WALL_HEIGHT, PARTITION_WAY, SLATS_PARTITION } from "./partition.js";
+import { EDGE_PAST, EDGE_PAST_LOW, LOW_PIECE, WALK_THROUGH, WAYS_SOURCE } from "./ways.js";
 import { COLUMN_SIZE, COLUMN_SOURCE } from "./column.js";
 import { CORNER_UNIT_END, CORNER_UNIT_MIN, CORNER_UNIT_SOURCE } from "./corner-unit.js";
 import { CUT_ENDS_SOURCE } from "./cut-ends.js";
@@ -938,6 +939,9 @@ ${showerTable}
 - Stand a bed's head against a wall without a window: one that runs across its width there is advice to move it.
 - Plan the whole depth. check warns behind a table's chairs only under ${SEATED_PASS_MIN}mm, or ${CHAIR_PULL_OUT}mm to a wall; beside a bed under
   ${BED_SIDE_WALL_MIN}mm to a wall; before kitchen units where a dining table's top is within ${KITCHEN_CLEARANCE}mm or its chairs ${CHAIR_PULL_OUT}mm.
+- Leave a way from the front door, or the stairs, to every door, every piece and each side of a table with chairs:
+  ${WALK_THROUGH}mm wide. check warns where the only way is a gap under ${EDGE_PAST}mm, or ${EDGE_PAST_LOW}mm beside a sofa, an armchair or a piece up to ${LOW_PIECE}mm
+  high. Chairs are pushed in; a coffee table is not in the way.
 - What pokes into a piece's clearance no wider than ${CLEARANCE_CORNER.width}mm and at least ${CLEARANCE_CORNER.gap}mm away is walked round: no warning.
 - Kitchen units (cabinet, sink, oven, cooktop, fridge, dishwasher, washer) on perpendicular walls meet in the corner of
   an L and do not block each other's clearance; nor do two wardrobes (an L of rails in a walk-in wardrobe). Units
@@ -1003,7 +1007,8 @@ plandl.org/spec/checks.txt).`,
 - Corner basins: ${BASIN_SOURCE}.
 - Corner baths: ${jsonTerms(BATH_SOURCE)}.
 - Columns: ${jsonTerms(COLUMN_SOURCE)}.
-- Partitions: ${jsonTerms(PARTITION_SOURCE)}.`
+- Partitions: ${jsonTerms(PARTITION_SOURCE)}.
+- Ways: ${WAYS_SOURCE}.`
 };
 
 export const PLANDL_GUIDE = `PlanDL ${SPEC_VERSION} guide\n\n${GUIDE_INTRO}\n\n${Object.values(GUIDE).join("\n\n")}\n`;
