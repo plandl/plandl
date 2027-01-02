@@ -14,7 +14,7 @@ const RUN = new RegExp(String.raw`\b(?:([A-Z][A-Z_]*) )?((?:[A-Z][A-Z0-9_]*=${VA
 const TYPE_WORDS = ["HIP", "GABLE", "SHED", "FLAT", "HINGED", "SLIDING", "POCKET", "SECTIONAL", "ROLLER", "TILT", "COFFEE", "VANITY", "SEATED", "SQUAT", "SOLID", "OPEN", "SLATS", "DECIDUOUS", "CONIFER", "BIRCH", "FRUIT", "PALM", "EVERGREEN", "FLOWERING", "LEAFY", "UPRIGHT", "GARDEN", "ROUND", "OVAL", "GLASS"];
 const WORDS = new Set<string>([...VALUE_WORDS, ...ROOM_TYPES, ...TYPE_WORDS]);
 /** The kinds named by their word alone, "grid", not "grid:…": what a plan has one of, and what a terrace mostly has one of. */
-const SINGLE = new Set(["grid", "default", "version", "steps", "railing"]);
+const SINGLE = new Set(["grid", "default", "apartment", "version", "steps", "railing"]);
 const keyOf = (kind: string, name = "…"): string => (SINGLE.has(kind) ? `"${kind}"` : `"${kind}:${name}"`);
 /** Capitals that are no word of the language. */
 const KEPT = new Set(["LED", "JSON", "SVG", "PNG"]);

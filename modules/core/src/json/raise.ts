@@ -1,6 +1,7 @@
 // The compiler's lines as a plan's JSON: what plandl infer and orient write back, and how the tests write their
 // fixtures, written as the compiler's lines, as JSON.
 
+import { BASE_VERSION } from "../version.js";
 import { readLineWords } from "../parser/parser.js";
 import { BARE, isObject, jsonValue, keyFor, NAMED, ORDER, SPACES, UNIQUE, WALL_SIDE, kindOf, nameOf, optionsOfKey, wordToJson, findKey, type JsonObject } from "./keys.js";
 
@@ -271,7 +272,7 @@ export function linesToPlot(text: string, find: (hash: string) => { source: stri
   if (!plotRecord) throw new Error("The lines have no PLOT line.");
   const groupOf = groupsOf(lines);
   const plot = objectOf(plotRecord);
-  const json: JsonObject = { version: version ?? "1.0", ...(header ? { note: header } : {}), [`plot:${String(plotRecord.fields.NAME)}`]: plot };
+  const json: JsonObject = { version: version ?? BASE_VERSION, ...(header ? { note: header } : {}), [`plot:${String(plotRecord.fields.NAME)}`]: plot };
   for (const section of sections) json[`plan:${section.name}`] = linesToBuilding(section.text).building;
   const byHash = new Map<string, string>();
   for (const record of lines) {
@@ -330,7 +331,7 @@ export function linesToJson(text: string, { name = "House", find }: { name?: str
   const first = text.split(/\r?\n/).find((line) => line.trim() && !line.trim().startsWith("#") && !/^\s*VERSION\s/.test(line));
   if (first?.trim().startsWith("PLOT")) return linesToPlot(text, find);
   const { version, building } = linesToBuilding(text);
-  return { version: version ?? "1.0", [`plan:${name}`]: building };
+  return { version: version ?? BASE_VERSION, [`plan:${name}`]: building };
 }
 
 /** A plot's building, by its name. */

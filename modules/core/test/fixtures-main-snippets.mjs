@@ -189,6 +189,7 @@ export const ADDON_SNIPPETS = {
   '"terrace:Porch":{"x":[0,2],"y":[0,1],': (members) => plan({ ...grid([6000, 9000], [2500, 7000]), "room:Hall": { x: [0, 2], y: [1, 2] }, "door:Hall-Porch": { between: ["Hall", "Porch"], width: 1000, at: "center" }, ...members }),
   '"door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2}': (members) => plan({ ...porches, ...members }),
   '"terrace:Balcony":{"x":[0,1],"y":[0,1],"railing":{"type":"solid"}}': (members) => plan({ ...porches, ...members }),
+  '{"version":"1.1","plan:Flat":{': (members) => members,
   '"fireplace:1":{"wall":"top","offset":1600,"width":1200}': (members) => plan(into(living, "room:Living", members)),
   '"fireplace:2":{"wall":"left","offset":0,"width":900,"corner":"start"}': (members) => plan(into(living, "room:Living", members)),
   '"fireplace:3":{"wall":"right","offset":2000,"width":600,"depth":450,"type":"freestanding"}': (members) => plan(into(living, "room:Living", members)),

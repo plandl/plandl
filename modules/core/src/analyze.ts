@@ -30,6 +30,8 @@ import { rampGround } from "./ramps.js";
 import { wallsAlong } from "./terrace-edges.js";
 import { POTTED_PLANTS, WELL_MARGIN, WELL_MAX_DEPTH, WELL_PROJECTION } from "./defaults.js";
 import { atticProfile } from "./attic.js";
+import { EDGE_PAST, EDGE_PAST_LOW, leastGap, WALK_THROUGH, waysOf } from "./ways.js";
+import type { Built, Place } from "./ways.js";
 import { openingHeights, windowGlass, furnitureHeight } from "./heights.js";
 import { openingOutline as atticOpening } from "./place.js";
 import { checkRoofs, checkTerraceRoofs } from "./roofs.js";
@@ -42,7 +44,8 @@ import { slideRoom, slidingLeaves } from "./sliding.js";
 import type { SlideRoom, SlidingLeaf } from "./sliding.js";
 import type { AddonId } from "./addons.js";
 import { OUTSIDE } from "./types.js";
-import { SPEC_VERSION } from "./version.js";
+import { BASE_VERSION } from "./version.js";
+import { corridorDoors, corridorWindows, gardensInTheAir, onLand } from "./apartment.js";
 import type {
   DoorHinge,
   Diagnostic,
@@ -150,11 +153,14 @@ export const FAMILY_BEDROOMS = 3;
 type WarningText = string | Readonly<Partial<Record<"main" | AddonId, string>>>;
 
 const WARNINGS: Readonly<Record<string, WarningText>> = {
-  MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${SPEC_VERSION}`,
+  MISSING_VERSION: `the plan has no "version", so it is read as PlanDL ${BASE_VERSION}`,
   NO_ENTRANCE: {
     main: "no door or opening leads outside; one onto a courtyard the house closes in does not",
-    terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it"
+    terraceEdges: "nor does one onto a terrace with a railing along every open side and no steps or gap in it",
+    apartments: "an apartment has no front door to the building's corridor: a solid door between \"outside\" and a room of its lowest storey"
   },
+  CORRIDOR_WINDOW: { apartments: "a window, or a glass door, is in the wall the front door of an apartment is in, so it looks into the building's corridor" },
+  BALCONY_GARDEN: { apartments: "a terrace of an apartment above street level has \"type\" \"garden\", and a lawn grows on the ground" },
   ENTRANCE_NOT_OUTSIDE: "a door with \"entrance\":true does not lead out of the ground storey, to the outside or an open terrace",
   UNREACHABLE_ROOM: "a room has no door, or cannot be reached from an entrance",
   ACCESS_THROUGH_ROOM: "a typed room is entered only through a bathroom, WC, kitchen or bedroom; a bedroom or an office may be entered through its walk-in wardrobe",
@@ -227,7 +233,10 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
   SINK_NOT_IN_CORNER: "a \"corner\" sink or basin does not stand in a room corner, with its back and its corner end against walls",
   DESK_NOT_IN_CORNER: "a \"corner\" desk without a \"return\" does not stand in a room corner, with its back and its corner end against walls",
   FIREPLACE_NOT_IN_CORNER: { fireplaces: "a \"corner\" fireplace does not stand in a room corner, with its back and its corner end against walls" },
-  DOOR_OVER_DROP: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
+  DOOR_OVER_DROP: {
+    main: "a door above the first storey opens outward, or slides on the outside, with no floor outside it, where a guard stands across it",
+    apartments: "so does a glass door on any storey of an apartment above street level"
+  },
   SLIDING_DOOR_NO_WALL: "a sliding or pocket door's leaf has less free wall beside the opening than it is wide, before the wall ends, another wall meets it, or another opening or sliding leaf stands in its way",
   SLIDING_DOOR_BLOCKED: `furniture or a partition stands or hangs within ${SLIDING_DOOR_REACH}mm of the wall where a sliding door's leaf runs`,
   POCKET_WALL_TOO_THIN: `a pocket door's wall is thinner than ${POCKET_MIN_WALL}mm`,
@@ -244,6 +253,7 @@ const WARNINGS: Readonly<Record<string, WarningText>> = {
     buildings: "a post of a carport's roof stands in the clear floor its car needs",
     terraceEdges: `a wall on a terrace, higher than ${LOW_PARTITION}mm or before a \"tall\":true window, stands within ${WINDOW_CLEARANCE}mm in front of a window, outside it`
   },
+  WAY_BLOCKED: `the only way to a piece of furniture, a side of a table with chairs, or a door is through a gap narrower than ${EDGE_PAST}mm, between two pieces or a piece and a wall; ${EDGE_PAST_LOW}mm beside a piece no higher than a bed, a sofa or an armchair`,
   PARTITION_DIVIDES_ROOM: `a partition leaves no way at least ${PARTITION_WAY}mm wide between two parts of its room`,
   CLEARANCE_INTO_WALL: "the clear floor a piece of furniture, a door or a window needs runs into a wall",
   CURTAINS_BLOCKED: "furniture or a partition stands where a window's curtains hang",
@@ -1151,7 +1161,9 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
   checkFurnitureSizes(plan);
   checkGridLines(plan, document);
   if (plan.storeys) checkStoreys(plan, parts);
-  checkBalconies(plan);
+  // What holds an apartment's balconies and floors up is the building, which the plan does not describe.
+  if (!plan.apartment) checkBalconies(plan);
+  checkApartment(plan);
   checkWells(plan);
   checkTerraceEdges(plan);
   plan.diagnostics.push(...checkRoofs(plan));
@@ -1181,12 +1193,12 @@ export function analyzePlan(plan: ResolvedPlan, document: PlanDocument): void {
  * building closes in on every side is a space of its own, its courtyard: nobody comes into it from the land.
  */
 function outdoorsOrRoot(plan: ResolvedPlan, index: SpaceIndex): (name: string) => string {
-  const firstStorey = groundStorey(plan)?.name;
+  const ground = onLand(plan);
   const courtyards = enclosedCourtyards(plan);
   return (name) => {
     if (name === OUTSIDE) return OUTSIDE;
     const root = index.root(name);
-    if (root?.type === "TERRACE" && root.storey === firstStorey) return courtyards.get(root.name) ?? OUTSIDE;
+    if (root?.type === "TERRACE" && ground(root.storey)) return courtyards.get(root.name) ?? OUTSIDE;
     return root?.name ?? name;
   };
 }
@@ -1237,12 +1249,17 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const ground = parts[Math.max(0, plan.storeys?.findIndex((storey) => storey === groundStorey(plan)) ?? 0)]!;
     const outerWalls = roots.filter((room) => room.storey === ground.storeys?.[0]?.name)
       .filter((room) => borders(ground, index, room.name).some((entry) => entry.name === OUTSIDE)).map((room) => room.name);
+    // A flat's front door is its hall's.
+    if (plan.apartment) outerWalls.sort((a, b) => Number(index.typeOf(b) === "CIRCULATION") - Number(index.typeOf(a) === "CIRCULATION"));
+    const [way, door] = plan.apartment
+      ? ["The apartment has no way in: no front door opens onto the building's corridor. A door to a balcony is none, nor is a glass door with nothing outside it.", "Add a solid one"]
+      : ["The home has no way in: no door or opening leads outside.", "Add one"];
     const courtyards = [...new Set(enclosedCourtyards(plan).values())].filter((name) => (graph.get(name)?.size ?? 0) > 0).map((name) => index.label(name));
     const closed = courtyards.length > 0 ? ` ${listed(courtyards)} ${courtyards.length > 1 ? "are" : "is"} open to the sky, but the house${plan.railings ? " or a railing" : plan.partitions?.some(({ outside }) => outside) ? " or a wall" : ""} closes ${courtyards.length > 1 ? "them" : "it"} in on every side, so a door there is no way in.${plan.railings ? " Give a railed terrace steps, STEPS WALL=..., or leave a side of it without a RAILING." : plan.partitions?.some(({ outside }) => outside) ? " Leave a way out past the walls on the terrace." : ""}` : "";
     warn(
       plan,
       "NO_ENTRANCE",
-      `The home has no way in: no door or opening leads outside.${closed} Add one, for example DOOR BETWEEN=[OUTSIDE,${outerWalls[0] ?? "Hall"}] WIDTH=900mm. Rooms with an outer wall: ${outerWalls.join(", ") || "none"}.`,
+      `${way}${closed} ${door}, for example DOOR BETWEEN=[OUTSIDE,${outerWalls[0] ?? "Hall"}] WIDTH=900mm. Rooms with an outer wall: ${outerWalls.join(", ") || "none"}.`,
       gridLocation
     );
   }
@@ -1251,7 +1268,7 @@ function checkAccess(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     warn(
       plan,
       "ENTRANCE_NOT_OUTSIDE",
-      `The door on ${main.wall} is marked as the main entrance, but nobody comes in by it: it does not lead ${plan.storeys ? "out of the ground storey, " : ""}to the outside or to an open terrace. Write ENTRANCE=TRUE on a door that does, and remove it here.`,
+      `The door on ${main.wall} is marked as the main entrance, but nobody comes in by it: it does not lead ${plan.storeys ? "out of the ground storey, " : ""}to the outside${plan.apartment ? ", where the building's corridor is" : " or to an open terrace"}. Write ENTRANCE=TRUE on a door that does, and remove it here.`,
       main.location
     );
   }
@@ -1306,24 +1323,26 @@ function mainEntrance(plan: ResolvedPlan, index: SpaceIndex): string | undefined
 }
 
 /** The doors and openings mainEntrance chooses from, the lowest rank first. */
-function waysIn(plan: ResolvedPlan, index: SpaceIndex): Array<{ room: string; rank: number; marked: boolean }> {
+function waysIn(plan: ResolvedPlan, index: SpaceIndex): Array<{ room: string; rank: number; marked: boolean; line: number }> {
   const marks = new Set(plan.openings.filter((opening) => opening.entrance).map((opening) => opening.location.line));
   const firstStorey = groundStorey(plan)?.name;
+  const ground = onLand(plan);
   const courtyards = enclosedCourtyards(plan);
   const outdoors = (name: string, marked: boolean): boolean => name === OUTSIDE
-    || (index.byName.get(name)?.type === "TERRACE" && index.root(name)?.storey === firstStorey && (marked || index.root(name)?.terraceType !== "CARPORT"));
+    || (index.byName.get(name)?.type === "TERRACE" && ground(index.root(name)?.storey) && (marked || index.root(name)?.terraceType !== "CARPORT"));
   const closed = (name: string): boolean => courtyards.has(index.root(name)?.name ?? name);
-  return plan.connections.flatMap((connection): Array<{ room: string; rank: number; marked: boolean }> => {
+  return plan.connections.flatMap((connection): Array<{ room: string; rank: number; marked: boolean; line: number }> => {
+    const { line } = connection.location;
     const [a, b] = connection.rooms;
     const marked = marks.has(connection.location.line);
     const inside = outdoors(a, marked) && !outdoors(b, marked) ? b : outdoors(b, marked) && !outdoors(a, marked) ? a : undefined;
     const root = inside === undefined || closed(a) || closed(b) ? undefined : index.root(inside);
     if (!root || root.type !== "ROOM") return [];
     // Upstairs a door outside is over a drop, or onto a balcony.
-    if (marked) return root.storey === firstStorey ? [{ room: root.name, rank: -1, marked }] : [];
+    if (marked) return root.storey === firstStorey ? [{ room: root.name, rank: -1, marked, line }] : [];
     if (index.typeOf(root.name) === "GARAGE") return [];
     const rank = (index.typeOf(root.name) === "CIRCULATION" ? 0 : 4) + (connection.rooms.includes(OUTSIDE) ? 0 : 2) + (connection.type === "DOOR" ? 0 : 1);
-    return [{ room: root.name, rank, marked }];
+    return [{ room: root.name, rank, marked, line }];
   });
 }
 
@@ -1338,7 +1357,7 @@ function checkRoutes(plan: ResolvedPlan): void {
   const rootName = outdoorsOrRoot(plan, index);
   const graph = doorGraph(plan, (name) => {
     const root = rootName(name);
-    return index.byName.get(root)?.type === "TERRACE" && index.byName.get(root)?.storey === groundStorey(plan)?.name ? OUTSIDE : root;
+    return index.byName.get(root)?.type === "TERRACE" && onLand(plan)(index.byName.get(root)?.storey) ? OUTSIDE : root;
   });
   const start = mainEntrance(plan, index);
   const roots = index.spaces.filter((space) => space.type === "ROOM" && space.compound === space.name);
@@ -1625,6 +1644,10 @@ const ACCESS_DOOR_WIDTH = { usual: 800, small: 700 } as const;
 
 /** The longest move a warning suggests to clear a piece, mm. */
 const MOVE_LIMIT = 2000;
+/** The pieces a blocked way may be opened by making smaller, and the least that is suggested, mm. */
+const SMALLER: Partial<Record<FurnitureType, { width: number; depth: number }>> = {
+  TABLE: { width: 600, depth: 600 }, DESK: { width: 800, depth: 500 }, SHOWER: { width: 800, depth: 800 }, CABINET: { width: 300, depth: 300 }, WARDROBE: { width: 500, depth: 550 }, BATHTUB: { width: 1500, depth: 700 }
+};
 
 /**
  * The parts of a compound that make up one room with `room`: its members of the same TYPE, the compound's own rectangle
@@ -2149,6 +2172,9 @@ function misplacedPlant(plan: ResolvedPlan, index: SpaceIndex, holder: ResolvedR
     const type = index.typeOf(holder.name);
     const what = holder.type === "ROOM" && holder.roomType ? `, ${withArticle(ROOM_WORDS[type as RoomType])}` : "";
     return `stands in ${name}${what}, indoors, and grows in the ground under the open sky. Move it to ${garden}, such as a courtyard, or to the plot, or ${item.type === "FLOWERS" ? "write FLOWERS=TRUE on a TABLE for a vase of flowers" : "write a PLANT, which stands in a pot"}.`;
+  }
+  if (plan.apartment && (plan.apartment.level > 0 || root.storey !== ground)) {
+    return `stands on ${name}, a balcony, above the ground it grows in. Write a PLANT, which stands in a pot, or a PLANTER in its place.`;
   }
   if (root.storey !== ground) {
     return `stands on ${name}, on storey ${root.storey}, above the ground it grows in. Move it to ${garden}, or to the plot, or ${item.type === "FLOWERS" ? "write FLOWERS=TRUE on a TABLE for a vase of flowers" : "write a PLANT, which stands in a pot"}.`;
@@ -2919,13 +2945,15 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
     return item.nightstands ? `a nightstand of ${name}` : name;
   };
 
-  // Above the first storey, a door with no floor outside it has a guard across it: it opens inward.
-  const overDrop = (opening: ResolvedOpening): boolean => (plan.storeys?.[0]?.elevation ?? 0) > 0
+  // Above the first storey, a door with no floor outside it has a guard across it: it opens inward. So it has anywhere in
+  // an apartment above street level, but for the doors onto the corridor.
+  const atCorridor = new Set(corridorDoors(plan).map((door) => door.location.line));
+  const overDrop = (opening: ResolvedOpening): boolean => ((plan.storeys?.[0]?.elevation ?? 0) > 0 || (plan.apartment?.level ?? 0) > 0 && !atCorridor.has(opening.location.line))
     && (opening.drop === true || opening.type === "WINDOW" && !hostsOf(opening).some((wall) => wall.rooms.some((name) => name !== opening.component)));
   for (const opening of openings) {
     const slides = opening.slide?.face === "OUTWARD" && !opening.slide.inFrame;
     if (!overDrop(opening) || !(slides || swings.some((swing) => swing.opening === opening && swing.swingsInto === OUTSIDE))) continue;
-    warn(plan, "DOOR_OVER_DROP", `${capitalize(describeOpening(opening))} ${slides ? "slides on the outside of its wall" : "opens outward"} over a drop: there is no floor outside it on ${plan.storeys![0]!.name}, so a guard rail stands across it, in the way of its ${opening.leaves === 2 ? "leaves" : "leaf"}. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
+    warn(plan, "DOOR_OVER_DROP", `${capitalize(describeOpening(opening))} ${slides ? "slides on the outside of its wall" : "opens outward"} over a drop: there is no floor outside it${plan.storeys ? ` on ${plan.storeys[0]!.name}` : ""}, so a guard rail stands across it, in the way of its ${opening.leaves === 2 ? "leaves" : "leaf"}. Write OPENING=INWARD, or put a TERRACE outside it.`, opening.location, { ...openingPlace(opening), areas: swings.filter((swing) => swing.opening === opening).map((swing) => counterClockwise(swing.area)) });
   }
 
 
@@ -4392,6 +4420,8 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
   }
 
   // --- empty cells enclosed by rooms ---
+  if (!land) checkWays();
+
   if (plan.grid) {
     const columns = plan.grid.x.length - 1;
     const rows = plan.grid.y.length - 1;
@@ -4426,6 +4456,105 @@ function checkCollisions(plan: ResolvedPlan, hallDoors: readonly HallDoor[], lan
           areas: [rectangle(plan.grid.x[column]!, plan.grid.y[row]!, plan.grid.x[column + 1]!, plan.grid.y[row + 1]!)]
         });
       }
+    }
+  }
+
+  /** A gap too narrow to get through on the only way to a place in a room (ways.ts), unless a warning above is about the same gap. */
+  function checkWays(): void {
+    const stairs = openings.filter((opening) => connectionFor(opening)?.rooms.some((name) => index.typeOf(name) === "STAIR"));
+    // Someone comes in by the front door, or up or down the stairs on any other storey.
+    const doors = (plan.storeys?.[0]?.elevation ?? 0) === 0 ? waysIn(plan, index).sort((a, b) => a.rank - b.rank) : [];
+    const front = openings.filter((opening) => doors.some(({ rank, line }) => rank === doors[0]!.rank && line === opening.location.line));
+    const built = posts.filter(({ column, shaft, partition }) => column || shaft || partition).map(({ area, describe }) => ({ shape: area, describe }));
+    const { blocked, opens } = waysOf(plan, { openings, from: front.length > 0 ? front : stairs, built });
+    const said = plan.diagnostics.filter(({ code }) => /^(CLEARANCE_|FURNITURE_|COFFEE_|DOOR_|SLIDING_)/.test(code)).flatMap(({ place }) => place?.areas ?? []);
+    const nameOf = ({ item, opening, where }: Place, beside?: ResolvedFurniture): string => !item ? describeOpening(opening!, beside)
+      : item.type === "TABLE" ? `the chairs on ${edgeOf(item, where, beside)}` : item.stools?.side === where ? `the stools at ${describeFurniture(item, beside)}`
+        : where === "FRONT" && !item.otherWing ? describeFurniture(item, beside) : edgeOf(item, where, beside);
+    for (const { between: [piece, other], gap, across, places } of blocked) {
+      const line = [...across, across[0]];
+      const [xs, ys] = [across.map(({ x }) => x), across.map(({ y }) => y)];
+      const spot = rectangle(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1);
+      if (said.some((floor) => polygonDistance(line, floor) < 1 || overlapArea(spot, floor) > 0)) continue;
+      const second = "type" in other ? other : undefined;
+      const least = leastGap(piece, second);
+      const body = (item: ResolvedFurniture): Point[][] => [...bodyParts(item), ...attachedParts(item)];
+      const far = (a: Point[][], b: Point[][]): number => Math.min(...a.flatMap((p) => b.map((q) => overlapArea(p, q) > 0 ? 0 : polygonDistance(p, q))));
+      const altered = (item: ResolvedFurniture, change: (area: Point[]) => Point[], size: { width?: number; depth?: number } = {}): ResolvedFurniture => ({
+        ...item, ...size, footprint: change(item.footprint), clearance: item.clearance.map((clearance) => ({ ...clearance, area: change(clearance.area) })), ...(item.outline ? { outline: change(item.outline) } : {})
+      });
+      type Fix = { by: number; text: string };
+      // A piece in the room named already goes by its name alone.
+      const known = (item: ResolvedFurniture, beside: ResolvedFurniture): string => describeFurniture(item, index.root(item.room) === index.root(beside.room) ? item : undefined);
+      const shortest = (found: Fix[]): Fix | undefined => found.sort((a, b) => a.by - b.by)[0];
+      // The shortest move of a piece that leaves room to walk through, or else to get past.
+      const moveOf = (item: ResolvedFurniture, rest: Point[][]): Fix | undefined => {
+        if (cornerUnitWall(item)) return undefined;
+        for (const way of [WALK_THROUGH, least]) {
+          const found: Fix[] = [];
+          for (const [along, sign] of [[true, 1], [true, -1], [false, 1], [false, -1]] as const) {
+            const start = along ? item.offset : item.padding;
+            for (let to = (sign > 0 ? Math.floor(start / 10) + 1 : Math.ceil(start / 10) - 1) * 10; to >= 0 && Math.abs(to - start) <= MOVE_LIMIT; to += sign * 10) {
+              const [by, out] = along ? [to - start, 0] : [0, to - start];
+              const shift = mover(item, by, out);
+              if (far(body(item).map(shift), rest) < way || !fits(item, by, out)) continue;
+              if (!opens(item, altered(item, shift), places)) continue;
+              found.push({ by: Math.abs(to - start), text: placed(item, by, out) });
+              break;
+            }
+          }
+          if (found.length > 0) return shortest(found);
+        }
+        return undefined;
+      };
+      // Where no move helps, the largest size that does: a plain rectangle made up to a quarter shorter, from either end, or less deep.
+      const sizeOf = (item: ResolvedFurniture, rest: Point[][]): Fix | undefined => {
+        const smallest = SMALLER[item.type];
+        if (!smallest || item.outline || item.shape || item.desktop || item.cutEnds || item.enclosure || item.unitCorner || item.rotate || land) return undefined;
+        const at = frameOf(item);
+        const [origin, alongEnd, , inwardEnd] = item.footprint as [Point, Point, Point, Point];
+        const point = (a: number, d: number): Point => ({
+          x: origin.x + (alongEnd.x - origin.x) * a / item.width + (inwardEnd.x - origin.x) * d / item.depth, y: origin.y + (alongEnd.y - origin.y) * a / item.width + (inwardEnd.y - origin.y) * d / item.depth
+        });
+        for (const way of [WALK_THROUGH, least]) {
+          const found: Fix[] = [];
+          for (const from of ["END", "START", "FAR"] as const) {
+            const size = from === "FAR" ? item.depth : item.width;
+            const low = Math.max(size * 0.75, smallest[from === "FAR" ? "depth" : "width"]);
+            for (let to = Math.ceil(size / 10 - 1) * 10; to >= low; to -= 10) {
+              const less = size - to;
+              const change = (area: Point[]): Point[] => area.map(at).map(({ a, d }) => from === "FAR" ? point(a, d > 1 ? d - less : d) : from === "END" ? point(a > 1 ? a - less : a, d) : point(a < item.width - 1 ? a + less : a, d));
+              const smaller = altered(item, change, from === "FAR" ? { depth: to } : { width: to });
+              if (far([smaller.footprint], rest) < way || !opens(item, smaller, places)) continue;
+              found.push({ by: less / size, text: from === "FAR" ? `DEPTH at most ${mm(to)}` : from === "END" ? `WIDTH at most ${mm(to)}` : `WIDTH at most ${mm(to)} and OFFSET=${mm(item.offset + less)}` });
+              break;
+            }
+          }
+          if (found.length > 0) return shortest(found);
+        }
+        return undefined;
+      };
+      const rests = new Map<ResolvedFurniture, Point[][]>([[piece, second ? body(second) : [(other as Built).shape]], ...(second ? [[second, body(piece)] as const] : [])]);
+      const both = (fixOf: typeof moveOf): Array<Fix & { item: ResolvedFurniture }> => [...rests].flatMap(([item, rest]) => {
+        const fix = fixOf(item, rest);
+        return fix ? [{ item, ...fix }] : [];
+      }).sort((a, b) => a.by - b.by);
+      const moves = both(moveOf).map(({ item, text }, at) => `${at === 0 ? "Move" : "Or move"} ${known(item, piece)}: ${text}.`);
+      const sizes = moves.length > 0 ? [] : both(sizeOf).slice(0, 1).map(({ item, text }) => `Make ${known(item, piece)} smaller: ${text}.`);
+      // Chairs nobody can reach may be left out, if the table keeps some.
+      const table = places[0]!.item;
+      const kept = table?.type === "TABLE" && places.every(({ item }) => item === table) ? table.chairs!.filter((side) => places.every(({ where }) => where !== side)) : [];
+      if (kept.length > 0) sizes.push(`${moves.length + sizes.length > 0 ? "Or, if" : "If"} nobody sits on that side, write CHAIRS=[${kept.join(",")}].`);
+      const fix = [...moves, ...sizes];
+      if (fix.length === 0) fix.push(`Free another ${mm(Math.ceil(least - gap))} there: ${second ? "moving either of them" : "moving it"} along its wall or off it does not, so put ${second ? "one of them" : "it"} elsewhere or use a smaller one.`);
+      // The room is named once, with the first thing in it.
+      const [first, ...others] = places;
+      const anchor = first!.item ?? piece;
+      const placeNames = [...new Set([nameOf(first!), ...others.map((place) => nameOf(place, anchor))])];
+      const more = placeNames.length > 3 ? [...placeNames.slice(0, 2), `${placeNames.length - 2} more places`] : placeNames;
+      const who = second ? describeFurniture(second, piece) : (other as Built).describe;
+      const which = first!.item ? known(piece, first!.item) : describeFurniture(piece);
+      warn(plan, "WAY_BLOCKED", `Nobody can get to ${listed(more)}: the only way there is between ${which} and ${who}, ${gap < 1 ? "which touch" : `and the gap is ${mm(gap)}`}. Leave ${mm(WALK_THROUGH)} to walk through, or at least ${mm(least)} to get past sideways. ${fix.join(" ")}`, piece.location, { storey: piece.storey, outlines: [...pieceOutline(piece), ...(second ? pieceOutline(second) : []), [...across]] });
     }
   }
 }
@@ -4602,6 +4731,19 @@ function checkPartitions(part: ResolvedPlan): void {
       left = others;
       parts = without;
     }
+  }
+}
+
+/** An apartment's windows onto the building's corridor, and its balconies written as gardens. */
+function checkApartment(plan: ResolvedPlan): void {
+  if (!plan.apartment) return;
+  const index = indexSpaces(plan);
+  const names = namesIn(plan, index);
+  for (const opening of corridorWindows(plan)) {
+    warn(plan, "CORRIDOR_WINDOW", `${capitalize(names.opening(opening))} looks into the building's corridor, not out: the front door is in the same wall, so the corridor runs along it. Move it to a wall with the open air outside, or ${opening.type === "WINDOW" ? "remove it" : "write it without GLASS for a second door to the corridor"}.`, opening.location, openingPlace(opening));
+  }
+  for (const terrace of gardensInTheAir(plan)) {
+    warn(plan, "BALCONY_GARDEN", `${index.label(terrace.name)} is TYPE=GARDEN, a lawn, and it is ${plan.apartment.level} ${plan.apartment.level === 1 ? "storey" : "storeys"} above the ground. Leave out TYPE for a paved balcony and stand each PLANT on it in its pot, or write APARTMENT LEVEL=0 if the apartment is at street level.`, terrace.location, { storey: terrace.storey, outlines: spaceOutlines(plan, terrace) });
   }
 }
 
@@ -5092,7 +5234,8 @@ function checkStoreys(plan: ResolvedPlan, parts: ResolvedPlan[]): void {
     const storey = part.storeys![0]!.name;
     const lower = below.storeys![0]!.name;
     for (const room of part.rooms) {
-      if (room.overhang) continue;
+      // Over an apartment's lower floor or a neighbour's.
+      if (room.overhang || plan.apartment) continue;
       const loose = cellsOf(room).filter(([column, row]) => !covers(below, column, row, (space) => space.type !== "TERRACE"));
       if (loose.length === 0) continue;
       const area = loose.reduce((sum, cell) => sum + cellArea(cell), 0);

@@ -99,6 +99,8 @@ export function defaultPitch(type: ResolvedRoof["type"]): number {
 export function roofOutlines(plan: ResolvedPlan): RoofOutline[] {
   const storeys = storeysOf(plan);
   const outlines: RoofOutline[] = [];
+  // Over an apartment are other homes.
+  if (plan.apartment) return outlines;
   storeys.forEach((storey, index) => {
     // A basement has no roof: the storey above covers it, or the ground.
     if (plan.storeys?.[index]?.basement) return;

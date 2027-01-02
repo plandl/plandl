@@ -1,9 +1,9 @@
 import { BARE_WORD, didYouMean, formatString, isBareWord } from "../names.js";
 import { BATH_SHAPES, BEYOND_TYPES, BIDET_TYPES, BUSH_TYPES, DESK_SHAPES, DESK_TYPES, DOOR_TYPES, PARTITION_TYPES, POTTED_PLANT_TYPES, TOILET_TYPES, TREE_TYPES, FENCE_TYPES, RAILING_TYPES, ROOF_TYPES, HALF_CORNERS, FURNITURE_TYPES, ROOM_TYPES, SHOWER_SHAPES, TABLE_SHAPES, TABLE_TYPES } from "../types.js";
-import { FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
+import { APARTMENT_LEVEL_MAX, FIXED_FURNITURE, MAX_BENCH_TIERS, MAX_OUTSIDE_TREADS, ROUND_PLANTS, TERRACE_ROOF_TYPE } from "../defaults.js";
 import { COFFEE_TABLE_HEIGHT, FURNITURE_HEIGHTS } from "../heights.js";
 import { cannotTurn } from "../turn.js";
-import { SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
+import { BASE_VERSION, SPEC_VERSION, SUPPORTED_VERSIONS } from "../version.js";
 import type { BathShape, BeyondType, Definition, Diagnostic, FenceType, FurnitureDefinition, FurnitureEnd, FurnitureFace, GridLineRef, GroupDefinition, FurnitureType, HalfCorner, InferredProperties, OpeningDefinition, ParameterValue, ParseResult, PartitionType, PlanDocument, EmbeddedPlan, PlanRotation, PlantType, PointValue, RailingType, RoofType, RoomType, Scalar, ShowerShape, SocketType, SofaWing, SourceLocation, StairShape, VersionDeclaration, WallName, WallSide } from "../types.js";
 import { TERRACE_TYPES } from "../types.js";
 import type { TerraceType } from "../types.js";
@@ -24,7 +24,7 @@ const FURNITURE_FIELDS = ["WALL", "OFFSET", "PADDING", "WIDTH", "DEPTH", "CLEARA
 const PASSAGE_INFERENCE = ["WALL", "OFFSET", "HINGE", "OPENING", "SLIDE", "CONNECTS", "SWINGS_INTO"];
 
 /** The lines of a building plan, which starts with GRID. */
-const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "PARTITION", "STEPS", "RAILING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
+const BUILDING_COMMANDS = ["VERSION", "GRID", "GRIDLINE", "GROUP", "APARTMENT", "STOREY", "ROOF", "ROOM", "TERRACE", "STAIR", "VOID", "DEFAULT", "BEARING", "COLUMN", "CHIMNEY", "VENT", "PARTITION", "STEPS", "RAILING", "WINDOW", "OPENING", "DOOR", ...FURNITURE_TYPES.filter((type) => type !== "POOL")];
 /** The lines of a plot spec, which starts with PLOT. */
 export const PLOT_COMMANDS = ["PLOT", "FENCE", "GATE", "BUILDING", "CARPORT", "POOL", "PATH", "TREE", "BUSH", "FLOWERS", "BARBECUE", "LOUNGER", "TABLE", "BENCH", "GROUP"];
 /** The garden furniture a plot spec places: plants, and furniture made for outdoors. */
@@ -36,6 +36,7 @@ const WITHOUT_OPTIONS: Readonly<Record<string, string>> = {
   GRIDLINE: "every option shares the grid, named lines too, and a line only some options use is fine",
   STOREY: "the lines after a STOREY belong to it in every option",
   DEFAULT: "wall thicknesses are the same in every option",
+  APARTMENT: "a plan is an apartment in every option, or in none",
   GROUP: "a GROUP line describes how its options are picked",
   PLOT: "every option shares the plot's land and its corners"
 };
@@ -164,6 +165,7 @@ function squareFields(command: string): { explicit: string[]; inferred: string[]
   if (command === "STAIR") return { explicit: ["NAME", "LABEL", "X", "Y", "UP", "SHAPE", "TURN", "WINDERS", "WIDTH", "FIRST", "LAST", "OUTSIDE"], inferred: ["INNER_DIMENSIONS", "RISERS", "RISER", "GOING", "FLIGHTS", "ACCESS"] };
   if (command === "VOID") return { explicit: ["NAME", "LABEL", "X", "Y"], inferred: ["INNER_DIMENSIONS", "AREA"] };
   if (command === "DEFAULT") return { explicit: ["INNER_THICKNESS", "BEARING_THICKNESS", "OUTER_THICKNESS"], inferred: [] };
+  if (command === "APARTMENT") return { explicit: ["LEVEL"], inferred: [] };
   if (command === "BEARING") return { explicit: ["X", "Y"], inferred: [] };
   if (command === "CHIMNEY" || command === "VENT") return { explicit: ["WALL", "OFFSET", "WIDTH", "DEPTH"], inferred: [] };
   if (command === "STEPS") return { explicit: ["WALL", "OFFSET", "WIDTH", "TREADS"], inferred: [] };
@@ -984,6 +986,15 @@ function parseDefinition(line: string, lineNumber: number, diagnostics: Diagnost
     if (Object.keys(fields).length === 0) parser.error("MISSING_PARAMETER", "DEFAULT requires at least one thickness.", keywordToken);
     if (diagnostics.length > initialDiagnostics) return null;
     return { kind: "default", innerThickness, bearingThickness, outerThickness, location };
+  }
+
+  if (keyword === "APARTMENT") {
+    const level = scalar(fields.LEVEL);
+    if (fields.LEVEL !== undefined && !(level && level.unit === undefined && Number.isInteger(level.value) && level.value >= 0 && level.value <= APARTMENT_LEVEL_MAX)) {
+      invalid("LEVEL", `how many storeys above the street the apartment is, a whole number from 0 to ${APARTMENT_LEVEL_MAX}`);
+    }
+    if (diagnostics.length > initialDiagnostics) return null;
+    return { kind: "apartment", ...(level ? { level: level.value } : {}), location };
   }
 
   if (keyword === "BEARING") {
@@ -1864,7 +1875,7 @@ export function parseLines(source: string, options: ParseOptions = {}): ParseRes
   if (versionLine === undefined && content !== undefined) {
     diagnostics.unshift({
       code: "MISSING_VERSION",
-      message: `The plan has no VERSION line, so it is read as PlanDL ${SPEC_VERSION}. Start it with VERSION ${SPEC_VERSION}.`,
+      message: `The plan has no VERSION line, so it is read as PlanDL ${BASE_VERSION}. Start it with VERSION ${BASE_VERSION}.`,
       severity: "warning",
       location: { line: content, column: 1 }
     });

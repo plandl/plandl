@@ -1,8 +1,7 @@
-PlanDL 1.0 core
+PlanDL 1.1 core
 
-PlanDL is an LLM-first language for floor plans on a rectangular grid, in JSON. This core ends with an index of
-sections; those marked add-on go beyond a home. The main
-specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
+PlanDL is a language for floor plans on a grid, in JSON. This core ends with an index of sections; those marked
+add-on go beyond a home. The main specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"1.0","plan:House":{...}}, of objects under keys "kind:name"
@@ -191,7 +190,7 @@ get_plandl_spec.
 - furniture (17.3 KB): each kind's parameters: beds, sofas, tables, kitchens
 - room-types (3.7 KB): "type" and each type's rules: windows, fixtures, least sizes, access
 - defaults (4.1 KB): default walls; each furniture kind's standard depth and typical widths
-- clearances (8.4 KB): the floor each piece, door and window keeps free, and how it is counted
+- clearances (8.7 KB): the floor each piece, door and window keeps free, and how it is counted
 - merge (1.1 KB): L-shaped and other compound rooms built from rectangles
 - diagonal-walls (1.5 KB): rooms cut on the diagonal, and what goes on a diagonal wall
 - storeys-stairs (part add-on, 11.8 KB): storeys, voids, basements, spiral and outside stairs
@@ -199,12 +198,13 @@ get_plandl_spec.
 - carports-garages-saunas-pools (part add-on, 5.3 KB): saunas; add-on: garages and cars (carports, pools: sites)
 - fireplaces-chimneys (add-on, 6.2 KB): fireplaces, stoves, chimneys and vent channels
 - indoor-plants (add-on, 3.2 KB): potted plants, planters, flowers on a table
-- gardens (add-on, 15.0 KB): a plot's fence, gates, paths, plants, furniture; a planted courtyard
+- gardens (add-on, 15.0 KB): a plot's fence, gates, paths, plants; a planted courtyard
+- apartments (add-on, 3.5 KB): one home in a building of many
 - sites (add-on, 10.3 KB): buildings on a plot, each built to a plan; carports, pools
 - options (add-on, 5.3 KB): alternatives a reader picks
 - workflow (1.0 KB): the steps from a brief to a checked plan (in the core)
 - changes (1.8 KB): a JSON Merge Patch of what changes
 - commands (3.4 KB): every command and option, and how a diagnostic reads
 - inference (1.7 KB): what plandl infer writes in "inferred", and how areas are counted
-- checks (13.8 KB): every error, warning and advice by its code, but the add-ons'
-- sources (4.9 KB): the standards behind the sizes and rules
+- checks (14.1 KB): every error, warning and advice by its code, but the add-ons'
+- sources (4.8 KB): the standards behind the sizes and rules

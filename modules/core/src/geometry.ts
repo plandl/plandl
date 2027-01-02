@@ -2,6 +2,7 @@
 // plans, such as @plandl/svg and @plandl/3d, which are released on their own (github.com/plandl/plandl-render). Within a
 // major version names are added here, never changed or removed: test/geometry.test.mjs holds the list.
 export { attachedParts, occupiedFloor } from "./analyze.js";
+export { apartmentCorridors, corridorDoors, type Corridor } from "./apartment.js";
 export { groundBank, groundCuts, groundHoles, groundOver, groundPits, wellWalls } from "./basements.js";
 export { bathGeometry, cornerBasin } from "./bath.js";
 export { cornerUnit } from "./corner-unit.js";

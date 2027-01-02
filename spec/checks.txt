@@ -1,4 +1,4 @@
-PlanDL 1.0, section checks: What check verifies (from the guide, then every error, warning and advice)
+PlanDL 1.1, section checks: What check verifies (from the guide, then every error, warning and advice)
 
 WHAT CHECK VERIFIES
 plandl check reports three kinds of diagnostic. Each says what to change, with numbers, and often the JSON to write
@@ -88,6 +88,7 @@ which check --strict never fails on:
   BALCONY_UNSUPPORTED     a balcony reaches more than 1500mm out from the house with no column, and no room below, under its outer part
   DOOR_HINGE_SIDE         (advice) a hinged door is hung from the side away from a wall that stands within 500mm of its handle, so it opens out into the room instead of back against that wall, with no wall that near its hinges either
   CLEARANCE_BLOCKED       furniture stands in the clear floor another piece, a door or a window needs (for a window, only tall furniture and hooks); a wall_cabinet or hood takes no floor, so it blocks only a door's landing, and a mirror, flat on the wall, blocks none; a partition blocks them all as a wall does, but a low one no window that is not tall
+  WAY_BLOCKED             the only way to a piece of furniture, a side of a table with chairs, or a door is through a gap narrower than 400mm, between two pieces or a piece and a wall; 300mm beside a piece no higher than a bed, a sofa or an armchair
   PARTITION_DIVIDES_ROOM  a partition leaves no way at least 600mm wide between two parts of its room
   CLEARANCE_INTO_WALL     the clear floor a piece of furniture, a door or a window needs runs into a wall
   CURTAINS_BLOCKED        furniture or a partition stands where a window's curtains hang
