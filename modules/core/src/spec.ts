@@ -1232,8 +1232,8 @@ export const CORE_EXAMPLE = `{
  */
 export const PLANDL_CORE = `PlanDL ${SPEC_VERSION} core
 
-PlanDL is a language for floor plans on a grid, in JSON. This core ends with an index of sections; those marked
-add-on go beyond a home. The main specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
+PlanDL is an LLM-first language for floor plans on a grid, in JSON. This core ends with an index of sections;
+add-on ones go beyond a home. The main specification is plandl.org/spec.txt and guide.txt, the add-ons addons.txt.
 
 SYNTAX
 - A plan is a .plandl.json file, {"version":"${BASE_VERSION}","plan:House":{...}}, of objects under keys "kind:name"
